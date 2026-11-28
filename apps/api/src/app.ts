@@ -234,6 +234,12 @@ export function createApp(deps: AppDeps) {
     return c.json({ ok: true });
   });
 
+  /** Ce que l'édition fait chaque jour pour le compte désigné (tâche quotidienne, #118) ; rien ici. */
+  app.post("/api/edition/daily", async (c) => {
+    if (c.req.header("X-Dexlane-Browser") === "1") throw new HttpError(403, "FORBIDDEN", "reserved to the server");
+    return c.json(await apiEdition.daily({ root, sql, accountId: c.var.accountId, actor: c.var.actor, baseUrl: () => deps.baseUrl ?? publicBaseUrl() }));
+  });
+
   /** Les comptes pour lesquels les tâches planifiées tournent. */
   app.get("/api/accounts/active", async (c) => {
     if (c.req.header("X-Dexlane-Browser") === "1") throw new HttpError(403, "FORBIDDEN", "reserved to the server");

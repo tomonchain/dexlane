@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import type { Db } from "@dexlane/db";
+import type { PlanId } from "@dexlane/shared";
 import type { Env } from "./env";
 import type { Mailer } from "./mailer";
 import type { SignupMode } from "./signup";
@@ -25,6 +26,35 @@ export interface EditionContext {
   onError: (err: unknown) => void;
 }
 
+/** Ce que l'API prête à l'édition pour un compte : la requête en cours, ou la tâche quotidienne de ce compte. */
+export interface EditionAccountContext {
+  /** Base sans cloisonnement. */
+  root: Db;
+  /** Base cloisonnée au compte (current_account_id()). */
+  sql: Db;
+  accountId: string;
+  /** Qui agit : l'adresse de l'utilisateur, ou le serveur. */
+  actor: string;
+  /** Adresse publique du site (retours de paiement, liens). */
+  baseUrl: () => string;
+}
+
+/** L'abonnement payant d'un compte, tel que l'édition le connaît, pour Réglages › Forfait. */
+export interface BillingSummary {
+  /** active, trialing, past_due (paiement en échec, le forfait reste ouvert un temps), canceled… */
+  status: string;
+  /** Prochaine échéance, ou fin de l'abonnement s'il est résilié. */
+  renewsAt: string | null;
+  cancelAtPeriodEnd: boolean;
+  /** Un lien de gestion (factures, moyen de paiement, résiliation) existe. */
+  manageable: boolean;
+}
+
+/** Envoyer le titulaire payer ailleurs (adresse absolue) avant que le changement ne prenne effet. */
+export interface PaymentRedirect {
+  redirect: string;
+}
+
 export interface ApiEdition {
   /** Routes en plus, enregistrées après celles du cœur. Une route `/api/admin/…` vérifie elle-même le rôle. */
   routes(app: Hono<Env>, ctx: EditionContext): void;
@@ -35,10 +65,28 @@ export interface ApiEdition {
    * Une adresse invitée dans une équipe peut toujours s'inscrire.
    */
   allowSignup(root: Db, email: string): Promise<boolean>;
+  /**
+   * Changement de forfait demandé par le titulaire (#118) : l'édition peut demander un paiement d'abord ; le forfait
+   * change alors quand le paiement est confirmé. `null` : il change tout de suite.
+   */
+  planChange(ctx: EditionAccountContext, plan: PlanId): Promise<PaymentRedirect | null>;
+  /** Achat de packs de cartes : de même. */
+  packPurchase(ctx: EditionAccountContext, packs: number): Promise<PaymentRedirect | null>;
+  /** L'abonnement du compte, s'il y en a un. */
+  billing(ctx: EditionAccountContext): Promise<BillingSummary | null>;
+  /** Le lien de gestion de l'abonnement ; `null` : il n'y en a pas. */
+  billingPortal(ctx: EditionAccountContext): Promise<PaymentRedirect | null>;
+  /** Ce que l'édition fait chaque jour pour un compte (tâche quotidienne, `POST /api/edition/daily`). */
+  daily(ctx: EditionAccountContext): Promise<Record<string, unknown>>;
 }
 
 export const apiEdition: ApiEdition = {
   routes: () => undefined,
   unscoped: () => false,
   allowSignup: async () => false,
+  planChange: async () => null,
+  packPurchase: async () => null,
+  billing: async () => null,
+  billingPortal: async () => null,
+  daily: async () => ({}),
 };

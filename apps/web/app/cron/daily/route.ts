@@ -46,10 +46,12 @@ export async function GET(req: NextRequest): Promise<Response> {
     const reviews = await run("/api/sales/reviews/remind", accountId);
     // Journal rattrapé, ventes confirmées, niveau et succès recalculés ; le 1er du mois, le récap du mois écoulé.
     const progression = await run("/api/insights/daily", accountId);
+    // Ce que l'édition ajoute (facturation de l'édition hébergée, #118) ; rien pour une installation.
+    const edition = await run("/api/edition/daily", accountId);
     // En dernier : le résumé envoyé sur le téléphone compte ce que les étapes précédentes viennent de faire.
     const notifications = await run("/api/notifications/digest", accountId);
-    accounts.push({ accountId, prices, publications, channels, tracking, reviews, progression, notifications });
+    accounts.push({ accountId, prices, publications, channels, tracking, reviews, progression, edition, notifications });
   }
-  const ok = accounts.every((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.notifications].every((r) => r.status === 200));
+  const ok = accounts.every((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.notifications].every((r) => r.status === 200));
   return Response.json({ accounts }, { status: ok ? 200 : 502 });
 }

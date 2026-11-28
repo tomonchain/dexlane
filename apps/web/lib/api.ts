@@ -327,6 +327,8 @@ export const api = {
   deleteAccount: (password: string) =>
     request<{ ok: true; deleted: "account" | "user" }>("POST", "/account/delete", { json: { password, confirm: "SUPPRIMER" }, idempotencyKey: crypto.randomUUID() }),
   addPacks: (packs = 1) => request<AccountSummary>("POST", "/account/packs", { json: { packs }, idempotencyKey: crypto.randomUUID() }),
+  /** Le lien de gestion de l'abonnement (factures, moyen de paiement, résiliation), quand l'édition en gère un. */
+  billingPortal: () => request<{ redirect: string }>("POST", "/account/billing/portal"),
   team: () => request<TeamView>("GET", "/team"),
   invite: (email: string) => request<{ id: string; email: string }>("POST", "/team/invitations", { json: { email }, idempotencyKey: crypto.randomUUID() }),
   revokeInvitation: (id: string) => request<{ ok: true }>("DELETE", `/team/invitations/${id}`),

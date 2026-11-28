@@ -1,8 +1,8 @@
 "use client";
 
 import { OVERAGE_PACK } from "@dexlane/shared";
-import { Check, Infinity as InfinityIcon, Minus, PackagePlus } from "lucide-react";
-import { useState } from "react";
+import { Check, CreditCard, Infinity as InfinityIcon, Minus, PackagePlus } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { FEATURE_LABELS, FEATURE_ORDER, QuotaMeter, ScanMeter, useAccount } from "@/components/plan";
 import { Alert } from "@/components/ui/alert";
@@ -11,9 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { BackLink, Loading, Page, PageHeader, Spinner } from "@/components/ui/misc";
 import { api } from "@/lib/api";
-import { formatDateTime, formatEuros, formatNumber } from "@/lib/format";
+import { dateFormat, formatDateTime, formatEuros, formatNumber } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import type { PlanId, PlanRule } from "@/lib/types";
+import type { BillingSummary, PlanId, PlanRule } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const PACK = OVERAGE_PACK;
@@ -26,18 +26,43 @@ export default function PlanSettingsPage() {
   async function act(key: string, action: () => Promise<Awaited<ReturnType<typeof api.account>>>, done: string) {
     setBusy(key);
     try {
-      setAccount(await action());
+      const next = await action();
+      // L'édition encaisse : direction le paiement ; le changement prendra effet une fois payé (#118).
+      if (next.redirect) return window.location.assign(next.redirect);
+      setAccount(next);
       toast.success(done);
     } catch (e) {
       toast.error((e as Error).message);
-    } finally {
+    }
+    setBusy(null);
+  }
+
+  // Retour du paiement ou de la gestion de l'abonnement : un mot, puis l'adresse redevient celle de la page.
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get("billing");
+    if (!result) return;
+    if (result === "success") toast.success(t("Paiement reçu : ton forfait se met à jour dans un instant."));
+    else if (result === "cancel") toast(t("Paiement annulé : rien n'a changé."));
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
+  async function manage() {
+    setBusy("portal");
+    try {
+      window.location.assign((await api.billingPortal()).redirect);
+    } catch (e) {
+      toast.error((e as Error).message);
       setBusy(null);
     }
   }
 
   const choose = (plan: PlanRule) => {
     const down = account && plan.monthlyPriceEur < account.plan.monthlyPriceEur;
-    const question = down
+    // Paiement en ligne : la page de paiement dit le reste, pas besoin de confirmer ici.
+    if (account?.billing && !down) return void act(plan.id, () => api.changePlan(plan.id as Exclude<PlanId, "community">), t("Forfait {plan} activé", { plan: plan.name }));
+    const question = account?.billing
+      ? t("Revenir au forfait {plan} ? Le changement se fait depuis la gestion de ton abonnement.", { plan: plan.name })
+      : down
       ? t("Passer au forfait {plan} ? Il prend effet tout de suite ; tes annonces déjà en ligne ne bougent pas.", { plan: plan.name })
       : t("Passer au forfait {plan} ({price} par mois) ? Il prend effet tout de suite.", { plan: plan.name, price: formatEuros(plan.monthlyPriceEur * 100) });
     if (!window.confirm(question)) return;
@@ -62,6 +87,7 @@ export default function PlanSettingsPage() {
                 {unlimited ? <Badge variant="success"><InfinityIcon /> {t("sans limite")}</Badge>
                   : <Badge variant="outline">{account.plan.monthlyPriceEur === 0 ? t("gratuit") : t("{price} / mois", { price: formatEuros(account.plan.monthlyPriceEur * 100) })}</Badge>}
               </div>
+              {account.billing && account.billing.status !== "none" && <BillingStatus billing={account.billing} busy={busy === "portal"} onManage={account.isOwner ? () => void manage() : undefined} />}
               <QuotaMeter quota={account.quota} />
               <ScanMeter scans={account.scans} />
               {account.scans.remaining === 0 && (
@@ -153,5 +179,26 @@ export default function PlanSettingsPage() {
         </>
       )}
     </Page>
+  );
+}
+
+/** L'abonnement payant : son état, sa prochaine échéance, et le lien pour le gérer (#118). */
+function BillingStatus({ billing, busy, onManage }: { billing: BillingSummary; busy: boolean; onManage?: () => void }) {
+  const date = billing.renewsAt ? dateFormat({ day: "numeric", month: "long", year: "numeric" }).format(new Date(billing.renewsAt)) : null;
+  const text = billing.status === "past_due" || billing.status === "unpaid"
+    ? t("Le dernier paiement n'est pas passé : mets à jour ton moyen de paiement pour garder ton forfait.")
+    : billing.cancelAtPeriodEnd
+      ? date ? t("Abonnement résilié : ton forfait reste actif jusqu'au {date}.", { date }) : t("Abonnement résilié.")
+      : billing.status === "active" || billing.status === "trialing"
+        ? date ? t("Abonnement actif · prochaine échéance le {date}.", { date }) : t("Abonnement actif.")
+        : t("Abonnement : {status}.", { status: billing.status });
+  const warn = billing.status === "past_due" || billing.status === "unpaid";
+  return (
+    <div className={cn("flex flex-wrap items-center justify-between gap-3 rounded-md px-3 py-2.5 text-sm", warn ? "bg-warning-soft text-warning" : "bg-muted")} data-testid="billing-status">
+      <span className="flex items-center gap-2"><CreditCard className="size-4 shrink-0" aria-hidden /> {text}</span>
+      {billing.manageable && onManage && (
+        <Button variant="outline" size="sm" disabled={busy} onClick={onManage}>{busy && <Spinner />} {t("Gérer l'abonnement")}</Button>
+      )}
+    </div>
   );
 }
