@@ -3,6 +3,7 @@ import type { Hono } from "hono";
 import { OWNER_ACCOUNT_ID, withTx, type Db } from "@dexlane/db";
 import { PLAN_RULES, SELECTABLE_PLANS, planRule, type PlanId } from "@dexlane/shared";
 import { accountPlan, addQuotaPack, plansEnforced, quotaState, requireFeature, scanQuotaState } from "@dexlane/listings";
+import { apiEdition, type EditionAccountContext } from "./edition";
 import type { Env } from "./env";
 import { eraseAccount, eraseUser, exportAccount } from "./erasure";
 import { HttpError, parse, parseJsonBody } from "./http";
@@ -66,6 +67,11 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
     return user;
   };
 
+  /** Le compte de la requête, pour l'édition (facturation, #118). */
+  const editionContext = (c: { var: Env["Variables"] }): EditionAccountContext => ({
+    root, sql, accountId: c.var.accountId, actor: c.var.user?.email ?? c.var.actor, baseUrl: deps.baseUrl,
+  });
+
   async function summary(c: { var: Env["Variables"] }) {
     const [plan, quota, scans, members] = await Promise.all([accountPlan(sql), quotaState(sql), scanQuotaState(sql), membersOf(root, c.var.accountId)]);
     const user = c.var.user;
@@ -83,6 +89,8 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
       scans: { used: scans.used, limit: scans.limit, remaining: scans.remaining },
       members: members.length,
       plans: SELECTABLE_PLANS.map((id) => PLAN_RULES[id]),
+      /** L'abonnement payant, quand l'édition en gère un (#118). */
+      billing: await apiEdition.billing(editionContext(c)),
     };
   }
 
@@ -99,6 +107,9 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
       throw new HttpError(409, "TEAM_HAS_MEMBERS", "retire d'abord les autres membres de l'équipe : ce forfait n'a qu'un utilisateur");
     }
     if (current.id !== plan) {
+      // L'édition peut demander un paiement d'abord : le forfait changera quand il sera confirmé.
+      const payment = await apiEdition.planChange(editionContext(c), plan);
+      if (payment) return c.json({ ...(await summary(c)), redirect: payment.redirect });
       await sql`update accounts set plan = ${plan}, plan_changed_at = now() where id = current_account_id()`;
       await sql`
         insert into audit_events (actor, action, entity, entity_id, before, after)
@@ -113,8 +124,18 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
     const user = await requireOwner(c);
     const { packs } = await parseJsonBody(c, s.packBody);
     if ((await accountPlan(sql)).cardsPerMonth === null) throw new HttpError(409, "UNLIMITED_PLAN", "ce forfait est déjà sans limite");
+    const payment = await apiEdition.packPurchase(editionContext(c), packs ?? 1);
+    if (payment) return c.json({ ...(await summary(c)), redirect: payment.redirect });
     await addQuotaPack(sql, { actor: user.email, packs });
     return c.json(await summary(c));
+  });
+
+  /** Le lien de gestion de l'abonnement (factures, moyen de paiement, résiliation), quand l'édition en gère un. */
+  app.post("/api/account/billing/portal", async (c) => {
+    await requireOwner(c);
+    const portal = await apiEdition.billingPortal(editionContext(c));
+    if (!portal) throw new HttpError(404, "NO_BILLING", "no subscription to manage");
+    return c.json(portal);
   });
 
   // ───────────────────────── Équipe ─────────────────────────

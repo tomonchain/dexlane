@@ -61,6 +61,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
   avec son évolution sur six mois, plan du site dédié et adresses canoniques (#62).
 
 ### Modifié
+- Points d'accroche de facturation pour l'édition hébergée : un changement de forfait ou un pack peut passer par un
+  paiement, Réglages › Forfait affiche l'abonnement et son lien de gestion, la tâche quotidienne appelle l'édition, et
+  ses migrations s'appliquent après celles du cœur. Rien ne change pour une installation (#118).
 - Inscriptions sur invitation par défaut : une installation sert une boutique ; seules les personnes invitées dans
   l'équipe créent leur compte, et `/signup` le dit. La liste d'attente et son écran de Réglages quittent ce dépôt pour
   l'édition hébergée, qui branche ses propres routes par `apps/api/src/edition.ts` (#116).

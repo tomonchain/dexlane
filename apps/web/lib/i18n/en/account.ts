@@ -219,4 +219,15 @@ export const ACCOUNT: Record<string, string> = {
   "Scans du mois épuisés : ajoute un pack ou change de forfait (Réglages › Forfait). La carte peut se rechercher à la main.":
     "Scans used up for the month: add a pack or change plan (Settings › Plan). The card can be searched by hand.",
   "Trop de scans en une minute. Patiente un instant, puis reprends.": "Too many scans in one minute. Wait a moment, then carry on.",
+  // Abonnement payant de l'édition hébergée (#118)
+  "Paiement reçu : ton forfait se met à jour dans un instant.": "Payment received: your plan updates in a moment.",
+  "Paiement annulé : rien n'a changé.": "Payment cancelled: nothing changed.",
+  "Revenir au forfait {plan} ? Le changement se fait depuis la gestion de ton abonnement.": "Go back to the {plan} plan? The change is made from your subscription management.",
+  "Le dernier paiement n'est pas passé : mets à jour ton moyen de paiement pour garder ton forfait.": "The last payment did not go through: update your payment method to keep your plan.",
+  "Abonnement résilié : ton forfait reste actif jusqu'au {date}.": "Subscription cancelled: your plan stays active until {date}.",
+  "Abonnement résilié.": "Subscription cancelled.",
+  "Abonnement actif · prochaine échéance le {date}.": "Active subscription · next payment on {date}.",
+  "Abonnement actif.": "Active subscription.",
+  "Abonnement : {status}.": "Subscription: {status}.",
+  "Gérer l'abonnement": "Manage subscription",
 };

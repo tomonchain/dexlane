@@ -38,3 +38,14 @@ describe("sign-ups by invitation only (#116)", () => {
     expect((await signUp("Equipe@Example.com")).status).toBe(200);
   });
 });
+
+describe("edition hooks (#118)", () => {
+  it("runs the edition's daily step for the server only, and does nothing here", async () => {
+    expect((await req("POST", "/api/edition/daily")).json).toEqual({});
+    expect((await req("POST", "/api/edition/daily", undefined, { "X-Dexlane-Browser": "1" })).status).toBe(401);
+  });
+
+  it("has no subscription to manage here", async () => {
+    expect((await req("POST", "/api/account/billing/portal")).json.error.code).toBe("NO_BILLING");
+  });
+});
