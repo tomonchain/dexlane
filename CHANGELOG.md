@@ -13,6 +13,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Notifications de suppression de compte d'eBay (`/ebay/account-deletion`, `EBAY_DELETION_TOKEN`) : réponse au test
+  d'eBay, signature vérifiée, et effacement du nom et de l'adresse de l'acheteur dans les commandes ; l'import garde son
+  pseudo eBay pour le retrouver (#120).
 - Accord de contribution (`CLA.md`) : chaque auteur extérieur l'accepte une fois, sur sa première pull request, auprès
   du robot « Accord de contribution » ; les signatures sont gardées dans la branche `cla-signatures` (#106).
 - Frais eBay : relus à chaque synchronisation et déduits de la marge (statistiques, vente, 30 derniers jours) ; la

@@ -4,6 +4,7 @@ import { ebayAdapter } from "./adapter";
 
 export * from "./api";
 export * from "./aspects";
+export * from "./deletion";
 export * from "./adapter";
 export * from "./setup";
 

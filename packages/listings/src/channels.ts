@@ -27,6 +27,8 @@ export interface ChannelOrder {
   externalId: string;
   orderedAt: Date;
   buyerName: string | null;
+  /** Pseudo de l'acheteur sur le canal : gardé avec l'adresse, pour effacer ses données à la suppression de son compte. */
+  buyerUsername?: string | null;
   shippingChargedCents: number;
   shippingMode: ShippingMode;
   lines: { externalLineId: string; offerSku: string; qty: number; unitPriceCents: number }[];
@@ -303,6 +305,7 @@ export function ingestChannelOrder(sql: Db, channel: ChannelId, order: ChannelOr
         ? {
             ...(order.buyerName ? { name: order.buyerName } : {}), ...(order.addressLines?.length ? { lines: order.addressLines } : {}),
             ...(order.countryCode ? { country: order.countryCode.toUpperCase() } : {}),
+            ...(order.buyerUsername ? { buyer: order.buyerUsername } : {}),
           }
         : undefined,
       lines: order.lines,

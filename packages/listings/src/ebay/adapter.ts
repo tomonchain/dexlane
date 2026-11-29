@@ -294,6 +294,8 @@ export function toChannelOrder(o: EbayOrder): ChannelOrder | null {
     externalId: o.orderId,
     orderedAt: new Date(o.creationDate),
     buyerName: step?.shipTo?.fullName?.trim() || o.buyer?.username || null,
+    // Pour retrouver ses données si eBay annonce la suppression de son compte (#120).
+    buyerUsername: o.buyer?.username?.trim() || null,
     shippingChargedCents: Math.max(0, cents(o.pricingSummary?.deliveryCost) - Math.abs(cents(o.pricingSummary?.deliveryDiscount))),
     shippingMode: shippingModeOf(step?.shippingServiceCode),
     lines,

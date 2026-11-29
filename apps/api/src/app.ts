@@ -27,6 +27,7 @@ import { activeAccountIds, createAuth, ownerExists, publicBaseUrl, setupOwner, t
 import { mailerFromEnv, type Mailer } from "./mailer";
 import { registerAccountRoutes } from "./account";
 import { evaluateAfterChange, hostedPerkHooks, registerInsightsRoutes } from "./insights";
+import { registerEbayDeletionRoutes } from "./ebay-deletion";
 import { apiEdition } from "./edition";
 import { guardSignup, registerSignupRoutes, signupModeFromEnv, type SignupMode } from "./signup";
 import { runForAccount, scopedDb } from "./scope";
@@ -37,7 +38,7 @@ import {
   cancelPublications, getPublicationCalendar, getPublicationDay, reschedulePublication, endListing, getActivity, getCardDetail, getListingSettings, getSchedule, getStockDetail, listChannels, listStock, stockFacets, planPublications, queuePublications, runDuePublications, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder,
   syncChannels, syncPrices, syncQuantities, stockSuggestions, hasFeature, requireFeature, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
   EBAY_MARKETPLACES, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbaySettings, missingEbaySettings,
-  saveEbaySettings, type EbayClient,
+  saveEbaySettings, ebayConfigFromEnv, ebayPublicKeys, type EbayClient,
 } from "@dexlane/listings";
 import type { Env } from "./env";
 import { readPhoto, type PhotoStore } from "./photos";
@@ -78,6 +79,8 @@ export interface AppDeps {
   perkHooks?: PerkHooks;
   /** Envoyer l'e-mail qui annonce le récap ; par défaut, la configuration de la progression (coupé pour le moment). */
   recapEmails?: boolean;
+  /** Clés publiques d'eBay pour vérifier ses notifications ; par défaut, demandées à eBay. Remplaçable dans les tests. */
+  ebayPublicKey?: (kid: string) => Promise<string>;
   /** Inscriptions ouvertes, ou sur invitation ; par défaut `DEXLANE_SIGNUP` (sur invitation sauf `open`). */
   signup?: SignupMode;
   onError?: (err: unknown) => void;
@@ -258,6 +261,16 @@ export function createApp(deps: AppDeps) {
       return ctx.password.verify({ hash: credential.password, password });
     },
     removePhoto: deps.photos ? (url) => deps.photos!.remove(url) : null,
+  });
+
+  // Notifications de suppression de compte d'eBay (ebay-deletion.ts, #120).
+  const ebayConfig = ebayConfigFromEnv(process.env);
+  registerEbayDeletionRoutes(app, {
+    root,
+    verificationToken: () => process.env.EBAY_DELETION_TOKEN?.trim() || null,
+    endpoint: () => process.env.EBAY_DELETION_ENDPOINT?.trim() || new URL("/ebay/account-deletion", deps.baseUrl ?? publicBaseUrl()).toString(),
+    publicKey: deps.ebayPublicKey ?? (ebayConfig ? ebayPublicKeys(ebayConfig) : null),
+    onError: deps.onError ?? console.error,
   });
 
   // Inscriptions (signup.ts), puis ce que l'édition ajoute à l'API (edition.ts : rien ici, l'édition hébergée y branche
