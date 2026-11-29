@@ -1,9 +1,9 @@
-import { GeistMono } from "geist/font/mono";
+import { GeistMono } from "@/components/fonts";
 import { GeistSans } from "geist/font/sans";
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { ThemeProvider } from "@/components/theme";
+import { ThemeProvider } from "@/components/theme-provider";
 import { SITE_URL } from "@/config/site";
 import "../globals.css";
 
