@@ -13,6 +13,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Surveillance : les tâches planifiées notent leur passage, et `/health` et `/health/tasks` disent à un service de
+  surveillance si le service répond et si les tâches passent (#54).
 - Notifications de suppression de compte d'eBay (`/ebay/account-deletion`, `EBAY_DELETION_TOKEN`) : réponse au test
   d'eBay, signature vérifiée, et effacement du nom et de l'adresse de l'acheteur dans les commandes ; l'import garde son
   pseudo eBay pour le retrouver (#120).

@@ -2041,3 +2041,14 @@ test("forfait, gradation, suggestions et lots : le compte d'installation sans li
   await expect(page.getByText("Lot défait : les cartes sont de retour dans le stock")).toBeVisible();
   await expect(lot).toContainText("Défait");
 });
+
+test("surveillance : /health et /health/tasks répondent sans session, pour un service de surveillance", async ({ page }) => {
+  const health = await page.request.get("/health");
+  expect(health.status()).toBe(200);
+  expect(await health.json()).toEqual({ status: "ok", database: "ok" });
+  const tasks = await page.request.get("/health/tasks");
+  expect([200, 503]).toContain(tasks.status());
+  expect(((await tasks.json()) as { tasks: Record<string, unknown> }).tasks).toHaveProperty("daily");
+  // Les passages ne s'écrivent que par le serveur.
+  expect((await page.request.post("/api/system/cron-runs", { data: { task: "daily", ok: true, startedAt: new Date().toISOString() } })).status()).toBe(404);
+});
