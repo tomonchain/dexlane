@@ -208,6 +208,15 @@ Les tests tournent contre un vrai PostgreSQL : la base de test de chaque package
 - **Mouvements** : le journal de tout ce qui entre (entrées, retours, réceptions), sort (ventes expédiées, fournitures utilisées, pertes), est corrigé ou déplacé, cartes et fournitures ensemble, jour par jour ; filtres par rubrique et par type, résumé des 30 derniers jours, pages par curseur. Les réservations et prélèvements d'une vente en cours n'y figurent pas, sa sortie si. Les actions d'un agent portent son nom. La fiche d'une carte et celle d'une fourniture montrent leurs derniers mouvements.
 - API : `GET/POST /api/supplies`, `GET/PATCH/DELETE /api/supplies/:id`, `POST /api/supplies/:id/receive`, `/count`, `/ordered` ; `GET /api/stock-movements?category=CARD|SUPPLY&kind=IN|OUT|ADJUST|MOVE&offerId=&supplyId=&before=&limit=&days=`.
 
+## Statistiques anonymes (télémétrie)
+
+Pour savoir combien d'installations tournent et quoi améliorer en priorité, chaque installation envoie **une fois par jour** un rapport anonyme à `https://dexlane.app/api/telemetry` (#131). **Actif par défaut ; `DEXLANE_TELEMETRY=off` le coupe** (variable du serveur, lue au démarrage).
+
+- **Ce qui part** : un identifiant d'installation tiré au hasard (table `telemetry_state`, migration 0045), la version, le mode d'inscription et les forfaits activés ou non ; des volumes (comptes, utilisateurs, comptes actifs sur 7 jours, exemplaires en stock, annonces en ligne par canal, séries et cartes du catalogue, scans du mois, cartes suivies) ; les réglages utilisés, en nombre de comptes par valeur (stratégie de prix, coefficients d'état modifiés, mode de saisie, papier des bons, modes des canaux, site eBay, composition des visuels, modèle de titre modifié, notifications, niveau, accès anticipé) ; le nombre de comptes qui se servent de chaque fonctionnalité (lots, mise en ligne planifiée, pilote automatique, cartes suivies, fournitures, agents, équipe, ventes directes).
+- **Ce qui ne part jamais** : nom, adresse e-mail, coordonnées de la boutique, carte précise, prix, montant, identifiant de compte.
+- **Où le voir** : Réglages › Statistiques anonymes (administrateur) montre si l'envoi est actif, sa destination, le dernier envoi et le rapport mot pour mot (`GET /api/system/telemetry`).
+- **Quand** : par la tâche quotidienne (`POST /api/system/telemetry/send`, serveur seulement), au plus une fois toutes les 20 heures. Un échec (collecteur injoignable) est noté et n'arrête pas la tâche. Une installation ne s'envoie jamais le rapport à elle-même (`DEXLANE_TELEMETRY_URL` sur sa propre adresse : c'est le cas de l'édition hébergée).
+
 ## Catalogue public (API)
 
 Le catalogue commun et ses cotes, lisibles sans session (`packages/catalog/src/public.ts`, routes `GET /api/public/catalog/*`). Le site de l'édition hébergée s'en sert pour ses pages de séries et de cotes.

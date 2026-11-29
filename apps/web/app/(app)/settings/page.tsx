@@ -4,6 +4,7 @@ import { Archive, Bot, CreditCard, LifeBuoy, Package, PackageOpen, Users, BellDo
 import type { ReactNode } from "react";
 import { AdminRow } from "@/components/admin-row";
 import { ExportStockRow } from "@/components/export-stock";
+import { TelemetryRow } from "@/components/telemetry-row";
 import Link from "next/link";
 import { Page, PageHeader } from "@/components/ui/misc";
 import { t } from "@/lib/i18n";
@@ -57,7 +58,7 @@ const SECTIONS: { title: string; items: { href: string; label: string; hint: str
       { href: "/settings/agents", label: "Agents (MCP)", hint: "Jetons d'accès pour laisser des agents gérer la boutique", icon: Bot },
       { href: "/account", label: "Compte", hint: "Mot de passe, thème, déconnexion", icon: CircleUserRound },
     ],
-    extra: <ExportStockRow />,
+    extra: <><ExportStockRow /><TelemetryRow /></>,
   },
 ];
 

@@ -10,7 +10,8 @@ export const maxDuration = 300;
  * Tâche quotidienne (Vercel Cron, voir vercel.json), pour chaque compte actif : relève les cotations des cartes en stock,
  * publie les annonces planifiées pour aujourd'hui, synchronise les canaux de vente, suit les colis en route et rappelle
  * les avis à demander, recalcule la progression (ventes confirmées, niveau, succès) et génère les récaps dus, puis envoie
- * le résumé du matin sur les téléphones abonnés. Vercel présente `CRON_SECRET` en jeton porteur ; sans lui, rien ne s'exécute.
+ * le résumé du matin sur les téléphones abonnés. Enfin, une fois pour l'installation, le rapport anonyme du jour (#131,
+ * coupé par `DEXLANE_TELEMETRY=off`). Vercel présente `CRON_SECRET` en jeton porteur ; sans lui, rien ne s'exécute.
  */
 export async function GET(req: NextRequest): Promise<Response> {
   const secret = process.env.CRON_SECRET ?? "";
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     return Response.json({ error: { code: "UNAUTHORIZED", message: "cron secret required" } }, { status: 401 });
   }
   const startedAt = new Date();
-  const run = async (path: string, accountId: string) => {
+  const run = async (path: string, accountId?: string) => {
     try {
       const res = await callApi(path, { method: "POST", accountId });
       return { status: res.status, body: (await res.json().catch(() => null)) as unknown };
@@ -55,9 +56,12 @@ export async function GET(req: NextRequest): Promise<Response> {
     const notifications = await run("/api/notifications/digest", accountId);
     accounts.push({ accountId, prices, publications, channels, tracking, reviews, progression, edition, notifications });
   }
+  // Le rapport anonyme de l'installation : son échec ne fait pas échouer la tâche.
+  const telemetry = await run("/api/system/telemetry/send");
   const ok = accounts.every((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.notifications].every((r) => r.status === 200));
   // Le passage, pour la surveillance : combien de comptes, et lesquels ont eu une étape en erreur (sans autre détail).
   const failed = accounts.filter((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.notifications].some((r) => r.status !== 200));
-  await recordCronRun("daily", startedAt, ok, { accounts: accounts.length, failedAccounts: failed.length });
-  return Response.json({ accounts }, { status: ok ? 200 : 502 });
+  const telemetryOutcome = (telemetry.body as { outcome?: string } | null)?.outcome ?? `HTTP ${telemetry.status}`;
+  await recordCronRun("daily", startedAt, ok, { accounts: accounts.length, failedAccounts: failed.length, telemetry: telemetryOutcome });
+  return Response.json({ accounts, telemetry: telemetry.body }, { status: ok ? 200 : 502 });
 }

@@ -67,6 +67,8 @@ const app = createApp({
   // BetterAuth : sa propre connexion à la base de test, et l'adresse du site servi par Next pour les liens des e-mails.
   databaseUrl: testDatabaseUrl("web"), baseUrl: `http://127.0.0.1:${E2E_WEB_PORT}`,
   mailer: { send: async (mail) => void mails.push({ to: mail.to, subject: mail.subject, text: mail.text }) }, onError: () => undefined,
+  // Les parcours n'envoient jamais de statistiques anonymes.
+  telemetry: { config: { enabled: false, endpoint: "https://telemetry.invalid/" } },
 });
 
 serve(
