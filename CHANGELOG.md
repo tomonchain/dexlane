@@ -13,6 +13,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Statistiques anonymes : une fois par jour, l'installation envoie à dexlane.app ses volumes et les réglages utilisés,
+  en nombre de comptes, sans aucune donnée personnelle. Actif par défaut, coupé par `DEXLANE_TELEMETRY=off` ; Réglages
+  › Statistiques anonymes montre le rapport mot pour mot (migration 0045) (#131).
 - Achats, en test (accès anticipé) : scanner de bonnes affaires eBay sur les cartes suivies. Chaque heure, les annonces
   à prix fixe sont comparées au prix de vente de leur état (ventes Cardmarket × coefficient d'état) ; une annonce au
   moins N % dessous, port compris, est signalée sur la carte et notifiée une fois. N est réglable dans Achats et par

@@ -30,6 +30,7 @@ import { registerAccountRoutes } from "./account";
 import { evaluateAfterChange, hostedPerkHooks, registerInsightsRoutes } from "./insights";
 import { registerEbayDeletionRoutes } from "./ebay-deletion";
 import { registerHealthRoutes } from "./health";
+import { buildTelemetryReport, registerTelemetryRoutes, telemetryConfigFromEnv, type TelemetryConfig } from "./telemetry";
 import { apiEdition } from "./edition";
 import { guardSignup, registerSignupRoutes, signupModeFromEnv, type SignupMode } from "./signup";
 import { runForAccount, scopedDb } from "./scope";
@@ -38,7 +39,7 @@ import { trackingFromEnv, type TrackingAdapters } from "./tracking";
 import { HttpError, errorBody, idempotent, parse, parseJsonBody, secretEquals, statusOfDomainError } from "./http";
 import {
   cancelPublications, getPublicationCalendar, getPublicationDay, reschedulePublication, endListing, getActivity, getCardDetail, getListingSettings, getSchedule, getStockDetail, listChannels, listStock, stockFacets, planPublications, queuePublications, runDuePublications, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder,
-  syncChannels, syncPrices, syncQuantities, stockSuggestions, hasFeature, requireFeature, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
+  syncChannels, syncPrices, syncQuantities, stockSuggestions, hasFeature, plansEnforced, requireFeature, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
   EBAY_MARKETPLACES, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbaySettings, missingEbaySettings,
   saveEbaySettings, ebayConfigFromEnv, ebayPublicKeys, type EbayClient, EbayBrowse, browseConfigFromEnv, type EbayMarketplaceId,
 } from "@dexlane/listings";
@@ -88,6 +89,8 @@ export interface AppDeps {
    * l'environnement (EBAY_CLIENT_ID, EBAY_CLIENT_SECRET), `null` sans identifiants. Remplaçable dans les tests.
    */
   dealSource?: ((marketplaceId: EbayMarketplaceId, categoryId: string) => DealSource) | null;
+  /** Télémétrie anonyme (#131) : par défaut d'après l'environnement (`DEXLANE_TELEMETRY`, `DEXLANE_TELEMETRY_URL`). */
+  telemetry?: { config?: TelemetryConfig; fetcher?: typeof fetch };
   /** Inscriptions ouvertes, ou sur invitation ; par défaut `DEXLANE_SIGNUP` (sur invitation sauf `open`). */
   signup?: SignupMode;
   onError?: (err: unknown) => void;
@@ -280,6 +283,13 @@ export function createApp(deps: AppDeps) {
 
   // Surveillance : passages des tâches planifiées, /health et /health/tasks (health.ts, #54).
   registerHealthRoutes(app, { root });
+  registerTelemetryRoutes(app, {
+    root,
+    config: deps.telemetry?.config ?? telemetryConfigFromEnv(),
+    fetcher: deps.telemetry?.fetcher,
+    publicUrl: deps.baseUrl ?? publicBaseUrl(),
+    report: () => buildTelemetryReport(root, { version: process.env.NEXT_PUBLIC_APP_VERSION ?? null, signup: signupMode, plans: plansEnforced() }),
+  });
 
   // Notifications de suppression de compte d'eBay (ebay-deletion.ts, #120).
   const ebayConfig = ebayConfigFromEnv(process.env);

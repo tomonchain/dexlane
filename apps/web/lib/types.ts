@@ -39,6 +39,18 @@ export type Deal = Json<DealRow>;
 /** Scanner de bonnes affaires eBay (en test) : réglages et affaires de chaque carte suivie. */
 export type EbayWatch = Json<EbayWatchRow>;
 export interface EbayDeals { configured: boolean; discountPercent: number; watches: EbayWatch[] }
+/** Statistiques anonymes de l'installation (#131) : état de l'envoi et rapport, tel quel. */
+export interface TelemetryInfo {
+  enabled: boolean;
+  /** Le rapport irait au service lui-même (édition hébergée) : il n'est pas envoyé. */
+  self: boolean;
+  endpoint: string;
+  instanceId: string;
+  lastSentAt: string | null;
+  lastTryAt: string | null;
+  lastStatus: string | null;
+  report: Record<string, unknown>;
+}
 export type TopCard = Json<TopCardRow>;
 /** Une variante trouvée par la recherche libre, avec son prix et son suivi éventuel. */
 export type CatalogHit = Json<CatalogHitRow> & { estimate: VariantEstimate | null; watchedId: string | null };
