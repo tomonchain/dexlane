@@ -7,8 +7,7 @@ import {
   isPeriodId, isRecapPeriod, listDormantCards, listRecaps, markRecapEmailed, onboardingState, previewReprice, progressionConfig, rebuildJournal,
   recapsToEmail, resolvePeriod, savePreferences, sellerStats, withdrawDormant, type PerkHooks, type RecapData, type UserPreferences,
 } from "@dexlane/insights";
-import { accountPlan, plansEnforced, type ChannelAdapters } from "@dexlane/listings";
-import { quotaMonth } from "@dexlane/shared";
+import type { ChannelAdapters } from "@dexlane/listings";
 import type { Env } from "./env";
 import { HttpError, parseJsonBody, secretEquals } from "./http";
 import { recapMail, type Mailer } from "./mailer";
@@ -54,17 +53,6 @@ const unsubscribeBody = z.strictObject({ a: z.guid(), u: z.string().min(1).max(1
 /** Signature d'un lien de désinscription : le compte et l'utilisateur, signés avec le secret du serveur. */
 export const unsubscribeSignature = (token: string, accountId: string, userId: string) =>
   createHmac("sha256", token).update(`recap-email:${accountId}:${userId}`).digest("base64url");
-
-/** Bonus de cartes de la version hébergée : un pack gratuit sur le mois en cours, seulement là où les forfaits s'appliquent. */
-export const hostedPerkHooks: PerkHooks = {
-  grantBonusCards: async (sql, cards) => {
-    if (!plansEnforced() || (await accountPlan(sql)).cardsPerMonth === null) return { skipped: "unlimited plan" };
-    const [pack] = await sql<{ id: string }[]>`
-      insert into quota_packs (month, cards, price_cents, automatic, actor) values (${quotaMonth()}, ${cards}, 0, true, 'progression')
-      returning id`;
-    return { quotaPackId: pack!.id, cards };
-  },
-};
 
 /** Ce que l'utilisateur voit d'un récap : sans la partie progression s'il l'a masquée. */
 function recapForUser(data: RecapData, prefs: UserPreferences) {

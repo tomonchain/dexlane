@@ -8,6 +8,7 @@ import { InstanceRows } from "@/components/instance-rows";
 import Link from "next/link";
 import { Page, PageHeader } from "@/components/ui/misc";
 import { t } from "@/lib/i18n";
+import { EDITION } from "@/config/edition";
 import { GITHUB_URL } from "@/config/site";
 
 const VERSION = process.env.NEXT_PUBLIC_APP_VERSION;
@@ -41,13 +42,13 @@ const SECTIONS: { title: string; items: { href: string; label: string; hint: str
     ],
   },
   {
-    title: "Compte et forfait",
+    title: "Compte",
     items: [
-      { href: "/settings/plan", label: "Forfait", hint: "Cartes publiées ce mois-ci, packs, changement de forfait", icon: CreditCard },
       { href: "/settings/team", label: "Équipe", hint: "Inviter les personnes qui travaillent avec toi", icon: Users },
       { href: "/settings/support", label: "Support", hint: "Une question, un bug, une idée : écrire au support", icon: LifeBuoy },
     ],
-    extra: <AdminRow />,
+    // Ce que l'édition ajoute (son forfait, sa facturation…), puis l'administration du service.
+    extra: <>{EDITION.settingsLinks.map((l) => <EditionLink key={l.href} {...l} />)}<AdminRow /></>,
   },
   {
     title: "Application",
@@ -61,6 +62,19 @@ const SECTIONS: { title: string; items: { href: string; label: string; hint: str
     extra: <><ExportStockRow /><InstanceRows /></>,
   },
 ];
+
+function EditionLink({ href, label, hint }: { href: string; label: string; hint: string }) {
+  return (
+    <Link href={href} className="flex items-center gap-3 px-4 py-3 outline-none transition-colors hover:bg-accent/60 focus-visible:bg-accent">
+      <CreditCard className="size-4 text-muted-foreground" aria-hidden />
+      <span className="grid flex-1">
+        <span className="text-sm font-medium">{label}</span>
+        <span className="text-[13px] text-muted-foreground">{hint}</span>
+      </span>
+      <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+    </Link>
+  );
+}
 
 export default function SettingsPage() {
   return (

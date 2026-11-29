@@ -1,9 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Hono } from "hono";
 import { OWNER_ACCOUNT_ID, withTx, type Db } from "@dexlane/db";
-import { PLAN_RULES, SELECTABLE_PLANS, planRule, type PlanId } from "@dexlane/shared";
+import { FEATURES, type Feature, type PlanRef } from "@dexlane/shared";
 import { hasBetaAccess } from "@dexlane/insights";
-import { accountPlan, addQuotaPack, plansEnforced, quotaState, requireFeature, scanQuotaState } from "@dexlane/listings";
+import { entitlements, planWith, quotaState, requireFeature, scanQuotaState } from "@dexlane/listings";
 import { apiEdition, type EditionAccountContext } from "./edition";
 import type { Env } from "./env";
 import { eraseAccount, eraseUser, exportAccount } from "./erasure";
@@ -76,7 +76,10 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
   });
 
   async function summary(c: { var: Env["Variables"] }) {
-    const [plan, quota, scans, members] = await Promise.all([accountPlan(sql), quotaState(sql), scanQuotaState(sql), membersOf(root, c.var.accountId)]);
+    const [limits, quota, scans, members] = await Promise.all([entitlements(sql), quotaState(sql), scanQuotaState(sql), membersOf(root, c.var.accountId)]);
+    // Pour chaque fonctionnalité fermée, le forfait de l'édition qui l'ouvre (pour le dire à l'écran).
+    const closed = FEATURES.filter((f) => !limits.features.includes(f));
+    const upgrades = Object.fromEntries(await Promise.all(closed.map(async (f) => [f, await planWith(f)] as const))) as Partial<Record<Feature, PlanRef | null>>;
     const user = c.var.user;
     return {
       accountId: c.var.accountId,
@@ -85,13 +88,14 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
       /** Forfait choisi sur le site avant l'inscription (proposé au changement de forfait). */
       requestedPlan: user?.plan ?? null,
       isOwner: !user || members[0]?.id === user.id || members.length === 0,
-      plansEnforced: plansEnforced(),
-      plan: { ...plan, features: plan.features },
+      installation: c.var.accountId === OWNER_ACCOUNT_ID,
+      /** Les limites du compte, données par l'édition (#140) ; sans édition, aucune. */
+      limits,
+      upgrades,
       quota: { month: quota.month, used: quota.used, included: quota.included, packCards: quota.packCards, limit: quota.limit, remaining: quota.remaining, packs: quota.packs },
       /** Photos lues par Claude ce mois-ci, et le plafond du forfait. */
       scans: { used: scans.used, limit: scans.limit, remaining: scans.remaining },
       members: members.length,
-      plans: SELECTABLE_PLANS.map((id) => PLAN_RULES[id]),
       /** Accès anticipé aux fonctionnalités en test (#97). */
       beta: await hasBetaAccess(sql),
       /** L'abonnement payant, quand l'édition en gère un (#118). */
@@ -101,39 +105,6 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
 
   /** L'utilisateur de la session, son compte, son forfait et le quota du mois. */
   app.get("/api/account", async (c) => c.json(await summary(c)));
-
-  /** Change de forfait. La montée est immédiate ; la descente aussi, mais une équipe doit d'abord être réduite à une personne. */
-  app.put("/api/account/plan", async (c) => {
-    const user = await requireOwner(c);
-    const { plan } = await parseJsonBody(c, s.planBodyAccount);
-    const current = await accountPlan(sql);
-    if (current.id === "community") throw new HttpError(409, "INSTALLATION_PLAN", "le compte d'installation n'a pas de forfait : il est sans limite");
-    if (!planRule(plan).features.includes("team") && (await membersOf(root, c.var.accountId)).length > 1) {
-      throw new HttpError(409, "TEAM_HAS_MEMBERS", "retire d'abord les autres membres de l'équipe : ce forfait n'a qu'un utilisateur");
-    }
-    if (current.id !== plan) {
-      // L'édition peut demander un paiement d'abord : le forfait changera quand il sera confirmé.
-      const payment = await apiEdition.planChange(editionContext(c), plan);
-      if (payment) return c.json({ ...(await summary(c)), redirect: payment.redirect });
-      await sql`update accounts set plan = ${plan}, plan_changed_at = now() where id = current_account_id()`;
-      await sql`
-        insert into audit_events (actor, action, entity, entity_id, before, after)
-        values (${user.email}, 'plan_changed', 'account', current_account_id()::text, ${sql.json({ plan: current.id })},
-                ${sql.json({ plan, monthlyPriceEur: PLAN_RULES[plan as PlanId].monthlyPriceEur })})`;
-    }
-    return c.json(await summary(c));
-  });
-
-  /** Ajoute un ou plusieurs packs de cartes pour le mois en cours. */
-  app.post("/api/account/packs", async (c) => {
-    const user = await requireOwner(c);
-    const { packs } = await parseJsonBody(c, s.packBody);
-    if ((await accountPlan(sql)).cardsPerMonth === null) throw new HttpError(409, "UNLIMITED_PLAN", "ce forfait est déjà sans limite");
-    const payment = await apiEdition.packPurchase(editionContext(c), packs ?? 1);
-    if (payment) return c.json({ ...(await summary(c)), redirect: payment.redirect });
-    await addQuotaPack(sql, { actor: user.email, packs });
-    return c.json(await summary(c));
-  });
 
   /** Le lien de gestion de l'abonnement (factures, moyen de paiement, résiliation), quand l'édition en gère un. */
   app.post("/api/account/billing/portal", async (c) => {
@@ -291,21 +262,21 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
 
   app.get("/api/support", async (c) => c.json({
     requests: await sql`select id, subject, message, priority, status, created_at from support_requests order by created_at desc limit 50`,
-    priority: (await accountPlan(sql)).features.includes("support"),
+    priority: (await entitlements(sql)).features.includes("support"),
   }));
 
-  /** Une question au support. Sur le forfait Boutique, elle arrive marquée prioritaire. */
+  /** Une question au support. Avec le support prioritaire dans ses limites (#140), elle arrive marquée prioritaire. */
   app.post("/api/support", async (c) => {
     const body = await parseJsonBody(c, s.supportBody);
-    const plan = await accountPlan(sql);
-    const priority = plan.features.includes("support");
+    const limits = await entitlements(sql);
+    const priority = limits.features.includes("support");
     const email = c.var.user?.email ?? c.var.actor;
     const [request] = await sql<{ id: string }[]>`
-      insert into support_requests (email, subject, message, plan, priority) values (${email}, ${body.subject}, ${body.message}, ${plan.id}, ${priority})
+      insert into support_requests (email, subject, message, plan, priority) values (${email}, ${body.subject}, ${body.message}, ${limits.plan?.id ?? "none"}, ${priority})
       returning id`;
     const supportEmail = deps.supportEmail();
     if (supportEmail) {
-      await deps.mailer().send(supportMail(supportEmail, { from: email, subject: body.subject, message: body.message, plan: plan.name, priority }))
+      await deps.mailer().send(supportMail(supportEmail, { from: email, subject: body.subject, message: body.message, plan: limits.plan?.name ?? null, priority }))
         .catch(deps.onError);
     }
     return c.json({ id: request!.id, priority }, 201);

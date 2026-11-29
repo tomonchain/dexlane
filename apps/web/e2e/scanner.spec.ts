@@ -1247,8 +1247,8 @@ test("inscription : compte créé depuis /signup, adresse vérifiée par le lien
   await page.goto(verification.path);
   await page.waitForURL(/\/welcome$/);
   await expect(page.getByLabel("Jeton d'installation")).toHaveCount(0);
-  // Le forfait choisi sur le site est retenu ; le compte démarre en Découverte.
-  expect((await (await page.request.get("/api/account")).json()) as { email: string; requestedPlan: string }).toMatchObject({ email, requestedPlan: "solo", role: "user", plan: { id: "decouverte" } });
+  // Le forfait choisi sur le site est retenu ; sans édition, le compte n'a pas de limite (#140).
+  expect((await (await page.request.get("/api/account")).json()) as { email: string; requestedPlan: string }).toMatchObject({ email, requestedPlan: "solo", role: "user", limits: { plan: null, cardsPerMonth: null } });
   expect(((await (await page.request.get("/api/stock")).json()) as { items: unknown[] }).items).toEqual([]);
 
   // L'onboarding du nouvel inscrit : boutique, scan, rangement, envois et prix — sans compte à créer ni séries à importer.
@@ -1983,13 +1983,12 @@ test("mémoire de l'appareil : des données gardées par une version précédent
   expect(await page.evaluate(() => localStorage.getItem("dexlane-cache-v1"))).toBeNull();
 });
 
-test("forfait, gradation, suggestions et lots : le compte d'installation sans limite, une carte gradée, deux cartes vendues en un lot", async ({ page }) => {
+test("sans forfait, gradation, suggestions et lots : une installation sans limite, une carte gradée, deux cartes vendues en un lot", async ({ page }) => {
   await login(page);
-  // Le compte d'installation n'a pas de forfait : tout est ouvert, sans quota.
-  await page.goto("/settings/plan");
-  await expect(page.getByTestId("plan-current")).toContainText("Forfait Community");
-  await expect(page.getByTestId("quota-meter")).toContainText("sans limite");
-  await expect(page.getByText("Installation sans limite")).toBeVisible();
+  // Une installation n'a pas de forfaits (#140) : ni page Forfait dans Réglages, ni quota.
+  await page.goto("/settings");
+  await expect(page.getByRole("link", { name: /Forfait/ })).toHaveCount(0);
+  expect(((await (await page.request.get("/api/account")).json()) as { quota: { limit: number | null } }).quota.limit).toBeNull();
 
   const variant = async (name: string) => ((await (await page.request.get(`/api/catalog/cards?name=${name}`)).json()) as { candidates: { variants: { id: string }[] }[] }).candidates[0]!.variants[0]!.id;
   await page.request.post("/api/locations", { data: { code: "BOX-LOT" } });

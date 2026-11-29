@@ -11,6 +11,7 @@ import { formatEuros } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import type { SalesInsights } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { EDITION } from "@/config/edition";
 
 /** Les écrans rangés derrière « Plus » sur téléphone : ce qu'on ouvre moins souvent que le stock ou les ventes. */
 const SECTIONS: { title: string; items: { href: string; label: string; icon: LucideIcon }[] }[] = [
@@ -35,7 +36,6 @@ const SECTIONS: { title: string; items: { href: string; label: string; icon: Luc
     title: "Application",
     items: [
       { href: "/settings", label: "Réglages", icon: Settings },
-      { href: "/settings/plan", label: "Forfait", icon: CreditCard },
       { href: "/account", label: "Compte", icon: CircleUserRound },
     ],
   },
@@ -103,6 +103,8 @@ export function MoreSheet({ open, onClose }: { open: boolean; onClose: () => voi
               <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t(section.title)}</h2>
               <div className="grid grid-cols-4 gap-1">
                 {section.items.map((item) => <Tile key={item.href} icon={item.icon} label={t(item.label)} href={item.href} onClick={onClose} />)}
+                {/* Les pages de l'édition (son forfait…) rejoignent la section Application (#140). */}
+                {section.title === "Application" && EDITION.settingsLinks.map((l) => <Tile key={l.href} icon={CreditCard} label={l.label} href={l.href} onClick={onClose} />)}
                 {section.title === "Application" && (
                   <Tile icon={current.icon} label={t(current.label)} onClick={() => setTheme(next.value)} testId="more-theme" />
                 )}

@@ -57,3 +57,17 @@ describe("installation settings", () => {
     expect((await req("GET", "/api/instance/settings")).json).toMatchObject({ notice: null, earlyAccess: { all: false, newAccounts: true } });
   });
 });
+
+describe("limits without an edition (#140)", () => {
+  it("leaves every account unlimited, with every feature, and no plan routes", async () => {
+    const [other] = await sql<{ id: string }[]>`insert into accounts default values returning id`;
+    const summary = (await req("GET", "/api/account", undefined, other!.id)).json;
+    expect(summary).toMatchObject({
+      installation: false, upgrades: {},
+      limits: { plan: null, cardsPerMonth: null, scansPerMonth: null, features: ["ebay", "bulk", "sync", "suggestions", "team", "support"], pack: null },
+      quota: { limit: null, remaining: null }, scans: { limit: null },
+    });
+    expect((await req("PUT", "/api/account/plan", { plan: "pro" }, other!.id)).status).toBe(404);
+    expect((await req("POST", "/api/account/packs", { packs: 1 }, other!.id)).status).toBe(404);
+  });
+});

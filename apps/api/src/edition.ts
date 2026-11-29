@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import type { Db } from "@dexlane/db";
-import type { PlanId } from "@dexlane/shared";
+import type { PerkHooks } from "@dexlane/insights";
+import { UNLIMITED_SOURCE, type EntitlementsSource } from "@dexlane/listings";
 import type { Env } from "./env";
 import type { Mailer } from "./mailer";
 import type { SignupMode } from "./signup";
@@ -78,12 +79,12 @@ export interface ApiEdition {
    */
   allowSignup(root: Db, email: string): Promise<boolean>;
   /**
-   * Changement de forfait demandé par le titulaire (#118) : l'édition peut demander un paiement d'abord ; le forfait
-   * change alors quand le paiement est confirmé. `null` : il change tout de suite.
+   * Les limites de chaque compte (#140) : cartes et scans par mois, fonctionnalités, pack de dépassement. Le cœur ne
+   * connaît pas de forfaits ; sans édition, aucune limite. Le forfait, son changement et l'achat de packs sont à l'édition.
    */
-  planChange(ctx: EditionAccountContext, plan: PlanId): Promise<PaymentRedirect | null>;
-  /** Achat de packs de cartes : de même. */
-  packPurchase(ctx: EditionAccountContext, packs: number): Promise<PaymentRedirect | null>;
+  entitlements: EntitlementsSource;
+  /** Avantages de progression propres à l'édition (bonus de cartes) ; aucun dans le cœur. */
+  perkHooks: PerkHooks;
   /** L'abonnement du compte, s'il y en a un. */
   billing(ctx: EditionAccountContext): Promise<BillingSummary | null>;
   /** Le lien de gestion de l'abonnement ; `null` : il n'y en a pas. */
@@ -103,8 +104,8 @@ export const apiEdition: ApiEdition = {
   routes: () => undefined,
   unscoped: () => false,
   allowSignup: async () => false,
-  planChange: async () => null,
-  packPurchase: async () => null,
+  entitlements: UNLIMITED_SOURCE,
+  perkHooks: {},
   billing: async () => null,
   billingPortal: async () => null,
   daily: async () => ({}),

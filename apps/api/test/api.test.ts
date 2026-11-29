@@ -4,12 +4,40 @@ import { OWNER_ACCOUNT_ID } from "@dexlane/db";
 import { testDatabaseUrl, useTestDb } from "@dexlane/db/testing";
 import { RecognitionError, type CardReadingRaw, type CardRecognizer } from "@dexlane/scan";
 import { card, fakeClient } from "../../../packages/catalog/test/fixtures";
+import { UNLIMITED, type Entitlements, type Feature } from "@dexlane/shared";
+import type { EntitlementsSource } from "@dexlane/listings";
 import { createApp } from "../src/app";
 import type { Mail } from "../src/mailer";
 import { createMemoryPhotoStore } from "../src/photos";
 
 const sql = useTestDb("api");
 const TOKEN = "test-token-0123456789abcdef";
+
+/*
+ * Limites des comptes (#140) : le cœur ne connaît pas de forfaits, l'édition les donne. Ces tests branchent une source
+ * qui reproduit des forfaits types, un par compte (`testPlans`), pour vérifier quotas, packs et verrous.
+ */
+const PACK = { cards: 500, scans: 500, priceCents: 1000 };
+const ALL = ["ebay", "bulk", "sync", "suggestions", "team", "support"] as Feature[];
+const TEST_PLANS: Record<string, Entitlements> = {
+  decouverte: { plan: { id: "decouverte", name: "Découverte" }, cardsPerMonth: 20, scansPerMonth: 50, features: ["ebay"], coverOverage: false, pack: PACK },
+  solo: { plan: { id: "solo", name: "Solo" }, cardsPerMonth: 150, scansPerMonth: 300, features: ["ebay", "bulk", "sync"], coverOverage: true, pack: PACK },
+  pro: { plan: { id: "pro", name: "Pro" }, cardsPerMonth: 750, scansPerMonth: 1500, features: ["ebay", "bulk", "sync", "suggestions"], coverOverage: true, pack: PACK },
+  boutique: { plan: { id: "boutique", name: "Boutique" }, cardsPerMonth: 3000, scansPerMonth: 6000, features: ALL, coverOverage: true, pack: PACK },
+};
+/** Le forfait type de chaque compte ; un compte absent est en « decouverte », le compte d'installation sans limite. */
+const testPlans = new Map<string, string>();
+const testLimits: EntitlementsSource = {
+  forAccount: async (db) => {
+    const [row] = await db<{ id: string }[]>`select current_account_id() as id`;
+    if (!row?.id || row.id === OWNER_ACCOUNT_ID) return UNLIMITED;
+    return TEST_PLANS[testPlans.get(row.id) ?? "decouverte"]!;
+  },
+  planWith: async (feature) => Object.values(TEST_PLANS).find((p) => p.features.includes(feature))?.plan ?? null,
+};
+/** Ajoute un pack au compte pour le mois en cours, comme le ferait l'édition. */
+const addPack = (accountId: string, month: string) =>
+  sql`insert into quota_packs (account_id, month, cards, scans, price_cents, actor) values (${accountId}, ${month}, ${PACK.cards}, ${PACK.scans}, ${PACK.priceCents}, 'test')`;
 
 const reading: CardReadingRaw = {
   card_detected: true, name: "Fouinar", collector_number: "136/189", set_code: "DAA", language: "fr",
@@ -19,7 +47,7 @@ let recognize: CardRecognizer["recognize"];
 const errors: unknown[] = [];
 let tcgdex: TcgdexClient;
 const app = createApp({
-  sql, token: TOKEN, recognizer: () => ({ recognize: (image) => recognize(image) }), tcgdex: () => tcgdex, photos: createMemoryPhotoStore(),
+  sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), tcgdex: () => tcgdex, photos: createMemoryPhotoStore(),
   onError: (e) => errors.push(e),
 });
 
@@ -71,7 +99,7 @@ describe("phone notifications", () => {
     const sent: { endpoint: string; body: string; url: string }[] = [];
     const vanished = new Set<string>();
     const pushApp = createApp({
-      sql, token: TOKEN, recognizer: () => ({ recognize: (image) => recognize(image) }), photos: createMemoryPhotoStore(), tcgdex: () => tcgdex, onError: (e) => errors.push(e),
+      sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), photos: createMemoryPhotoStore(), tcgdex: () => tcgdex, onError: (e) => errors.push(e),
       push: async (subscription, message) => {
         if (vanished.has(subscription.endpoint)) return "gone";
         sent.push({ endpoint: subscription.endpoint, body: message.body.replace(/[\u00a0\u202f]/g, " "), url: message.url });
@@ -127,7 +155,7 @@ describe("supplies", () => {
   it("counts supplies out at each handover, by card or by postal shipment, and alerts once when one reaches its reorder point", async () => {
     const sent: { body: string; url: string }[] = [];
     const pushApp = createApp({
-      sql, token: TOKEN, recognizer: () => ({ recognize: (image) => recognize(image) }), photos: createMemoryPhotoStore(), tcgdex: () => tcgdex, onError: (e) => errors.push(e),
+      sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), photos: createMemoryPhotoStore(), tcgdex: () => tcgdex, onError: (e) => errors.push(e),
       push: async (_subscription, message) => {
         sent.push({ body: message.body.replace(/[\u00a0\u202f]/g, " "), url: message.url });
         return "sent";
@@ -237,7 +265,7 @@ describe("delivery tracking and reviews", () => {
     const answers = new Map<string, { status: "IN_TRANSIT" | "DELIVERED"; event: string; eventAt: Date | null; deliveredAt: Date | null } | null>();
     const asked: string[] = [];
     const trackApp = createApp({
-      sql, token: TOKEN, recognizer: () => ({ recognize: (image) => recognize(image) }), photos: createMemoryPhotoStore(), tcgdex: () => tcgdex, onError: (e) => errors.push(e),
+      sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), photos: createMemoryPhotoStore(), tcgdex: () => tcgdex, onError: (e) => errors.push(e),
       push: async (_s, message) => { sent.push({ body: message.body.replace(/[\u00a0\u202f]/g, " "), url: message.url }); return "sent"; },
       tracking: { LA_POSTE: async (sh) => { asked.push(sh.tracking); return answers.get(sh.tracking) ?? null; } },
     });
@@ -1357,7 +1385,7 @@ describe("accounts", () => {
   const mails: Mail[] = [];
   const BASE = "https://dexlane.test";
   const accountsApp = createApp({
-    sql, token: TOKEN, recognizer: () => ({ recognize: (image) => recognize(image) }), tcgdex: () => tcgdex, photos: createMemoryPhotoStore(),
+    sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), tcgdex: () => tcgdex, photos: createMemoryPhotoStore(),
     databaseUrl: testDatabaseUrl("api"), baseUrl: BASE,
     mailer: { send: async (mail) => void mails.push(mail) }, onError: (e) => errors.push(e),
   });
@@ -1403,7 +1431,7 @@ describe("accounts", () => {
     expect((await req("GET", "/api/account", { cookie: signedIn.cookie })).json).toMatchObject({
       accountId: OWNER_ACCOUNT_ID, email: "proprio@example.com", role: "admin", requestedPlan: null, isOwner: true,
       // Le compte d'installation n'a pas de limite.
-      plan: { id: "community", cardsPerMonth: null }, quota: { used: 0, limit: null, remaining: null },
+      installation: true, limits: { plan: null, cardsPerMonth: null }, quota: { used: 0, limit: null, remaining: null },
     });
     expect((await req("POST", "/api/auth/sign-in/email", { body: { email: "proprio@example.com", password: "mauvais-secret" } })).status).toBe(401);
 
@@ -1432,10 +1460,10 @@ describe("accounts", () => {
     const verified = await req("GET", linkIn(mails[0]!));
     expect([verified.status, verified.location]).toEqual([302, "/signup/verify"]);
     const account = (await req("GET", "/api/account", { cookie: verified.cookie })).json;
-    // Le forfait choisi sur le site est retenu ; le compte démarre en Découverte (20 cartes par mois).
+    // Le forfait choisi sur le site est retenu ; le compte a les limites que donne l'édition (ici, 20 cartes par mois).
     expect(account).toMatchObject({
       accountId: expect.stringMatching(/^[0-9a-f-]{36}$/), email: "camille@example.com", role: "user", requestedPlan: "solo",
-      plan: { id: "decouverte", cardsPerMonth: 20 }, quota: { used: 0, limit: 20, remaining: 20 },
+      installation: false, limits: { plan: { id: "decouverte" }, cardsPerMonth: 20 }, quota: { used: 0, limit: 20, remaining: 20 },
     });
     expect(account.accountId).not.toBe(OWNER_ACCOUNT_ID);
 
@@ -1540,12 +1568,11 @@ describe("accounts", () => {
   it("lets a Boutique owner invite teammates by email, who then work in the same stock, and remove them", async () => {
     const owner = await register("gerant@example.com");
     const clerk = await register("vendeur@example.com");
-    // Sans le forfait Boutique, pas d'équipe.
+    // Sans l'équipe dans ses limites, pas d'invitation ; le verrou dit quel forfait l'ouvre.
     const refused = await req("POST", "/api/team/invitations", { body: { email: "vendeur@example.com" }, cookie: owner.cookie });
     expect([refused.status, refused.json.error.details.requiredPlan]).toEqual([403, "boutique"]);
-    expect((await req("PUT", "/api/account/plan", { body: { plan: "boutique" }, cookie: owner.cookie })).json.plan.id).toBe("boutique");
-    // Le futur vendeur est encore seul sur son propre compte : il y gère son forfait.
-    expect((await req("PUT", "/api/account/plan", { body: { plan: "pro" }, cookie: clerk.cookie })).status).toBe(200);
+    expect((await req("GET", "/api/account", { cookie: owner.cookie })).json.upgrades.team).toEqual({ id: "boutique", name: "Boutique" });
+    testPlans.set(owner.accountId, "boutique");
 
     const invited = await req("POST", "/api/team/invitations", { body: { email: "Vendeur@Example.com" }, cookie: owner.cookie });
     expect(invited.status).toBe(201);
@@ -1566,9 +1593,6 @@ describe("accounts", () => {
     const team = (await req("GET", "/api/team", { cookie: clerk.cookie })).json;
     expect(team.members.map((m: { email: string; isOwner: boolean }) => [m.email, m.isOwner])).toEqual([["gerant@example.com", true], ["vendeur@example.com", false]]);
     expect(team.canManage).toBe(false);
-    expect((await req("PUT", "/api/account/plan", { body: { plan: "pro" }, cookie: clerk.cookie })).json.error.code).toBe("OWNER_ONLY");
-    // Une boutique avec une équipe ne redescend pas sans elle.
-    expect((await req("PUT", "/api/account/plan", { body: { plan: "pro" }, cookie: owner.cookie })).json.error.code).toBe("TEAM_HAS_MEMBERS");
 
     // Retiré : ses sessions sont fermées et il repart sur un compte vide.
     const clerkId = team.members[1].id;
@@ -1607,10 +1631,10 @@ describe("accounts", () => {
     expect(item.status).toBe(201);
     expect(JSON.stringify(item.json)).toContain("SCAN_QUOTA_EXCEEDED");
 
-    // Un pack rouvre le mois, scans compris.
-    await req("PUT", "/api/account/plan", { body: { plan: "solo" }, cookie: seller.cookie });
+    // De plus larges limites, puis un pack, rouvrent le mois, scans compris.
+    testPlans.set(seller.accountId, "solo");
     expect((await req("GET", "/api/account", { cookie: seller.cookie })).json.scans).toEqual({ used: 50, limit: 300, remaining: 250 });
-    expect((await req("POST", "/api/account/packs", { body: { packs: 1 }, cookie: seller.cookie })).status).toBe(200);
+    await addPack(seller.accountId, month);
     expect((await req("GET", "/api/account", { cookie: seller.cookie })).json.scans.limit).toBe(800);
 
     // Garde-fou de débit : 60 scans par minute, même avec du quota.
@@ -1645,13 +1669,14 @@ describe("accounts", () => {
     const other = await register("autre@example.com");
     expect((await req("POST", "/api/locations", { body: { code: "BOITE-1" }, cookie: seller.cookie })).status).toBe(201);
     expect((await req("POST", "/api/locations", { body: { code: "AUTRE" }, cookie: other.cookie })).status).toBe(201);
-    // Un changement de forfait écrit dans le journal d'audit, en ajout seul.
-    expect((await req("PUT", "/api/account/plan", { body: { plan: "solo" }, cookie: seller.cookie })).status).toBe(200);
+    // Une invitation écrit dans le journal d'audit, en ajout seul.
+    testPlans.set(seller.accountId, "boutique");
+    expect((await req("POST", "/api/team/invitations", { body: { email: "aide@example.com" }, cookie: seller.cookie })).status).toBe(201);
 
     // Portabilité : ses données à lui, sans secret.
     const exported = await req("GET", "/api/account/export", { cookie: seller.cookie });
     expect(exported.status).toBe(200);
-    expect(exported.json).toMatchObject({ format: "dexlane-export/1", account: { id: seller.accountId, plan: "solo" }, users: [{ email: "efface@example.com" }] });
+    expect(exported.json).toMatchObject({ format: "dexlane-export/1", account: { id: seller.accountId }, users: [{ email: "efface@example.com" }] });
     expect(exported.json.data.locations.map((l: { code: string }) => l.code)).toEqual(["BOITE-1"]);
     expect(exported.json.data.audit_events.length).toBeGreaterThan(0);
     expect(JSON.stringify(exported.json)).not.toMatch(/password|token_hash|"AUTRE"/);
@@ -1677,7 +1702,7 @@ describe("accounts", () => {
   it("lets a teammate delete only their own user, and keeps the installation account from being deleted", async () => {
     const owner = await register("patron@example.com");
     const clerk = await register("equipier@example.com");
-    await req("PUT", "/api/account/plan", { body: { plan: "boutique" }, cookie: owner.cookie });
+    testPlans.set(owner.accountId, "boutique");
     await req("POST", "/api/team/invitations", { body: { email: "equipier@example.com" }, cookie: owner.cookie });
     const token = new URL(mails.at(-1)!.text.match(/https:\/\/\S+/)![0]).searchParams.get("token")!;
     expect((await req("POST", "/api/team/invitations/accept", { body: { token }, cookie: clerk.cookie })).status).toBe(200);
@@ -1700,7 +1725,7 @@ describe("plans", () => {
   // Un canal réel factice : les publications simulées ne comptent pas dans le quota, les réelles si.
   const sent: { sku: string; title: string; priceCents: number }[] = [];
   const liveApp = createApp({
-    sql, token: TOKEN, recognizer: () => ({ recognize: (image) => recognize(image) }), tcgdex: () => tcgdex, photos: createMemoryPhotoStore(),
+    sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), tcgdex: () => tcgdex, photos: createMemoryPhotoStore(),
     onError: (e) => errors.push(e),
     channels: {
       ebay: {
@@ -1725,7 +1750,8 @@ describe("plans", () => {
 
   /** Un compte au forfait donné, avec `n` cartes différentes prêtes à publier (prix et photo), et eBay en réel. */
   async function account(plan: string, n: number) {
-    const [{ id }] = await sql<[{ id: string }]>`insert into accounts (plan) values (${plan}) returning id`;
+    const [{ id }] = await sql<[{ id: string }]>`insert into accounts default values returning id`;
+    testPlans.set(id, plan);
     await as(id, "POST", "/api/locations", { code: "BOX-01" });
     const offers: string[] = [];
     const variants = (await as(id, "GET", "/api/catalog/cards?name=fouinar")).json.candidates[0].variants as { id: string }[];
@@ -1752,7 +1778,6 @@ describe("plans", () => {
 
   it("counts each first publication against the monthly quota, refuses past it until a pack or an upgrade, and never counts a revision", async () => {
     const { id, offers } = await account("decouverte", 3);
-    await sql`update accounts set plan = 'decouverte' where id = ${id}`;
     // Quota réduit à 2 pour le test : on simule 18 cartes déjà publiées ce mois-ci.
     const month = (await as(id, "GET", "/api/account")).json.quota.month;
     for (let i = 0; i < 18; i++) {
@@ -1766,21 +1791,19 @@ describe("plans", () => {
     for (const offerId of offers.slice(0, 2)) expect((await as(id, "POST", `/api/listings/offers/${offerId}/publish`, { channel: "ebay" })).status).toBe(200);
     const refused = await as(id, "POST", `/api/listings/offers/${offers[2]}/publish`, { channel: "ebay" });
     expect([refused.status, refused.json.error.code]).toEqual([402, "QUOTA_EXCEEDED"]);
-    expect(refused.json.error.details).toMatchObject({ used: 20, limit: 20, pack: { cards: 500, priceEur: 10 } });
+    expect(refused.json.error.details).toMatchObject({ used: 20, limit: 20, plan: "decouverte", pack: { cards: 500, priceCents: 1000 } });
 
     // Réviser une annonce déjà en ligne (son prix) ne compte pas, même quota atteint.
     expect((await as(id, "POST", `/api/listings/offers/${offers[0]}/publish`, { channel: "ebay" })).status).toBe(200);
-    // Un pack rouvre le quota pour le mois.
-    const withPack = await as(id, "POST", "/api/account/packs", {});
-    expect(withPack.json.quota).toMatchObject({ used: 20, packCards: 500, limit: 520, remaining: 500 });
+    // Un pack (ajouté par l'édition) rouvre le quota pour le mois.
+    await addPack(id, month);
+    expect((await as(id, "GET", "/api/account")).json.quota).toMatchObject({ used: 20, packCards: 500, limit: 520, remaining: 500 });
     expect((await as(id, "POST", `/api/listings/offers/${offers[2]}/publish`, { channel: "ebay" })).status).toBe(200);
     expect((await as(id, "GET", "/api/account")).json.quota.used).toBe(21);
-    expect(await sql`select action, after->>'priceEur' as price from audit_events where account_id = ${id} and action = 'quota_pack_added'`).toEqual([{ action: "quota_pack_added", price: "10" }]);
   });
 
-  it("keeps bulk publication, price sync and suggestions to the plans that include them, and changes plan on request", async () => {
+  it("keeps bulk publication, price sync and suggestions to the limits that include them", async () => {
     const { id, offers } = await account("decouverte", 2);
-    await sql`update accounts set plan = 'decouverte' where id = ${id}`;
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 
     const bulk = await as(id, "POST", "/api/publications/plan", { channel: "ebay", startOn: today, perDay: 5, offerIds: offers });
@@ -1796,9 +1819,9 @@ describe("plans", () => {
     await as(id, "POST", `/api/pricing/offers/${offers[1]}/price`, { targetPriceCents: 999 });
     expect(sent).toEqual([]);
 
-    // Passage en Pro : la synchronisation et les suggestions s'ouvrent ; le prix suivant part tout seul.
-    const upgraded = await as(id, "PUT", "/api/account/plan", { plan: "pro" });
-    expect(upgraded.json.plan).toMatchObject({ id: "pro", cardsPerMonth: 750, features: ["ebay", "bulk", "sync", "suggestions"] });
+    // De plus larges limites : la synchronisation et les suggestions s'ouvrent ; le prix suivant part tout seul.
+    testPlans.set(id, "pro");
+    expect((await as(id, "GET", "/api/account")).json.limits).toMatchObject({ plan: { id: "pro" }, cardsPerMonth: 750, features: ["ebay", "bulk", "sync", "suggestions"] });
     await as(id, "POST", `/api/pricing/offers/${offers[1]}/price`, { targetPriceCents: 1099 });
     expect(sent).toEqual([expect.objectContaining({ priceCents: 1099 })]);
     const ok = await as(id, "GET", `/api/stock/${offers[0]}/suggestions`);
@@ -1810,9 +1833,8 @@ describe("plans", () => {
     expect(titled.json.text.title).toBe("Dracaufeu holo set de base");
     expect(sent.map((x) => x.title)).toEqual(["Dracaufeu holo set de base"]);
 
-    // La boutique ne peut pas redescendre tant qu'elle a une équipe ; le compte d'installation n'a pas de forfait.
-    expect((await call("PUT", "/api/account/plan", { body: { plan: "solo" } })).json.error.code).toBe("INSTALLATION_PLAN");
-    expect((await as(id, "PUT", "/api/account/plan", { plan: "community" })).status).toBe(400);
+    // Le changement de forfait n'est pas une route du cœur : c'est l'édition qui le gère.
+    expect((await as(id, "PUT", "/api/account/plan", { plan: "pro" })).status).toBe(404);
     expect(errors).toEqual([]);
   });
 
@@ -1830,7 +1852,7 @@ describe("plans", () => {
         await sql`insert into publication_usage (account_id, offer_id, channel, month) values (${id}, ${fake}, 'ebay', ${month})`;
       }
       expect((await as(id, "POST", "/api/publications/plan", { channel: "ebay", startOn: today, perDay: 10, offerIds: offers })).json.planned).toBe(3);
-      await sql`update accounts set plan = ${plan} where id = ${id}`;
+      testPlans.set(id, plan);
       const run = (await as(id, "POST", "/api/publications/run")).json;
       if (plan === "solo") {
         expect(run).toEqual({ published: 3, failed: 0, postponed: 0, packsAdded: 1 });
@@ -1888,10 +1910,10 @@ describe("plans", () => {
     expect((await as(id, "PUT", `/api/stock/${offers[0]}/grading`, { grading: null })).json.grader).toBeNull();
   });
 
-  it("files support requests, marked priority on the Boutique plan", async () => {
+  it("files support requests, marked priority when the limits include priority support", async () => {
     const { id } = await account("solo", 0);
     expect((await as(id, "POST", "/api/support", { subject: "Question", message: "Comment exporter mon stock ?" })).json.priority).toBe(false);
-    await as(id, "PUT", "/api/account/plan", { plan: "boutique" });
+    testPlans.set(id, "boutique");
     expect((await as(id, "POST", "/api/support", { subject: "Urgent", message: "Une annonce est partie au mauvais prix." })).json.priority).toBe(true);
     expect((await as(id, "GET", "/api/support")).json).toMatchObject({ priority: true, requests: [{ subject: "Urgent", priority: true }, { subject: "Question", priority: false }] });
   });
@@ -1906,7 +1928,7 @@ describe("eBay deals (in testing)", () => {
       { itemId: "v1|2|0", title: "Mew ex 151/165", priceCents: 450, shippingCents: 100, condition: "EX" as const, language: "fr" },
     ];
     const dealApp = createApp({
-      sql, token: TOKEN, recognizer: () => ({ recognize: (image) => recognize(image) }), photos: createMemoryPhotoStore(), tcgdex: () => tcgdex, onError: (e) => errors.push(e),
+      sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), photos: createMemoryPhotoStore(), tcgdex: () => tcgdex, onError: (e) => errors.push(e),
       push: async (_s, message) => { sent.push({ title: message.title, body: message.body.replace(/[  ]/g, " ") }); return "sent"; },
       dealSource: (marketplaceId) => ({
         currency: marketplaceId === "EBAY_FR" ? "EUR" : "?",
@@ -1957,7 +1979,7 @@ describe("eBay deals (in testing)", () => {
     expect(after).toMatchObject({ discountPercent: 40, watches: [{ discountPercent: 10, minCondition: "EX", checkedAt: null }] });
 
     // Sans clés eBay : la fonctionnalité le dit, rien n'est relevé.
-    const bare = createApp({ sql, token: TOKEN, recognizer: () => ({ recognize: (image) => recognize(image) }), dealSource: null, onError: (e) => errors.push(e) });
+    const bare = createApp({ sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), dealSource: null, onError: (e) => errors.push(e) });
     const res = await bare.request("/api/buying/ebay/scan", { method: "POST", headers: { Authorization: `Bearer ${TOKEN}` } });
     expect(res.status).toBe(503);
     const info = await bare.request("/api/buying/ebay", { headers: { Authorization: `Bearer ${TOKEN}` } });
