@@ -208,6 +208,14 @@ Les tests tournent contre un vrai PostgreSQL : la base de test de chaque package
 - **Mouvements** : le journal de tout ce qui entre (entrées, retours, réceptions), sort (ventes expédiées, fournitures utilisées, pertes), est corrigé ou déplacé, cartes et fournitures ensemble, jour par jour ; filtres par rubrique et par type, résumé des 30 derniers jours, pages par curseur. Les réservations et prélèvements d'une vente en cours n'y figurent pas, sa sortie si. Les actions d'un agent portent son nom. La fiche d'une carte et celle d'une fourniture montrent leurs derniers mouvements.
 - API : `GET/POST /api/supplies`, `GET/PATCH/DELETE /api/supplies/:id`, `POST /api/supplies/:id/receive`, `/count`, `/ordered` ; `GET /api/stock-movements?category=CARD|SUPPLY&kind=IN|OUT|ADJUST|MOVE&offerId=&supplyId=&before=&limit=&days=`.
 
+## Réglages de l'installation
+
+Réglages communs à tous les comptes, changés par l'administrateur sans redéployer (#132), dans Réglages › Installation (ou dans l'administration de l'édition quand elle en a une) ; table `instance_settings` (migration 0046), lisible par les comptes, écrite par le serveur seulement. `GET` / `PUT /api/system/instance-settings` (administrateur).
+
+- **Bandeau d'annonce** : message (280 caractères), niveau information ou alerte, date de fin facultative. Affiché en haut de l'application à tous les utilisateurs connectés (`GET /api/instance/notice`). Fermé, il ne revient pas dans ce navigateur ; un autre message réapparaît.
+- **Accès anticipé** : ouvert à tous les comptes (tant que le réglage est actif, `requireBeta` laisse passer tout le monde), ou d'office à chaque nouveau compte, qui le garde ensuite.
+- **Création d'un compte** : l'accès anticipé d'office, puis le crochet `accountCreated` de l'édition (`apps/api/src/edition.ts`), sans effet ici. Un échec n'empêche pas la création.
+
 ## Statistiques anonymes (télémétrie)
 
 Pour savoir combien d'installations tournent et quoi améliorer en priorité, chaque installation envoie **une fois par jour** un rapport anonyme à `https://dexlane.app/api/telemetry` (#131). **Actif par défaut ; `DEXLANE_TELEMETRY=off` le coupe** (variable du serveur, lue au démarrage).

@@ -11,6 +11,7 @@ import { CommandMenu } from "./command-menu";
 import { AchievementNotifier } from "./insights/notifier";
 import { MORE_PATHS, MoreSheet } from "./more-menu";
 import { ThemeSwitch } from "./theme";
+import { ServiceNotice } from "@/components/service-notice";
 
 /** Les quatre destinations. Tout le reste se trouve dans le parcours (ajout, fiche d'une carte) ou dans Réglages. */
 const NAV: { href: string; label: string; short?: string; icon: LucideIcon; match: string[] }[] = [
@@ -166,7 +167,7 @@ export function AppShell({ children, signedIn }: { children: ReactNode; signedIn
             <Search className="size-5" aria-hidden />
           </button>
         </div>
-        <main className="mx-auto w-full max-w-[92rem] px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-nav lg:px-8 lg:pt-6 lg:pb-10 print:!m-0 print:!max-w-none print:!p-0">{children}</main>
+        <main className="mx-auto w-full max-w-[92rem] px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-nav lg:px-8 lg:pt-6 lg:pb-10 print:!m-0 print:!max-w-none print:!p-0"><ServiceNotice />{children}</main>
       </div>
 
       {/*

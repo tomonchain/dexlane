@@ -1,5 +1,5 @@
 import type {
-  AcquisitionLot, Activity, CardPage, CatalogHit, Deal, DealList, EbayDeals, TelemetryInfo, TopCard, WatchedCard, AlertSettings, AppSettings, Candidate, CardCondition, CatalogSet, ChannelId, Dashboard, SalesInsights, PriceMoves, ChannelMode, ChannelState, EbayAccountOptions, EbayConnection, EbayDefaultsInput, EbaySettings, EbayShippingService, ListingState, CatalogSetDetail, InventoryPage, InventorySummary, ListingOffer, ListingSettings,
+  AcquisitionLot, Activity, CardPage, CatalogHit, Deal, DealList, EbayDeals, TelemetryInfo, InstanceNotice, InstanceSettings, TopCard, WatchedCard, AlertSettings, AppSettings, Candidate, CardCondition, CatalogSet, ChannelId, Dashboard, SalesInsights, PriceMoves, ChannelMode, ChannelState, EbayAccountOptions, EbayConnection, EbayDefaultsInput, EbaySettings, EbayShippingService, ListingState, CatalogSetDetail, InventoryPage, InventorySummary, ListingOffer, ListingSettings,
   Location, Photo, PositionDetail, Received,
   OfferPricing, OrderDetail, PriceHistory, OrderList, OrderStage, PricingSettings, ShippingCosts, ShippingRun, ReceivedBulkLot, ScanResult, SellableOffer, SetSyncReport,
   AccountSummary, Grading, PlanId, SaleLot, StockSuggestions, SupportRequest, TeamView,
@@ -195,6 +195,10 @@ export const api = {
   priceMoves: (alertsOnly: boolean) => request<PriceMoves>("GET", "/stats/price-moves", { query: { alerts: String(alertsOnly) } }),
   saveAlertSettings: (settings: AlertSettings) => request<AlertSettings>("PUT", "/stats/alert-settings", { json: settings }),
   telemetry: () => request<TelemetryInfo>("GET", "/system/telemetry"),
+  instanceNotice: () => request<{ notice: InstanceNotice | null }>("GET", "/instance/notice"),
+  instanceSettings: () => request<InstanceSettings>("GET", "/system/instance-settings"),
+  saveInstanceSettings: (change: { notice?: InstanceSettings["notice"]; earlyAccess?: InstanceSettings["earlyAccess"] }) =>
+    request<InstanceSettings>("PUT", "/system/instance-settings", { json: change }),
   watchlist: () => request<{ items: WatchedCard[]; alerts: number }>("GET", "/watchlist"),
   watch: (input: { variantId: string; targetCents?: number | null }) => request<{ id: string }>("POST", "/watchlist", { json: input }),
   updateWatched: (id: string, change: { targetCents?: number | null; note?: string | null }) => request<{ ok: true }>("PATCH", `/watchlist/${id}`, { json: change }),

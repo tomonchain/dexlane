@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import { OWNER_ACCOUNT_ID, withTx, type Db } from "@dexlane/db";
 import { HttpError } from "./http";
 import { alreadyRegisteredMail, passwordResetMail, verificationMail, type Mailer } from "./mailer";
+import { initializeAccount } from "./new-account";
 
 /**
  * Comptes et sessions : BetterAuth (https://better-auth.com). Il tient les utilisateurs, leurs mots de passe, les
@@ -105,6 +106,7 @@ export function createAuth(deps: AuthDeps) {
             const existing = (user as { accountId?: string | null }).accountId;
             if (existing) return { data: user };
             const [account] = await sql<{ id: string }[]>`insert into accounts default values returning id`;
+            await initializeAccount(sql, account!.id);
             return { data: { ...user, accountId: account!.id } };
           },
         },

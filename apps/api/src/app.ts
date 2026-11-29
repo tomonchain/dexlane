@@ -30,6 +30,7 @@ import { registerAccountRoutes } from "./account";
 import { evaluateAfterChange, hostedPerkHooks, registerInsightsRoutes } from "./insights";
 import { registerEbayDeletionRoutes } from "./ebay-deletion";
 import { registerHealthRoutes } from "./health";
+import { getInstanceSettings, registerInstanceRoutes } from "./instance";
 import { buildTelemetryReport, registerTelemetryRoutes, telemetryConfigFromEnv, type TelemetryConfig } from "./telemetry";
 import { apiEdition } from "./edition";
 import { guardSignup, registerSignupRoutes, signupModeFromEnv, type SignupMode } from "./signup";
@@ -262,6 +263,8 @@ export function createApp(deps: AppDeps) {
     const ids = await activeAccountIds(root);
     // `?beta=true` : les comptes en accès anticipé seulement (tâches des fonctionnalités en test).
     if (parse(s.activeAccountsQuery, c.req.query()).beta !== "true") return c.json({ accountIds: ids });
+    // Accès anticipé ouvert à toute l'installation (#132) : tous les comptes.
+    if ((await getInstanceSettings(root)).earlyAccess.all) return c.json({ accountIds: ids });
     const beta = ids.length ? await root<{ accountId: string }[]>`select account_id from account_progress where beta and account_id in ${root(ids)}` : [];
     const set = new Set(beta.map((b) => b.accountId));
     return c.json({ accountIds: ids.filter((id) => set.has(id)) });
@@ -283,6 +286,7 @@ export function createApp(deps: AppDeps) {
 
   // Surveillance : passages des tâches planifiées, /health et /health/tasks (health.ts, #54).
   registerHealthRoutes(app, { root });
+  registerInstanceRoutes(app, { root, sql });
   registerTelemetryRoutes(app, {
     root,
     config: deps.telemetry?.config ?? telemetryConfigFromEnv(),

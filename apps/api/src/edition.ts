@@ -78,6 +78,11 @@ export interface ApiEdition {
   billingPortal(ctx: EditionAccountContext): Promise<PaymentRedirect | null>;
   /** Ce que l'édition fait chaque jour pour un compte (tâche quotidienne, `POST /api/edition/daily`). */
   daily(ctx: EditionAccountContext): Promise<Record<string, unknown>>;
+  /**
+   * Un compte vient d'être créé (inscription, ou membre retiré d'une équipe qui repart sur un compte vide) : l'édition
+   * peut le préparer (forfait de départ, période d'essai…). Base sans cloisonnement.
+   */
+  accountCreated(ctx: { root: Db; accountId: string }): Promise<void>;
 }
 
 export const apiEdition: ApiEdition = {
@@ -89,4 +94,5 @@ export const apiEdition: ApiEdition = {
   billing: async () => null,
   billingPortal: async () => null,
   daily: async () => ({}),
+  accountCreated: async () => undefined,
 };
