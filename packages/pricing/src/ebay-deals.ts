@@ -109,9 +109,13 @@ export interface ScanResult {
   cards: number;
   searched: number;
   detailsRead: number;
-  /** Cartes sans seuil possible, par motif. */
+  /** Cartes laissées de côté, par motif : pas de seuil possible, ou trop peu chère pour chercher. */
   skipped: Record<string, number>;
-  /** Affaires vues pour la première fois (à notifier). */
+  /** Cartes dont la recherche a été refusée : leurs annonces restent telles quelles jusqu'au relevé suivant. */
+  failed: number;
+  /** eBay a cessé de répondre ou refuse les clés : le passage s'est arrêté là. */
+  stopped: string | null;
+  /** Affaires vues pour la première fois (à notifier, après `claimNewDeals`). */
   newDeals: NewDeal[];
 }
 
@@ -125,14 +129,41 @@ interface WatchRow {
   ebayMinCondition: CardCondition | null;
 }
 
-/** Relève les annonces eBay des cartes suivies les plus anciennement relevées, et garde celles qui peuvent être des affaires. */
+interface KnownListing {
+  watchedId: string;
+  itemId: string;
+  condition: CardCondition | null;
+  language: string | null;
+  detailRead: boolean;
+  notifiedAt: Date | null;
+}
+
+type Found = Awaited<ReturnType<DealSource["search"]>>[number];
+type Detail = Awaited<ReturnType<DealSource["detail"]>>;
+
+/** Sous ce prix maximal (port non compris), une recherche coûterait un appel pour rien. */
+const MIN_SEARCH_CENTS = 50;
+/** Erreurs qui touchent toutes les cartes : inutile de continuer le passage. */
+const FATAL = new Set(["EBAY_UNAVAILABLE", "EBAY_BAD_CREDENTIALS"]);
+const codeOf = (e: unknown) => (e instanceof DomainError ? e.code : null);
+
+/** Nom de recherche : « Mew-ex », « Dracaufeu-GX » s'écrivent souvent sans trait d'union dans les titres eBay. */
+export const searchKeywords = (name: string, localNumber: string) => `${name.replace(/[-‐–]/g, " ").replace(/\s+/g, " ").trim()} ${localNumber}`;
+
+/**
+ * Relève les annonces eBay des cartes suivies les plus anciennement relevées, et garde celles qui peuvent être des affaires.
+ * En trois temps, parce que la requête tient une transaction ouverte : lecture, appels à eBay sans rien écrire, puis
+ * écritures groupées. Une carte dont la recherche est refusée n'arrête pas les autres ; si eBay ne répond plus ou refuse
+ * les clés, le passage s'arrête, garde ce qu'il a déjà relevé, et la carte en cours passe en tête du suivant.
+ */
 export async function scanEbayDeals(sql: Db, source: DealSource, opts: ScanOptions): Promise<ScanResult> {
   const now = opts.now ?? new Date();
   const started = Date.now();
   const interval = opts.intervalMinutes ?? 55;
   const maxCards = opts.maxCards ?? 40;
   const maxDetails = opts.maxDetailsPerCard ?? 10;
-  const settings = await getPricingSettings(sql);
+
+  // 1. Lecture : cartes dues, leurs cotes, et les annonces déjà connues (état et langue déjà lus).
   const rows = await sql<WatchRow[]>`
     select w.id, w.variant_id, c.name, c.local_number, c.language, w.ebay_discount_percent, w.ebay_min_condition
       from watched_cards w
@@ -142,76 +173,125 @@ export async function scanEbayDeals(sql: Db, source: DealSource, opts: ScanOptio
      order by w.ebay_checked_at nulls first, w.created_at
      limit ${maxCards}`;
   if (opts.watchedId && rows.length === 0) throw new DomainError("WATCHED_CARD_NOT_FOUND", "this card is not watched");
-  const quotes = await latestQuotes(sql, rows.map((r) => r.variantId));
-  const result: ScanResult = { cards: 0, searched: 0, detailsRead: 0, skipped: {}, newDeals: [] };
+  const result: ScanResult = { cards: 0, searched: 0, detailsRead: 0, skipped: {}, failed: 0, stopped: null, newDeals: [] };
+  if (rows.length === 0) return result;
+  const ids = rows.map((r) => r.id);
+  const [settings, quotes, knownRows] = await Promise.all([
+    getPricingSettings(sql),
+    latestQuotes(sql, rows.map((r) => r.variantId)),
+    sql<KnownListing[]>`select watched_id, item_id, condition, language, detail_read, notified_at from ebay_listings where watched_id in ${sql(ids)}`,
+  ]);
+  const known = new Map(knownRows.map((k) => [`${k.watchedId}|${k.itemId}`, k]));
+
+  // 2. eBay : recherches et lectures d'annonces, sans écrire.
+  const checked: string[] = [];
+  const cleared: string[] = [];
+  const kept: { watchedId: string; listing: Found; detail: Detail | null; verdict: DealVerdict }[] = [];
+  const skip = (reason: string) => { result.skipped[reason] = (result.skipped[reason] ?? 0) + 1; };
 
   for (const row of rows) {
     if (opts.budgetMs !== undefined && Date.now() - started > opts.budgetMs) break;
     result.cards++;
     const thresholds = dealThresholds(quotes.get(row.variantId) ?? [], settings, now);
-    if (!thresholds.ok) {
-      result.skipped[thresholds.reason] = (result.skipped[thresholds.reason] ?? 0) + 1;
-      await sql`delete from ebay_listings where watched_id = ${row.id}`;
-      await sql`update watched_cards set ebay_checked_at = ${now} where id = ${row.id}`;
-      continue;
-    }
     const discount = row.ebayDiscountPercent ?? opts.defaultDiscount;
-    const card = { language: row.language, minCondition: row.ebayMinCondition, discountPercent: discount };
     // Le prix le plus haut qui puisse être une affaire : celui du meilleur état accepté, port non compris.
     const best = row.ebayMinCondition && !conditionAtLeast("NM", row.ebayMinCondition) ? row.ebayMinCondition : "NM";
-    const maxCents = Math.floor((thresholds.byCondition[best] * (100 - discount)) / 100);
-    // « Mew-ex », « Dracaufeu-GX » : les titres eBay les écrivent souvent sans trait d'union.
-    const keywords = `${row.name.replace(/[-‐–]/g, " ").replace(/\s+/g, " ").trim()} ${row.localNumber}`;
-    const found = (await source.search({ keywords, maxCents, limit: 50 }))
-      .filter((l) => l.currency === source.currency && titleHasNumber(l.title, row.localNumber));
-    result.searched++;
-
-    const known = new Map(
-      (await sql<{ itemId: string; condition: CardCondition | null; language: string | null; detailRead: boolean; notifiedAt: Date | null; isDeal: boolean }[]>`
-        select item_id, condition, language, detail_read, notified_at, is_deal from ebay_listings where watched_id = ${row.id}`).map((k) => [k.itemId, k]),
-    );
-    let details = 0;
-    for (const listing of found) {
-      const previous = known.get(listing.itemId);
-      let detail = previous?.detailRead ? { condition: previous.condition, language: previous.language } : null;
-      if (!detail && details < maxDetails) {
-        detail = await source.detail(listing.itemId);
-        details++;
-        result.detailsRead++;
-      }
-      const verdict = detail ? judgeListing({ ...listing, ...detail }, card, thresholds.byCondition) : { thresholdCents: null, discountPercent: null, isDeal: false };
-      await sql`
-        insert into ebay_listings (watched_id, item_id, title, url, image_url, seller, price_cents, shipping_cents, currency,
-                                   condition, language, detail_read, threshold_cents, discount_percent, is_deal, first_seen_at, last_seen_at)
-        values (${row.id}, ${listing.itemId}, ${listing.title}, ${listing.url}, ${listing.imageUrl}, ${listing.seller}, ${listing.priceCents},
-                ${listing.shippingCents}, ${listing.currency}, ${detail?.condition ?? null}, ${detail?.language ?? null}, ${detail !== null},
-                ${verdict.thresholdCents}, ${verdict.discountPercent}, ${verdict.isDeal}, ${now}, ${now})
-        on conflict (account_id, watched_id, item_id) do update set
-          title = excluded.title, url = excluded.url, image_url = excluded.image_url, seller = excluded.seller,
-          price_cents = excluded.price_cents, shipping_cents = excluded.shipping_cents, currency = excluded.currency,
-          condition = excluded.condition, language = excluded.language, detail_read = excluded.detail_read,
-          threshold_cents = excluded.threshold_cents, discount_percent = excluded.discount_percent, is_deal = excluded.is_deal,
-          last_seen_at = excluded.last_seen_at`;
-      if (verdict.isDeal && !previous?.notifiedAt) {
-        result.newDeals.push({
-          watchedId: row.id, itemId: listing.itemId, cardName: row.name, title: listing.title, url: listing.url,
-          totalCents: listing.priceCents + listing.shippingCents!, thresholdCents: verdict.thresholdCents!, discountPercent: verdict.discountPercent!,
-        });
-      }
+    const maxCents = thresholds.ok ? Math.floor((thresholds.byCondition[best] * (100 - discount)) / 100) : 0;
+    if (!thresholds.ok || maxCents < MIN_SEARCH_CENTS) {
+      skip(thresholds.ok ? "TOO_CHEAP" : thresholds.reason);
+      checked.push(row.id);
+      cleared.push(row.id);
+      continue;
     }
-    // Terminées, ou repassées au-dessus du prix le plus haut : plus des affaires.
-    const seen = found.map((l) => l.itemId);
-    await sql`delete from ebay_listings where watched_id = ${row.id} ${seen.length ? sql`and item_id not in ${sql(seen)}` : sql``}`;
-    await sql`update watched_cards set ebay_checked_at = ${now} where id = ${row.id}`;
+    const card = { language: row.language, minCondition: row.ebayMinCondition, discountPercent: discount };
+    // Ce que la carte apporte n'est gardé que si sa recherche va au bout.
+    const cardListings: typeof kept = [];
+    const cardDeals: NewDeal[] = [];
+    try {
+      const found = (await source.search({ keywords: searchKeywords(row.name, row.localNumber), maxCents, limit: 50 }))
+        .filter((l) => l.currency === source.currency && titleHasNumber(l.title, row.localNumber));
+      result.searched++;
+      let details = 0;
+      for (const listing of found) {
+        const previous = known.get(`${row.id}|${listing.itemId}`);
+        let detail: Detail | null = previous?.detailRead ? { condition: previous.condition, language: previous.language } : null;
+        if (!detail && details < maxDetails) {
+          details++;
+          // Une annonce terminée entre la recherche et sa lecture : elle sera relue (ou aura disparu) au passage suivant.
+          detail = await source.detail(listing.itemId).catch((e: unknown) => {
+            if (FATAL.has(codeOf(e) ?? "")) throw e;
+            return null;
+          });
+          if (detail) result.detailsRead++;
+        }
+        const verdict = detail ? judgeListing({ ...listing, ...detail }, card, thresholds.byCondition) : { thresholdCents: null, discountPercent: null, isDeal: false };
+        cardListings.push({ watchedId: row.id, listing, detail, verdict });
+        if (verdict.isDeal && !previous?.notifiedAt) {
+          cardDeals.push({
+            watchedId: row.id, itemId: listing.itemId, cardName: row.name, title: listing.title, url: listing.url,
+            totalCents: listing.priceCents + listing.shippingCents!, thresholdCents: verdict.thresholdCents!, discountPercent: verdict.discountPercent!,
+          });
+        }
+      }
+      kept.push(...cardListings);
+      result.newDeals.push(...cardDeals);
+      checked.push(row.id);
+      cleared.push(row.id);
+    } catch (e) {
+      // « Relever maintenant » sur une carte : l'erreur d'eBay est la réponse. Une erreur qui ne vient pas d'eBay est un bug.
+      if (opts.watchedId || !(e instanceof DomainError)) throw e;
+      const code = codeOf(e);
+      if (code && FATAL.has(code)) {
+        // La carte en cours n'est pas comptée relevée : elle passe en tête au passage suivant.
+        result.stopped = code;
+        result.cards--;
+        break;
+      }
+      // Recherche refusée pour cette carte seule : notée relevée (nouvel essai après l'intervalle), sans rien retirer.
+      result.failed++;
+      checked.push(row.id);
+    }
   }
+
+  // 3. Écritures groupées : annonces vues, annonces disparues, cartes relevées.
+  if (kept.length > 0) {
+    const values = kept.map(({ watchedId, listing, detail, verdict }) => ({
+      watched_id: watchedId, item_id: listing.itemId, title: listing.title, url: listing.url, image_url: listing.imageUrl, seller: listing.seller,
+      price_cents: listing.priceCents, shipping_cents: listing.shippingCents, currency: listing.currency,
+      condition: detail?.condition ?? null, language: detail?.language ?? null, detail_read: detail !== null,
+      threshold_cents: verdict.thresholdCents, discount_percent: verdict.discountPercent, is_deal: verdict.isDeal,
+      first_seen_at: now, last_seen_at: now,
+    }));
+    await sql`
+      insert into ebay_listings ${sql(values)}
+      on conflict (account_id, watched_id, item_id) do update set
+        title = excluded.title, url = excluded.url, image_url = excluded.image_url, seller = excluded.seller,
+        price_cents = excluded.price_cents, shipping_cents = excluded.shipping_cents, currency = excluded.currency,
+        condition = excluded.condition, language = excluded.language, detail_read = excluded.detail_read,
+        threshold_cents = excluded.threshold_cents, discount_percent = excluded.discount_percent, is_deal = excluded.is_deal,
+        last_seen_at = excluded.last_seen_at`;
+  }
+  if (cleared.length > 0) {
+    // Terminées, ou repassées au-dessus du prix le plus haut : plus des affaires.
+    await sql`delete from ebay_listings where watched_id in ${sql(cleared)} and last_seen_at < ${now}`;
+  }
+  if (checked.length > 0) await sql`update watched_cards set ebay_checked_at = ${now} where id in ${sql(checked)}`;
   return result;
 }
 
-/** Les affaires annoncées sont notées : chacune ne l'est qu'une fois. */
-export async function markDealsNotified(sql: Db, deals: { watchedId: string; itemId: string }[], at = new Date()): Promise<void> {
-  for (const d of deals) {
-    await sql`update ebay_listings set notified_at = ${at} where watched_id = ${d.watchedId} and item_id = ${d.itemId} and notified_at is null`;
-  }
+/**
+ * Réserve les affaires à annoncer : renvoie celles qui ne l'étaient pas encore et les note annoncées. Deux relevés
+ * simultanés (tâche horaire et « Relever maintenant ») n'annoncent ainsi jamais deux fois la même annonce.
+ */
+export async function claimNewDeals<T extends { watchedId: string; itemId: string }>(sql: Db, deals: T[], at = new Date()): Promise<T[]> {
+  if (deals.length === 0) return [];
+  const claimed = await sql<{ watchedId: string; itemId: string }[]>`
+    update ebay_listings l set notified_at = ${at}
+      from unnest(${deals.map((d) => d.watchedId)}::uuid[], ${deals.map((d) => d.itemId)}::text[]) as d(watched_id, item_id)
+     where l.watched_id = d.watched_id and l.item_id = d.item_id and l.notified_at is null and l.is_deal
+     returning l.watched_id, l.item_id`;
+  const keys = new Set(claimed.map((c) => `${c.watchedId}|${c.itemId}`));
+  return deals.filter((d) => keys.has(`${d.watchedId}|${d.itemId}`));
 }
 
 export interface EbayDeal {
@@ -249,12 +329,14 @@ export async function listEbayDeals(sql: Db): Promise<EbayWatch[]> {
              threshold_cents, discount_percent, first_seen_at
         from ebay_listings where is_deal order by discount_percent desc, price_cents`,
   ]);
+  const byWatch = new Map<string, EbayDeal[]>();
+  for (const { watchedId, ...d } of deals) byWatch.set(watchedId, [...(byWatch.get(watchedId) ?? []), { ...d, totalCents: d.priceCents + d.shippingCents }]);
   return watched.map((w) => ({
     watchedId: w.id,
     discountPercent: w.ebayDiscountPercent,
     minCondition: w.ebayMinCondition,
     checkedAt: w.ebayCheckedAt,
-    deals: deals.filter((d) => d.watchedId === w.id).map(({ watchedId: _w, ...d }) => ({ ...d, totalCents: d.priceCents + d.shippingCents })),
+    deals: byWatch.get(w.id) ?? [],
   }));
 }
 

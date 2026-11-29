@@ -14,7 +14,7 @@ import {
   stockSupplyCosts, stockSuppliesSummary, shipmentsToTrack, recordTracking, markDelivered, updateTracking, markReviewRequested, takeReviewReminders, type Carrier, archiveSupply, countSupply, createSupply, getSupply, listSupplies, markSupplyOrdered, receiveSupply, takeSupplyAlerts, updateSupply, listStockMovements,
 } from "@dexlane/inventory";
 import {
-  scanEbayDeals, listEbayDeals, updateEbayWatch, markDealsNotified, EBAY_DEAL_FEATURE, type DealSource,
+  scanEbayDeals, listEbayDeals, updateEbayWatch, claimNewDeals, EBAY_DEAL_FEATURE, type DealSource,
   estimateVariants, findDeals, listWatched, platformPrices, trendingCards, unwatchCard, updateWatched, watchCard, getPricingSettings, priceHistory, listOfferPricing, quoteVariant, refreshOfferPricing, refreshPricing, savePricingSettings, setOfferPrice, getAlertSettings, getDashboard, listPriceMoves, saveAlertSettings, salesInsights,
 } from "@dexlane/pricing";
 import {
@@ -816,12 +816,11 @@ export function createApp(deps: AppDeps) {
     const result = await scanEbayDeals(sql, dealSource(ebaySettings.marketplaceId, ebaySettings.categoryId), {
       defaultDiscount: settings.ebayDeals.discountPercent, watchedId, budgetMs: watchedId ? undefined : 50_000,
     });
-    let sent = 0;
-    if (result.newDeals.length > 0) {
-      if (settings.notifications.watched) sent = (await broadcast(sql, push, (locale) => ebayDealsMessage(result.newDeals, locale))).sent;
-      await markDealsNotified(sql, result.newDeals);
-    }
-    return c.json({ ...result, newDeals: result.newDeals.length, sent });
+    // Réservées avant l'envoi : un relevé simultané ne les annonce pas une seconde fois. Préférence coupée : notées
+    // annoncées quand même, pour ne pas les envoyer toutes d'un coup si elle est rallumée.
+    const fresh = await claimNewDeals(sql, result.newDeals);
+    const sent = fresh.length > 0 && settings.notifications.watched ? (await broadcast(sql, push, (locale) => ebayDealsMessage(fresh, locale))).sent : 0;
+    return c.json({ ...result, newDeals: fresh.length, sent });
   });
 
   /** Bonnes affaires : cartes au-dessus d'une valeur, annoncées nettement sous leur prix de vente. */

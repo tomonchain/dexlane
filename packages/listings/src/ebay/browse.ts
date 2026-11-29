@@ -47,14 +47,6 @@ export interface ListingDetail {
   language: string | null;
 }
 
-/** Source des annonces : l'API Browse d'eBay, ou une simulation dans les tests. */
-export interface ListingSource {
-  /** Annonces à prix fixe, cartes non gradées, livrables dans le pays du site, au plus `maxCents` (prix seul), les moins chères d'abord. */
-  search(query: { keywords: string; maxCents: number; limit: number }): Promise<MarketListing[]>;
-  detail(itemId: string): Promise<ListingDetail>;
-  readonly currency: string;
-}
-
 /**
  * Descripteur 40001 (état d'une carte non gradée) ramené à l'échelle Dexlane. eBay n'a que quatre niveaux : chacun prend
  * l'état Dexlane qui lui correspond à la publication (EX pour « Excellent », GD pour « Very good », PL pour « Poor »).
@@ -137,9 +129,14 @@ export function parseDetail(item: BrowseItem): ListingDetail {
   return { condition, language };
 }
 
+/**
+ * Jetons d'application, partagés par toutes les instances d'un même processus (une par requête) : eBay limite le nombre
+ * de jetons délivrés par jour, et un jeton vaut deux heures. Une demande en cours est partagée, pas répétée.
+ */
+const appTokens = new Map<string, Promise<{ value: string; expiresAt: number }>>();
+
 /** Annonces eBay en cours sur un site, par l'API Browse et un jeton d'application. */
-export class EbayBrowse implements ListingSource {
-  private token: { value: string; expiresAt: number } | null = null;
+export class EbayBrowse {
   readonly currency: string;
   private readonly hosts: { api: string };
 
@@ -153,20 +150,43 @@ export class EbayBrowse implements ListingSource {
     this.hosts = EBAY_HOSTS[config.environment];
   }
 
+  /** Coupure réseau ou délai dépassé : eBay est injoignable, comme une réponse 5xx. */
+  private async send(url: string, init: RequestInit): Promise<Response> {
+    try {
+      return await this.fetcher(url, init);
+    } catch {
+      throw new DomainError("EBAY_UNAVAILABLE", "eBay ne répond pas : réessayez plus tard");
+    }
+  }
+
+  private get tokenKey(): string {
+    return `${this.config.environment}:${this.config.clientId}`;
+  }
+
   private async appToken(): Promise<string> {
-    if (this.token && this.token.expiresAt - 5 * 60_000 > Date.now()) return this.token.value;
+    const cached = appTokens.get(this.tokenKey);
+    if (cached) {
+      const token = await cached.catch(() => null);
+      if (token && token.expiresAt - 5 * 60_000 > Date.now()) return token.value;
+      if (appTokens.get(this.tokenKey) === cached) appTokens.delete(this.tokenKey);
+    }
+    const pending = this.requestToken();
+    appTokens.set(this.tokenKey, pending);
+    // Un refus n'est pas gardé : la demande suivante réessaie.
+    pending.catch(() => appTokens.get(this.tokenKey) === pending && appTokens.delete(this.tokenKey));
+    return (await pending).value;
+  }
+
+  private async requestToken(): Promise<{ value: string; expiresAt: number }> {
     const basic = Buffer.from(`${this.config.clientId}:${this.config.clientSecret}`).toString("base64");
-    const res = await this.fetcher(`${this.hosts.api}/identity/v1/oauth2/token`, {
+    const res = await this.send(`${this.hosts.api}/identity/v1/oauth2/token`, {
       method: "POST",
       headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
       body: new URLSearchParams({ grant_type: "client_credentials", scope: "https://api.ebay.com/oauth/api_scope" }).toString(),
       signal: AbortSignal.timeout(20_000),
     });
     const body = (await res.json().catch(() => null)) as { access_token?: string; expires_in?: number; error?: string } | null;
-    if (res.ok && body?.access_token) {
-      this.token = { value: body.access_token, expiresAt: Date.now() + (body.expires_in ?? 7200) * 1000 };
-      return body.access_token;
-    }
+    if (res.ok && body?.access_token) return { value: body.access_token, expiresAt: Date.now() + (body.expires_in ?? 7200) * 1000 };
     if (res.status >= 500) throw new DomainError("EBAY_UNAVAILABLE", `eBay ne répond pas (HTTP ${res.status}) : réessayez plus tard`);
     throw new DomainError("EBAY_BAD_CREDENTIALS", "eBay refuse les identifiants de l'application : vérifiez EBAY_CLIENT_ID, EBAY_CLIENT_SECRET et EBAY_ENV");
   }
@@ -174,7 +194,7 @@ export class EbayBrowse implements ListingSource {
   private async get<T>(path: string): Promise<T> {
     const market = EBAY_MARKETPLACES[this.marketplaceId];
     for (let attempt = 1; ; attempt++) {
-      const res = await this.fetcher(`${this.hosts.api}${path}`, {
+      const res = await this.send(`${this.hosts.api}${path}`, {
         headers: {
           Authorization: `Bearer ${await this.appToken()}`,
           Accept: "application/json",
@@ -186,7 +206,7 @@ export class EbayBrowse implements ListingSource {
         signal: AbortSignal.timeout(20_000),
       });
       if (res.status === 401 && attempt === 1) {
-        this.token = null;
+        appTokens.delete(this.tokenKey);
         continue;
       }
       const body = (await res.json().catch(() => null)) as (T & { errors?: EbayErrorDetail[] }) | null;
@@ -196,6 +216,7 @@ export class EbayBrowse implements ListingSource {
     }
   }
 
+  /** Annonces à prix fixe, cartes non gradées, livrables dans le pays du site, au plus `maxCents` (prix seul), les moins chères d'abord. */
   async search(query: { keywords: string; maxCents: number; limit: number }): Promise<MarketListing[]> {
     const market = EBAY_MARKETPLACES[this.marketplaceId];
     const filter = [

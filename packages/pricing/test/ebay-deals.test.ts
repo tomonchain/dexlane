@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { useTestDb } from "@dexlane/db/testing";
+import { DomainError } from "@dexlane/shared";
 import {
-  DEFAULT_SETTINGS, dealThresholds, judgeListing, listEbayDeals, markDealsNotified, savePricingSettings, scanEbayDeals, titleHasNumber,
+  DEFAULT_SETTINGS, dealThresholds, judgeListing, claimNewDeals, listEbayDeals, savePricingSettings, scanEbayDeals, titleHasNumber,
   updateEbayWatch, watchCard, type DealSource,
 } from "../src";
 
@@ -110,7 +111,9 @@ describe("scan", () => {
     expect(calls.search).toEqual([{ keywords: `Dracaufeu ${card.number}`, maxCents: 8000 }]);
     expect(calls.detail.sort()).toEqual(["deal", "ex", "ja"]);
     expect(first.newDeals).toMatchObject([{ watchedId: card.id, itemId: "deal", totalCents: 7200, thresholdCents: 10000, discountPercent: 28 }]);
-    await markDealsNotified(sql, first.newDeals);
+    // Réservée une fois : un second relevé simultané ne l'annoncerait pas.
+    expect(await claimNewDeals(sql, first.newDeals)).toHaveLength(1);
+    expect(await claimNewDeals(sql, first.newDeals)).toEqual([]);
 
     const [watch] = await listEbayDeals(sql);
     expect(watch).toMatchObject({ watchedId: card.id, discountPercent: null, minCondition: null });
@@ -162,5 +165,44 @@ describe("scan", () => {
     const quick = fakeSource([]);
     await scanEbayDeals(sql, quick.source, { defaultDiscount: 20, watchedId: fast.id });
     expect(quick.calls.search[0]!.maxCents).toBeLessThan(margin.calls.search[0]!.maxCents);
+  });
+
+  it("keeps going when eBay refuses one card, stops when eBay is down, and skips cards too cheap to search", async () => {
+    const a = await watched("Salamèche", { week: 10000, month: 10000 });
+    const b = await watched("Carapuce", { week: 10000, month: 10000 });
+    const c = await watched("Bulbizarre", { week: 10000, month: 10000 });
+    const cheap = await watched("Chenipan", { week: 40, month: 40 });
+    const behaviour: Record<string, "ok" | "refused" | "down"> = { [a.number]: "ok", [b.number]: "refused", [c.number]: "ok" };
+    const searched: string[] = [];
+    const source: DealSource = {
+      currency: "EUR",
+      async search(q) {
+        searched.push(q.keywords);
+        const number = q.keywords.split(" ").pop()!;
+        if (behaviour[number] === "refused") throw new DomainError("EBAY_REJECTED", "requête refusée");
+        if (behaviour[number] === "down") throw new DomainError("EBAY_UNAVAILABLE", "eBay ne répond pas");
+        return [{ itemId: `item-${number}`, title: `x ${number}/102`, url: "https://www.ebay.fr/itm/1", imageUrl: null, seller: null, priceCents: 5000, shippingCents: 0, currency: "EUR" }];
+      },
+      async detail() { return { condition: "NM", language: "fr" }; },
+    };
+    const result = await scanEbayDeals(sql, source, { defaultDiscount: 20 });
+    expect(result).toMatchObject({ cards: 4, searched: 2, failed: 1, stopped: null, skipped: { TOO_CHEAP: 1 } });
+    expect(searched).not.toContain(`Chenipan ${cheap.number}`);
+    expect(result.newDeals.map((d) => d.watchedId).sort()).toEqual([a.id, c.id].sort());
+
+    // eBay en panne : le passage s'arrête, garde ce qui est relevé, et la carte en cours repasse en tête.
+    await sql`update watched_cards set ebay_checked_at = null`;
+    behaviour[b.number] = "ok";
+    behaviour[c.number] = "down";
+    const down = await scanEbayDeals(sql, source, { defaultDiscount: 20 });
+    expect(down.stopped).toBe("EBAY_UNAVAILABLE");
+    const pending = await sql<{ id: string }[]>`select id from watched_cards where ebay_checked_at is null`;
+    expect(pending.map((p) => p.id)).toContain(c.id);
+    expect(pending.map((p) => p.id)).not.toContain(b.id);
+    // Ses annonces d'avant sont gardées.
+    expect((await sql`select 1 from ebay_listings where watched_id = ${c.id}`).length).toBe(1);
+
+    // « Relever maintenant » sur une carte : l'erreur d'eBay remonte.
+    await expect(scanEbayDeals(sql, source, { defaultDiscount: 20, watchedId: c.id })).rejects.toMatchObject({ code: "EBAY_UNAVAILABLE" });
   });
 });

@@ -341,6 +341,9 @@ function Watchlist({ data, onChanged }: { data: { items: WatchedCard[]; alerts: 
   }, [beta]);
   useEffect(loadEbay, [loadEbay]);
   const changed = () => { onChanged(); loadEbay(); };
+  // En tête : les cartes avec une alerte ou une affaire eBay.
+  const ebayDeals = new Map(ebay?.watches.map((w) => [w.watchedId, w.deals.length]) ?? []);
+  const attention = (item: WatchedCard) => item.alerts.length + (ebayDeals.get(item.id) ?? 0);
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-muted-foreground">
@@ -367,7 +370,7 @@ function Watchlist({ data, onChanged }: { data: { items: WatchedCard[]; alerts: 
             </Alert>
           )}
           <ul className="divide-y overflow-hidden rounded-lg border bg-card">
-            {[...data.items].sort((a, b) => b.alerts.length - a.alerts.length).map((item) => <WatchedRow key={item.id} item={item} ebay={ebay} onChanged={onChanged} onEbayChanged={loadEbay} />)}
+            {[...data.items].sort((a, b) => attention(b) - attention(a)).map((item) => <WatchedRow key={item.id} item={item} ebay={ebay} onChanged={changed} onEbayChanged={loadEbay} />)}
           </ul>
         </>
       )}

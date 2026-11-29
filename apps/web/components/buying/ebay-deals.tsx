@@ -24,6 +24,8 @@ import { CONDITIONS, type CardCondition, type EbayDeals, type EbayWatch } from "
 const DISCOUNTS = [10, 15, 20, 25, 30, 40, 50];
 /** Les quatre niveaux d'état d'eBay, ramenés à l'échelle Dexlane. */
 const EBAY_LEVELS: CardCondition[] = ["NM", "EX", "GD", "PL"];
+/** Les écarts proposés, plus celui déjà réglé s'il n'en fait pas partie. */
+const discountChoices = (current: number | null) => (current === null || DISCOUNTS.includes(current) ? DISCOUNTS : [...DISCOUNTS, current].sort((a, b) => a - b));
 const conditionName = (code: CardCondition) => `${code} · ${CONDITIONS.find((c) => c.code === code)?.label ?? code}`;
 
 /** Le réglage commun d'Achats, au-dessus de la liste des cartes suivies. */
@@ -48,7 +50,7 @@ export function EbayDealsSettings({ data, onChanged }: { data: EbayDeals; onChan
         <label className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
           {t("Alerte dès qu'une annonce est")}
           <Select value={data.discountPercent} disabled={busy} onChange={(e) => void save(Number(e.target.value))} aria-label={t("Écart minimal sous le prix de vente")} className="h-8 w-auto text-[13px] md:h-8">
-            {DISCOUNTS.map((v) => <option key={v} value={v}>{t("{percent} %", { percent: v })}</option>)}
+            {discountChoices(data.discountPercent).map((v) => <option key={v} value={v}>{t("{percent} %", { percent: v })}</option>)}
           </Select>
           {t("sous le prix de vente de son état, port compris")}
         </label>
@@ -96,7 +98,7 @@ export function EbayWatchPanel({ watch, defaultDiscount, cardName, onChanged }: 
         <Select value={watch.discountPercent ?? ""} disabled={busy !== null} onChange={(e) => void update({ discountPercent: e.target.value === "" ? null : Number(e.target.value) })}
           aria-label={t("Écart minimal pour {name}", { name: cardName })} className="h-8 w-auto text-[13px] md:h-8">
           <option value="">{t("Écart commun ({percent} %)", { percent: defaultDiscount })}</option>
-          {DISCOUNTS.map((v) => <option key={v} value={v}>{t("Au moins {percent} % dessous", { percent: v })}</option>)}
+          {discountChoices(watch.discountPercent).map((v) => <option key={v} value={v}>{t("Au moins {percent} % dessous", { percent: v })}</option>)}
         </Select>
         <Select value={watch.minCondition ?? ""} disabled={busy !== null} onChange={(e) => void update({ minCondition: e.target.value === "" ? null : (e.target.value as CardCondition) })}
           aria-label={t("État minimum pour {name}", { name: cardName })} className="h-8 w-auto text-[13px] md:h-8">
