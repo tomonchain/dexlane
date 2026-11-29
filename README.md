@@ -210,7 +210,7 @@ Les tests tournent contre un vrai PostgreSQL : la base de test de chaque package
 
 ## Réglages de l'installation
 
-Réglages communs à tous les comptes, changés par l'administrateur sans redéployer (#132), dans Réglages › Installation (ou dans l'administration de l'édition quand elle en a une) ; table `instance_settings` (migration 0046), lisible par les comptes, écrite par le serveur seulement. `GET` / `PUT /api/system/instance-settings` (administrateur).
+Réglages communs à tous les comptes, changés par l'administrateur sans redéployer (#132), dans Réglages › Installation (ou dans l'administration de l'édition quand elle en a une) ; table `instance_settings` (migration 0046), lisible par les comptes, écrite par le serveur seulement. `GET` / `PUT /api/instance/settings` (administrateur).
 
 - **Bandeau d'annonce** : message (280 caractères), niveau information ou alerte, date de fin facultative. Affiché en haut de l'application à tous les utilisateurs connectés (`GET /api/instance/notice`). Fermé, il ne revient pas dans ce navigateur ; un autre message réapparaît.
 - **Accès anticipé** : ouvert à tous les comptes (tant que le réglage est actif, `requireBeta` laisse passer tout le monde), ou d'office à chaque nouveau compte, qui le garde ensuite.
@@ -222,7 +222,7 @@ Pour savoir combien d'installations tournent et quoi améliorer en priorité, ch
 
 - **Ce qui part** : un identifiant d'installation tiré au hasard (table `telemetry_state`, migration 0045), la version, le mode d'inscription et les forfaits activés ou non ; des volumes (comptes, utilisateurs, comptes actifs sur 7 jours, exemplaires en stock, annonces en ligne par canal, séries et cartes du catalogue, scans du mois, cartes suivies) ; les réglages utilisés, en nombre de comptes par valeur (stratégie de prix, coefficients d'état modifiés, mode de saisie, papier des bons, modes des canaux, site eBay, composition des visuels, modèle de titre modifié, notifications, niveau, accès anticipé) ; le nombre de comptes qui se servent de chaque fonctionnalité (lots, mise en ligne planifiée, pilote automatique, cartes suivies, fournitures, agents, équipe, ventes directes).
 - **Ce qui ne part jamais** : nom, adresse e-mail, coordonnées de la boutique, carte précise, prix, montant, identifiant de compte.
-- **Où le voir** : Réglages › Statistiques anonymes (administrateur) montre si l'envoi est actif, sa destination, le dernier envoi et le rapport mot pour mot (`GET /api/system/telemetry`).
+- **Où le voir** : Réglages › Statistiques anonymes (administrateur) montre si l'envoi est actif, sa destination, le dernier envoi et le rapport mot pour mot (`GET /api/instance/telemetry`).
 - **Quand** : par la tâche quotidienne (`POST /api/system/telemetry/send`, serveur seulement), au plus une fois toutes les 20 heures. Un échec (collecteur injoignable) est noté et n'arrête pas la tâche. Une installation ne s'envoie jamais le rapport à elle-même (`DEXLANE_TELEMETRY_URL` sur sa propre adresse : c'est le cas de l'édition hébergée).
 
 ## Catalogue public (API)

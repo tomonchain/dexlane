@@ -47,7 +47,7 @@ describe("telemetry", () => {
     const settings = (await req("GET", "/api/pricing/settings")).json;
     expect((await req("PUT", "/api/pricing/settings", { ...settings, strategy: "MARGIN" })).status).toBe(200);
 
-    const first = await req("GET", "/api/system/telemetry");
+    const first = await req("GET", "/api/instance/telemetry");
     expect(first.status).toBe(200);
     expect(first.json).toMatchObject({ enabled: true, self: false, endpoint: ON.endpoint, lastSentAt: null });
     const report = first.json.report;
@@ -58,7 +58,7 @@ describe("telemetry", () => {
       features: { lots: 0, teams: 0 },
     });
     // Le même identifiant d'un appel à l'autre.
-    expect((await req("GET", "/api/system/telemetry")).json.instanceId).toBe(first.json.instanceId);
+    expect((await req("GET", "/api/instance/telemetry")).json.instanceId).toBe(first.json.instanceId);
     const text = JSON.stringify(report);
     for (const secret of ["Boutique Secrète", "Privée", "SIRET", "Alice", "alice@example.com", OWNER_ACCOUNT_ID]) expect(text).not.toContain(secret);
   });
@@ -71,13 +71,13 @@ describe("telemetry", () => {
     // Déjà envoyé aujourd'hui.
     expect((await ok.req("POST", "/api/system/telemetry/send")).json).toEqual({ outcome: "recent" });
     expect(ok.posts).toHaveLength(1);
-    expect((await ok.req("GET", "/api/system/telemetry")).json.lastStatus).toBe("sent");
+    expect((await ok.req("GET", "/api/instance/telemetry")).json.lastStatus).toBe("sent");
 
     // Le lendemain, le collecteur est en panne : noté, pas levé, et le dernier envoi réussi est gardé.
     await sql`update telemetry_state set last_sent_at = now() - interval '1 day'`;
     const down = setup(ON, () => new Response("down", { status: 503 }));
     expect((await down.req("POST", "/api/system/telemetry/send")).json).toEqual({ outcome: "failed", status: "HTTP 503" });
-    const info = (await down.req("GET", "/api/system/telemetry")).json;
+    const info = (await down.req("GET", "/api/instance/telemetry")).json;
     expect(info).toMatchObject({ lastStatus: "HTTP 503" });
     expect(info.lastSentAt).not.toBeNull();
 

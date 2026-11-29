@@ -2071,3 +2071,35 @@ test("achats : sans accès anticipé, les bonnes affaires eBay restent cachées 
   expect(res.status()).toBe(403);
   expect(((await res.json()) as { error: { code: string } }).error.code).toBe("BETA_ONLY");
 });
+
+test("réglages de l'installation : bandeau d'annonce vu dans l'application, statistiques anonymes lisibles", async ({ page }) => {
+  await login(page);
+  await page.goto("/settings");
+  await page.getByTestId("installation-row").click();
+  await page.waitForURL(/\/settings\/installation$/);
+  const form = page.getByTestId("notice-form");
+  await form.getByLabel("Message").fill("Maintenance ce soir à 22 h.");
+  await form.getByRole("button", { name: "Publier l'annonce" }).click();
+  await expect(page.getByText("Annonce publiée")).toBeVisible();
+
+  // Dans l'application, en haut ; fermé, il ne revient pas.
+  await page.goto("/stock");
+  const notice = page.getByTestId("service-notice");
+  await expect(notice).toContainText("Maintenance ce soir à 22 h.");
+  await notice.getByRole("button", { name: "Fermer l'annonce" }).click();
+  await expect(notice).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Stock" })).toBeVisible();
+  await expect(page.getByTestId("service-notice")).toHaveCount(0);
+
+  // Retiré pour la suite des parcours.
+  await page.goto("/settings/installation");
+  await page.getByTestId("notice-form").getByRole("button", { name: "Retirer" }).click();
+  await expect(page.getByText("Annonce retirée")).toBeVisible();
+
+  // Statistiques anonymes : l'état de l'envoi et le rapport mot pour mot.
+  await page.goto("/settings");
+  await page.getByTestId("telemetry-row").click();
+  await expect(page.getByTestId("telemetry-status")).toContainText("Envoi quotidien");
+  await expect(page.getByTestId("telemetry-report")).toContainText('"schema": 1');
+});

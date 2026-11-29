@@ -78,11 +78,13 @@ export function registerInstanceRoutes(app: Hono<Env>, deps: { root: Db; sql: Db
   /** Le bandeau en cours, pour tout utilisateur connecté. */
   app.get("/api/instance/notice", async (c) => c.json({ notice: activeNotice(await getInstanceSettings(deps.sql)) }));
 
-  app.get("/api/system/instance-settings", async (c) => {
+  // Sous /api/instance (et non /api/system, que le relais du serveur web réserve au serveur) : l'administrateur y
+  // accède depuis son navigateur (#135).
+  app.get("/api/instance/settings", async (c) => {
     requireInstanceAdmin(c.var.user);
     return c.json(await getInstanceSettings(deps.root));
   });
-  app.put("/api/system/instance-settings", async (c) => {
+  app.put("/api/instance/settings", async (c) => {
     requireInstanceAdmin(c.var.user);
     const body = await parseJsonBody(c, instanceSettingsBody);
     return c.json(await saveInstanceSettings(deps.root, body, c.var.user ? `admin:${c.var.user.email}` : c.var.actor));
