@@ -33,7 +33,7 @@ const testLimits: EntitlementsSource = {
     if (!row?.id || row.id === OWNER_ACCOUNT_ID) return UNLIMITED;
     return TEST_PLANS[testPlans.get(row.id) ?? "decouverte"]!;
   },
-  planWith: async (feature) => Object.values(TEST_PLANS).find((p) => p.features.includes(feature))?.plan ?? null,
+  planWith: async (_db, feature) => Object.values(TEST_PLANS).find((p) => p.features.includes(feature))?.plan ?? null,
 };
 /** Ajoute un pack au compte pour le mois en cours, comme le ferait l'édition. */
 const addPack = (accountId: string, month: string) =>

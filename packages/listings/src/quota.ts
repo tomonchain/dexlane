@@ -12,7 +12,7 @@ export interface EntitlementsSource {
   /** Les limites du compte en cours (`sql` est cloisonné à ce compte). */
   forAccount(sql: Db): Promise<Entitlements>;
   /** Le forfait qui ouvre une fonctionnalité, pour le dire au vendeur ; null : aucun. */
-  planWith(feature: Feature): Promise<PlanRef | null>;
+  planWith(sql: Db, feature: Feature): Promise<PlanRef | null>;
 }
 
 export const UNLIMITED_SOURCE: EntitlementsSource = { forAccount: async () => UNLIMITED, planWith: async () => null };
@@ -25,13 +25,13 @@ export function useEntitlements(next: EntitlementsSource): void {
 
 /** Les limites du compte en cours. */
 export const entitlements = (sql: Db): Promise<Entitlements> => source.forAccount(sql);
-export const planWith = (feature: Feature): Promise<PlanRef | null> => source.planWith(feature);
+export const planWith = (sql: Db, feature: Feature): Promise<PlanRef | null> => source.planWith(sql, feature);
 
 /** Refuse ce que les limites du compte ne comprennent pas, en disant quel forfait le comprend. */
 export async function requireFeature(sql: Db, feature: Feature, what: string): Promise<void> {
   const limits = await entitlements(sql);
   if (limits.features.includes(feature)) return;
-  const needed = await planWith(feature);
+  const needed = await planWith(sql, feature);
   throw new DomainError(
     "FEATURE_NOT_IN_PLAN",
     needed ? `${what} : disponible à partir du forfait ${needed.name}` : `${what} : non compris dans ton forfait`,

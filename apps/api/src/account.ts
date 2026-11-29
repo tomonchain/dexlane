@@ -79,7 +79,7 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
     const [limits, quota, scans, members] = await Promise.all([entitlements(sql), quotaState(sql), scanQuotaState(sql), membersOf(root, c.var.accountId)]);
     // Pour chaque fonctionnalité fermée, le forfait de l'édition qui l'ouvre (pour le dire à l'écran).
     const closed = FEATURES.filter((f) => !limits.features.includes(f));
-    const upgrades = Object.fromEntries(await Promise.all(closed.map(async (f) => [f, await planWith(f)] as const))) as Partial<Record<Feature, PlanRef | null>>;
+    const upgrades = Object.fromEntries(await Promise.all(closed.map(async (f) => [f, await planWith(sql, f)] as const))) as Partial<Record<Feature, PlanRef | null>>;
     const user = c.var.user;
     return {
       accountId: c.var.accountId,
