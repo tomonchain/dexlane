@@ -9,8 +9,11 @@ export const maxDuration = 300;
 // Jamais « x-dexlane-account » : un navigateur ne choisit pas son compte, c'est sa session qui le dit.
 const FORWARDED_REQUEST_HEADERS = ["content-type", "idempotency-key", "accept", "cookie", "origin", "user-agent"];
 const FORWARDED_RESPONSE_HEADERS = ["content-type", "content-disposition", "idempotent-replay", "location"];
-/** Réservé au serveur : installation (jeton d'installation, voir /auth) et liste des comptes (tâches planifiées). */
-const SERVER_ONLY = ["setup", "accounts"];
+/**
+ * Réservé au serveur : installation (jeton d'installation, voir /auth), liste des comptes et passages des tâches
+ * planifiées, tâche quotidienne de l'édition.
+ */
+const SERVER_ONLY = ["setup", "accounts", "system", "edition"];
 
 /**
  * Relais du navigateur vers l'API métier (distante ou embarquée). Les routes de BetterAuth (/api/auth/* : connexion,

@@ -499,13 +499,15 @@ function PricingStep({ onDone }: { onDone: () => void }) {
   const [costs, setCosts] = useState<ShippingCosts | null>(null);
   const [postage, setPostage] = useState<Record<string, string>>({});
   const [strategy, setStrategy] = useState<PricingSettings["strategy"]>("BALANCED");
+  // Une stratégie choisie avant l'arrivée des réglages enregistrés l'emporte sur eux.
+  const chosen = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([api.pricingSettings(), api.shippingCosts()]).then(([pricing, shipping]) => {
       setSettings(pricing);
-      setStrategy(pricing.strategy);
+      if (!chosen.current) setStrategy(pricing.strategy);
       setCosts({ postage: shipping.postage, supplies: shipping.supplies });
       setPostage(Object.fromEntries(POSTAGE.map(({ mode }) => [mode, euros(shipping.postage[mode])])));
     }).catch((e: Error) => setError(e.message));
@@ -557,7 +559,7 @@ function PricingStep({ onDone }: { onDone: () => void }) {
         </fieldset>
         <fieldset className="grid gap-3">
           <legend className="mb-1 text-sm font-medium">{t("Stratégie de prix")}</legend>
-          <StrategyPicker value={strategy} onChange={setStrategy} />
+          <StrategyPicker value={strategy} onChange={(next) => { chosen.current = true; setStrategy(next); }} />
           <ul className="grid gap-1.5 text-[13px] text-muted-foreground">
             <li className="flex gap-2"><Check className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden /> {t("Jamais sous ton prix d'achat : si le marché est en dessous, le prix est tenu au coût et la carte est signalée.")}</li>
             <li className="flex gap-2"><Check className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden /> {t("Un pic isolé des ventes ne fait pas grimper le prix de plus de 25 %.")}</li>

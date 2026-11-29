@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { callApi } from "@/lib/backend";
+import { recordCronRun } from "@/lib/cron";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -18,6 +19,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!secret || presented.length !== expected.length || !timingSafeEqual(presented, expected)) {
     return Response.json({ error: { code: "UNAUTHORIZED", message: "cron secret required" } }, { status: 401 });
   }
+  const startedAt = new Date();
   const run = async (path: string, accountId: string) => {
     try {
       const res = await callApi(path, { method: "POST", accountId });
@@ -34,6 +36,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     accountIds = ((await res.json()) as { accountIds: string[] }).accountIds;
   } catch (e) {
     console.error(e);
+    await recordCronRun("daily", startedAt, false, { error: "could not list accounts" });
     return Response.json({ error: { code: "API_UNREACHABLE", message: "could not list accounts" } }, { status: 502 });
   }
   const accounts = [];
@@ -53,5 +56,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     accounts.push({ accountId, prices, publications, channels, tracking, reviews, progression, edition, notifications });
   }
   const ok = accounts.every((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.notifications].every((r) => r.status === 200));
+  // Le passage, pour la surveillance : combien de comptes, et lesquels ont eu une étape en erreur (sans autre détail).
+  const failed = accounts.filter((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.notifications].some((r) => r.status !== 200));
+  await recordCronRun("daily", startedAt, ok, { accounts: accounts.length, failedAccounts: failed.length });
   return Response.json({ accounts }, { status: ok ? 200 : 502 });
 }

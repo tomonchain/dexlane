@@ -13,6 +13,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Surveillance : les tâches planifiées notent leur passage, et `/health` et `/health/tasks` disent à un service de
+  surveillance si le service répond et si les tâches passent (#54).
 - Notifications de suppression de compte d'eBay (`/ebay/account-deletion`, `EBAY_DELETION_TOKEN`) : réponse au test
   d'eBay, signature vérifiée, et effacement du nom et de l'adresse de l'acheteur dans les commandes ; l'import garde son
   pseudo eBay pour le retrouver (#120).
@@ -85,6 +87,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 - Compte : le texte du mot de passe renvoie à « Mot de passe oublié ? » au lieu du jeton d'installation.
 
 ### Corrigé
+- Assistant de démarrage : une stratégie de prix choisie avant l'arrivée des réglages enregistrés n'est plus écrasée
+  (#122).
 - Invitation dans une équipe sans compte : la connexion propose de créer son compte, la vérification de l'adresse ramène
   à l'invitation, et l'assistant de démarrage ne s'ouvre plus par-dessus (#116).
 - Photos d'une fiche : après une action, les boutons attendent que la fiche soit relue ; un clic ne vise plus une photo

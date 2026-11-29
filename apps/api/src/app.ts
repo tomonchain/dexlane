@@ -28,6 +28,7 @@ import { mailerFromEnv, type Mailer } from "./mailer";
 import { registerAccountRoutes } from "./account";
 import { evaluateAfterChange, hostedPerkHooks, registerInsightsRoutes } from "./insights";
 import { registerEbayDeletionRoutes } from "./ebay-deletion";
+import { registerHealthRoutes } from "./health";
 import { apiEdition } from "./edition";
 import { guardSignup, registerSignupRoutes, signupModeFromEnv, type SignupMode } from "./signup";
 import { runForAccount, scopedDb } from "./scope";
@@ -262,6 +263,9 @@ export function createApp(deps: AppDeps) {
     },
     removePhoto: deps.photos ? (url) => deps.photos!.remove(url) : null,
   });
+
+  // Surveillance : passages des tâches planifiées, /health et /health/tasks (health.ts, #54).
+  registerHealthRoutes(app, { root });
 
   // Notifications de suppression de compte d'eBay (ebay-deletion.ts, #120).
   const ebayConfig = ebayConfigFromEnv(process.env);
