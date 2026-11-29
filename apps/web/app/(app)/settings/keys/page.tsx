@@ -56,7 +56,7 @@ function SecretRow({ secret, onSaved }: { secret: InstanceSecret; onSaved: (s: I
         ) : (
           <Input type={secret.kind === "secret" ? "password" : "text"} value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" spellCheck={false}
             placeholder={secret.kind === "secret" ? (secret.source ? t("Nouvelle valeur") : t("Coller la clé")) : (secret.preview ?? "")}
-            aria-label={secret.label} className="h-9 min-w-0 flex-1 basis-56 font-mono text-sm md:h-9" />
+            aria-label={secret.label} className="h-9 min-w-0 flex-1 basis-36 font-mono text-sm md:h-9" />
         )}
         <Button type="submit" size="sm" disabled={busy || !value.trim()}>{busy ? <Spinner /> : <Save />} {t("Enregistrer")}</Button>
         {secret.source === "app" || secret.unreadable ? (
