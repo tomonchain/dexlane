@@ -1,7 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createDb } from "@dexlane/db";
 import { createClaudeRecognizer, type CardRecognizer } from "@dexlane/scan";
-import { createApp } from "./app";
+import { createApp, secretsVersion } from "./app";
 import { createBlobPhotoStore } from "./photos";
 
 const token = process.env.DEXLANE_API_TOKEN ?? "";
@@ -11,12 +11,20 @@ if (token.length < 24) {
 }
 
 const sql = createDb();
+// Le client Anthropic lit sa clé à sa création : il est refait quand une clé saisie dans l'application change (#137).
 let recognizer: CardRecognizer | undefined;
+let recognizerFor = -1;
 const app = createApp({
   sql,
   token,
   photos: createBlobPhotoStore(),
-  recognizer: () => (recognizer ??= createClaudeRecognizer({ model: process.env.SCAN_MODEL || undefined })),
+  recognizer: () => {
+    if (!recognizer || recognizerFor !== secretsVersion()) {
+      recognizer = createClaudeRecognizer({ model: process.env.SCAN_MODEL || undefined });
+      recognizerFor = secretsVersion();
+    }
+    return recognizer;
+  },
 });
 
 // Écoute locale par défaut : l'exposition (reverse proxy TLS, VPN) est un choix de déploiement explicite.

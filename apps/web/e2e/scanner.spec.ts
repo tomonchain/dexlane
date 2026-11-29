@@ -2103,3 +2103,20 @@ test("réglages de l'installation : bandeau d'annonce vu dans l'application, sta
   await expect(page.getByTestId("telemetry-status")).toContainText("Envoi quotidien");
   await expect(page.getByTestId("telemetry-report")).toContainText('"schema": 1');
 });
+
+test("clés d'API : saisie chiffrée, jamais réaffichée, retirée", async ({ page }) => {
+  await login(page);
+  await page.goto("/settings");
+  await page.getByTestId("keys-row").click();
+  await page.waitForURL(/\/settings\/keys$/);
+  const row = page.getByTestId("secret-LAPOSTE_OKAPI_KEY");
+  await expect(row).toContainText("Non posée");
+  await row.getByLabel("Clé La Poste (Okapi)").fill("lp-okapi-0123456789abcdef");
+  await row.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(row).toContainText("Saisie ici");
+  await expect(row).toContainText("…cdef");
+  await expect(row.getByLabel("Clé La Poste (Okapi)")).toHaveValue("");
+  await expect(page.locator("body")).not.toContainText("lp-okapi-0123456789abcdef");
+  await row.getByRole("button", { name: "Retirer" }).click();
+  await expect(row).toContainText("Non posée");
+});

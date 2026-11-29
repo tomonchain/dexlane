@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartNoAxesColumn, ChevronRight, Server, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, ChevronRight, KeyRound, Server, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { EDITION } from "@/config/edition";
@@ -33,8 +33,12 @@ export function InstanceRows() {
   return (
     <>
       {!EDITION.admin && (
-        <Row href="/settings/installation" icon={Server} testId="installation-row" label={t("Installation")}
-          hint={t("Bandeau d'annonce pour tous, accès anticipé aux fonctionnalités en test")} />
+        <>
+          <Row href="/settings/installation" icon={Server} testId="installation-row" label={t("Installation")}
+            hint={t("Bandeau d'annonce pour tous, accès anticipé aux fonctionnalités en test")} />
+          <Row href="/settings/keys" icon={KeyRound} testId="keys-row" label={t("Clés d'API")}
+            hint={t("Anthropic, eBay, e-mails, transporteurs : saisies ici, sans redéployer")} />
+        </>
       )}
       <Row href="/settings/telemetry" icon={ChartNoAxesColumn} testId="telemetry-row" label={t("Statistiques anonymes")}
         hint={t("Ce que l'installation envoie chaque jour pour améliorer Dexlane, et comment le couper")} />

@@ -13,6 +13,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Réglages › Clés d'API (administrateur) : les clés d'Anthropic, d'eBay, de Resend et des transporteurs se saisissent
+  dans l'application, chiffrées en base, jamais réaffichées, et s'appliquent sans redéployer ; elles remplacent les
+  variables d'environnement (migration 0047) (#137).
 - Réglages › Installation (administrateur) : un bandeau d'annonce affiché à tous les utilisateurs, avec date de fin, et
   l'accès anticipé ouvert à tous les comptes ou d'office aux nouveaux (migration 0046) (#132).
 - Statistiques anonymes : une fois par jour, l'installation envoie à dexlane.app ses volumes et les réglages utilisés,
