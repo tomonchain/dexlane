@@ -55,6 +55,18 @@ export interface PaymentRedirect {
   redirect: string;
 }
 
+/** Une clé que l'administrateur peut saisir dans l'application (#137) ; `name` est sa variable d'environnement. */
+export interface SecretDefinition {
+  name: string;
+  /** Service auquel elle sert (titre de section). */
+  group: string;
+  label: string;
+  /** secret : jamais montrée ; text : réglage non secret, montré en entier ; choice : une valeur parmi `choices`. */
+  kind: "secret" | "text" | "choice";
+  choices?: string[];
+  help?: string;
+}
+
 export interface ApiEdition {
   /** Routes en plus, enregistrées après celles du cœur. Une route `/api/admin/…` vérifie elle-même le rôle. */
   routes(app: Hono<Env>, ctx: EditionContext): void;
@@ -83,6 +95,8 @@ export interface ApiEdition {
    * peut le préparer (forfait de départ, période d'essai…). Base sans cloisonnement.
    */
   accountCreated(ctx: { root: Db; accountId: string }): Promise<void>;
+  /** Clés propres à l'édition que l'administrateur peut saisir dans l'application, en plus de celles du cœur (#137). */
+  secrets: SecretDefinition[];
 }
 
 export const apiEdition: ApiEdition = {
@@ -95,4 +109,5 @@ export const apiEdition: ApiEdition = {
   billingPortal: async () => null,
   daily: async () => ({}),
   accountCreated: async () => undefined,
+  secrets: [],
 };

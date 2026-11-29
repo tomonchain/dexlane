@@ -57,7 +57,7 @@ const globals = globalThis as { __dexlaneApp?: Promise<Pick<Hono, "fetch">> };
 
 function embeddedApp(): Promise<Pick<Hono, "fetch">> {
   return (globals.__dexlaneApp ??= (async () => {
-    const [{ createApp }, { createBlobPhotoStore }, { createDb }, { createClaudeRecognizer }] = await Promise.all([
+    const [{ createApp, secretsVersion }, { createBlobPhotoStore }, { createDb }, { createClaudeRecognizer }] = await Promise.all([
       import("@dexlane/api"),
       import("@dexlane/api/photos"),
       import("@dexlane/db"),
@@ -66,12 +66,20 @@ function embeddedApp(): Promise<Pick<Hono, "fetch">> {
     // prepare: false → compatible avec un pooler en mode transaction (Supabase, PgBouncer) ;
     // petit pool et connexions inactives relâchées : adapté aux fonctions serverless.
     const sql = createDb(process.env.DATABASE_URL, { prepare: false, max: 5, idle_timeout: 20, connect_timeout: 10 });
+    // Le client Anthropic lit sa clé à sa création : il est refait quand une clé saisie dans l'application change (#137).
     let recognizer: ReturnType<typeof createClaudeRecognizer> | undefined;
+    let recognizerFor = -1;
     return createApp({
       sql,
       token: serverToken(),
       photos: createBlobPhotoStore(),
-      recognizer: () => (recognizer ??= createClaudeRecognizer({ model: process.env.SCAN_MODEL || undefined })),
+      recognizer: () => {
+        if (!recognizer || recognizerFor !== secretsVersion()) {
+          recognizer = createClaudeRecognizer({ model: process.env.SCAN_MODEL || undefined });
+          recognizerFor = secretsVersion();
+        }
+        return recognizer;
+      },
     });
   })().catch((e) => {
     globals.__dexlaneApp = undefined; // une configuration corrigée est reprise au prochain appel

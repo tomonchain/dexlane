@@ -1,5 +1,5 @@
 import type {
-  AcquisitionLot, Activity, CardPage, CatalogHit, Deal, DealList, EbayDeals, TelemetryInfo, InstanceNotice, InstanceSettings, TopCard, WatchedCard, AlertSettings, AppSettings, Candidate, CardCondition, CatalogSet, ChannelId, Dashboard, SalesInsights, PriceMoves, ChannelMode, ChannelState, EbayAccountOptions, EbayConnection, EbayDefaultsInput, EbaySettings, EbayShippingService, ListingState, CatalogSetDetail, InventoryPage, InventorySummary, ListingOffer, ListingSettings,
+  AcquisitionLot, Activity, CardPage, CatalogHit, Deal, DealList, EbayDeals, TelemetryInfo, InstanceNotice, InstanceSettings, InstanceSecrets, TopCard, WatchedCard, AlertSettings, AppSettings, Candidate, CardCondition, CatalogSet, ChannelId, Dashboard, SalesInsights, PriceMoves, ChannelMode, ChannelState, EbayAccountOptions, EbayConnection, EbayDefaultsInput, EbaySettings, EbayShippingService, ListingState, CatalogSetDetail, InventoryPage, InventorySummary, ListingOffer, ListingSettings,
   Location, Photo, PositionDetail, Received,
   OfferPricing, OrderDetail, PriceHistory, OrderList, OrderStage, PricingSettings, ShippingCosts, ShippingRun, ReceivedBulkLot, ScanResult, SellableOffer, SetSyncReport,
   AccountSummary, Grading, PlanId, SaleLot, StockSuggestions, SupportRequest, TeamView,
@@ -195,6 +195,9 @@ export const api = {
   priceMoves: (alertsOnly: boolean) => request<PriceMoves>("GET", "/stats/price-moves", { query: { alerts: String(alertsOnly) } }),
   saveAlertSettings: (settings: AlertSettings) => request<AlertSettings>("PUT", "/stats/alert-settings", { json: settings }),
   telemetry: () => request<TelemetryInfo>("GET", "/instance/telemetry"),
+  instanceSecrets: () => request<InstanceSecrets>("GET", "/instance/secrets"),
+  saveInstanceSecret: (name: string, value: string) => request<InstanceSecrets>("PUT", `/instance/secrets/${encodeURIComponent(name)}`, { json: { value } }),
+  removeInstanceSecret: (name: string) => request<InstanceSecrets>("DELETE", `/instance/secrets/${encodeURIComponent(name)}`),
   instanceNotice: () => request<{ notice: InstanceNotice | null }>("GET", "/instance/notice"),
   instanceSettings: () => request<InstanceSettings>("GET", "/instance/settings"),
   saveInstanceSettings: (change: { notice?: InstanceSettings["notice"]; earlyAccess?: InstanceSettings["earlyAccess"] }) =>

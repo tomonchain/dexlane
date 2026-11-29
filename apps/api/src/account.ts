@@ -27,7 +27,8 @@ export interface AccountRoutesDeps {
   mailer: () => Mailer;
   baseUrl: () => string;
   /** Adresse qui reçoit les demandes de support (`SUPPORT_EMAIL`) ; null : elles restent en base. */
-  supportEmail: string | null;
+  /** Adresse qui reçoit les demandes du support ; lue à chaque demande (elle peut changer sans redémarrage, #137). */
+  supportEmail: () => string | null;
   onError: (err: unknown) => void;
   /** Le mot de passe est-il celui de cet utilisateur ? (BetterAuth) */
   verifyPassword: (userId: string, password: string) => Promise<boolean>;
@@ -302,8 +303,9 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
     const [request] = await sql<{ id: string }[]>`
       insert into support_requests (email, subject, message, plan, priority) values (${email}, ${body.subject}, ${body.message}, ${plan.id}, ${priority})
       returning id`;
-    if (deps.supportEmail) {
-      await deps.mailer().send(supportMail(deps.supportEmail, { from: email, subject: body.subject, message: body.message, plan: plan.name, priority }))
+    const supportEmail = deps.supportEmail();
+    if (supportEmail) {
+      await deps.mailer().send(supportMail(supportEmail, { from: email, subject: body.subject, message: body.message, plan: plan.name, priority }))
         .catch(deps.onError);
     }
     return c.json({ id: request!.id, priority }, 201);

@@ -31,6 +31,7 @@ import { evaluateAfterChange, hostedPerkHooks, registerInsightsRoutes } from "./
 import { registerEbayDeletionRoutes } from "./ebay-deletion";
 import { registerHealthRoutes } from "./health";
 import { getInstanceSettings, registerInstanceRoutes } from "./instance";
+import { refreshSecrets, registerSecretRoutes, secretsVersion, useInstallationToken } from "./secrets";
 import { buildTelemetryReport, registerTelemetryRoutes, telemetryConfigFromEnv, type TelemetryConfig } from "./telemetry";
 import { apiEdition } from "./edition";
 import { guardSignup, registerSignupRoutes, signupModeFromEnv, type SignupMode } from "./signup";
@@ -102,19 +103,43 @@ const RECOGNITION_STATUS = {
   IMAGE_TOO_LARGE: 413, UNSUPPORTED_MEDIA_TYPE: 415, REFUSED: 502, TRUNCATED: 502, UNPARSEABLE: 502,
 } as const;
 
+export { secretsVersion } from "./secrets";
+
 export function createApp(deps: AppDeps) {
   // `root` s'adresse à la base sans cloisonnement (authentification, catalogue commun) ; `sql` suit le compte de la
   // requête en cours : c'est lui que les routes et le cœur métier utilisent.
   const root = deps.sql;
   const sql = scopedDb(root);
   const app = new Hono<Env>();
-  const ebay = deps.ebay !== undefined ? deps.ebay : ebayClientFromEnv(sql, process.env);
-  const live: ChannelAdapters = deps.channels ?? (ebay ? { ebay: ebayAdapter(sql, ebay) } : {});
   const perkHooks = deps.perkHooks ?? hostedPerkHooks;
-  const browseConfig = browseConfigFromEnv(process.env);
-  const dealSource = deps.dealSource !== undefined ? deps.dealSource
-    : browseConfig ? (marketplaceId: EbayMarketplaceId, categoryId: string) => new EbayBrowse(browseConfig, marketplaceId, categoryId) : null;
   const signupMode = deps.signup ?? signupModeFromEnv();
+  useInstallationToken(deps.token);
+
+  // Ce qui dépend des clés d'API : construit d'après l'environnement, et reconstruit quand une clé saisie dans
+  // l'application change (#137, secretsVersion). Ce que les tests injectent reste tel quel.
+  let ebay: EbayClient | null = null;
+  let live: ChannelAdapters = {};
+  let dealSource: ((marketplaceId: EbayMarketplaceId, categoryId: string) => DealSource) | null = null;
+  let carriers: TrackingAdapters = {};
+  let builtFor = -1;
+  const buildFromEnv = () => {
+    if (builtFor === secretsVersion()) return;
+    builtFor = secretsVersion();
+    ebay = deps.ebay !== undefined ? deps.ebay : ebayClientFromEnv(sql, process.env);
+    live = deps.channels ?? (ebay ? { ebay: ebayAdapter(sql, ebay) } : {});
+    const browseConfig = browseConfigFromEnv(process.env);
+    dealSource = deps.dealSource !== undefined ? deps.dealSource
+      : browseConfig ? (marketplaceId: EbayMarketplaceId, categoryId: string) => new EbayBrowse(browseConfig, marketplaceId, categoryId) : null;
+    carriers = deps.tracking ?? trackingFromEnv(process.env);
+  };
+  buildFromEnv();
+
+  // Avant tout : les clés saisies dans l'application, relues toutes les 30 secondes au plus.
+  app.use("/api/*", async (_c, next) => {
+    await refreshSecrets(root).catch(deps.onError ?? console.error);
+    buildFromEnv();
+    await next();
+  });
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json(errorBody(err.code, err.message, err.details), err.status);
@@ -272,7 +297,7 @@ export function createApp(deps: AppDeps) {
 
   // Forfait, quota, équipe et support (account.ts).
   registerAccountRoutes(app, {
-    root, sql, mailer, baseUrl: () => deps.baseUrl ?? publicBaseUrl(), supportEmail: process.env.SUPPORT_EMAIL ?? null,
+    root, sql, mailer, baseUrl: () => deps.baseUrl ?? publicBaseUrl(), supportEmail: () => process.env.SUPPORT_EMAIL?.trim() || null,
     onError: deps.onError ?? console.error,
     verifyPassword: async (userId, password) => {
       const [credential] = await root<{ password: string | null }[]>`
@@ -287,6 +312,7 @@ export function createApp(deps: AppDeps) {
   // Surveillance : passages des tâches planifiées, /health et /health/tasks (health.ts, #54).
   registerHealthRoutes(app, { root });
   registerInstanceRoutes(app, { root, sql });
+  registerSecretRoutes(app, { root });
   registerTelemetryRoutes(app, {
     root,
     config: deps.telemetry?.config ?? telemetryConfigFromEnv(),
@@ -1200,7 +1226,7 @@ export function createApp(deps: AppDeps) {
 
   // ───────────────────────── Livraison et avis ─────────────────────────
 
-  const carriers = deps.tracking ?? trackingFromEnv(process.env);
+
   /** Transporteurs suivis automatiquement (identifiants configurés). */
   app.get("/api/shipments/tracking", async (c) => c.json({
     carriers: { LA_POSTE: Boolean(carriers.LA_POSTE), MONDIAL_RELAY: Boolean(carriers.MONDIAL_RELAY) },

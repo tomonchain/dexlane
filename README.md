@@ -216,6 +216,15 @@ Réglages communs à tous les comptes, changés par l'administrateur sans redép
 - **Accès anticipé** : ouvert à tous les comptes (tant que le réglage est actif, `requireBeta` laisse passer tout le monde), ou d'office à chaque nouveau compte, qui le garde ensuite.
 - **Création d'un compte** : l'accès anticipé d'office, puis le crochet `accountCreated` de l'édition (`apps/api/src/edition.ts`), sans effet ici. Un échec n'empêche pas la création.
 
+## Clés d'API
+
+Les clés des services branchés se saisissent dans Réglages › Clés d'API (administrateur ; dans l'administration de l'édition quand elle en a une), sans redéployer (#137) : lecture des cartes (`ANTHROPIC_API_KEY`), eBay (`EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_RU_NAME`, `EBAY_ENV`, `EBAY_DELETION_TOKEN`), e-mails (`RESEND_API_KEY`, `EMAIL_FROM`, `SUPPORT_EMAIL`), suivi des colis (`LAPOSTE_OKAPI_KEY`, `MONDIAL_RELAY_ENSEIGNE`, `MONDIAL_RELAY_PRIVATE_KEY`) ; l'édition en ajoute les siennes (crochet `secrets` de `apps/api/src/edition.ts`).
+
+- **Priorité** : une clé saisie remplace la variable d'environnement du même nom ; retirée, la variable reprend.
+- **Chiffrement** : AES-256-GCM, table `instance_secrets` (migration 0047), que les comptes ne lisent pas. Clé de chiffrement : `DEXLANE_SECRETS_KEY`, à défaut dérivée du jeton d'installation (changer ce jeton rend alors les clés illisibles : la page le dit, il suffit de les ressaisir).
+- **Jamais réaffichées** : l'API (`GET /api/instance/secrets`, `PUT` / `DELETE /api/instance/secrets/{nom}`) ne rend que la source (application, environnement), les 4 derniers caractères d'une clé, et la valeur entière d'un réglage non secret (expéditeur, environnement eBay). Le journal d'audit note qui a changé quelle clé, jamais sa valeur.
+- **Sans redéployer** : chaque instance relit les clés toutes les 30 secondes au plus et les pose dans son environnement ; ce qui en dépend (client eBay, annonces eBay, lecture des cartes, transporteurs) se reconstruit quand l'une change. Restent dans l'hébergeur ce qui sert au démarrage : `DATABASE_URL`, `DEXLANE_API_TOKEN`, `BETTER_AUTH_SECRET`, `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN`, `DEXLANE_SECRETS_KEY`.
+
 ## Statistiques anonymes (télémétrie)
 
 Pour savoir combien d'installations tournent et quoi améliorer en priorité, chaque installation envoie **une fois par jour** un rapport anonyme à `https://dexlane.app/api/telemetry` (#131). **Actif par défaut ; `DEXLANE_TELEMETRY=off` le coupe** (variable du serveur, lue au démarrage).

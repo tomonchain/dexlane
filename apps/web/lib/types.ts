@@ -48,6 +48,21 @@ export interface InstanceSettings {
   updatedAt: string | null;
   updatedBy: string | null;
 }
+/** Une clé d'API de l'installation (#137) : jamais sa valeur, seulement d'où elle vient et ses derniers caractères. */
+export interface InstanceSecret {
+  name: string;
+  group: string;
+  label: string;
+  kind: "secret" | "text" | "choice";
+  help: string | null;
+  choices: string[] | null;
+  source: "app" | "environment" | null;
+  preview: string | null;
+  unreadable: boolean;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+export interface InstanceSecrets { encryption: "dedicated" | "installation-token"; secrets: InstanceSecret[] }
 /** Statistiques anonymes de l'installation (#131) : état de l'envoi et rapport, tel quel. */
 export interface TelemetryInfo {
   enabled: boolean;
