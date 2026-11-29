@@ -263,8 +263,11 @@ export async function sendTelemetry(deps: TelemetryDeps, now = new Date()): Prom
 }
 
 export function registerTelemetryRoutes(app: Hono<Env>, deps: TelemetryDeps): void {
-  /** Ce que l'installation envoie, mot pour mot, et où : réservé à l'administrateur (chiffres de toute l'installation). */
-  app.get("/api/system/telemetry", async (c) => {
+  /**
+   * Ce que l'installation envoie, mot pour mot, et où : réservé à l'administrateur (chiffres de toute l'installation).
+   * Sous /api/instance : le relais du serveur web réserve /api/system au serveur (#135).
+   */
+  app.get("/api/instance/telemetry", async (c) => {
     if (c.var.user && c.var.user.role !== "admin") throw new HttpError(403, "FORBIDDEN", "administrators only");
     return c.json({ ...(await status(deps.root, deps.config)), self: sendsToSelf(deps.config.endpoint, deps.publicUrl), report: await deps.report() });
   });

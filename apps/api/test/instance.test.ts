@@ -22,7 +22,7 @@ const req = async (method: string, path: string, body?: unknown, account?: strin
 describe("installation settings", () => {
   it("publishes a notice to everyone until its end date, with an id that changes with its content", async () => {
     expect((await req("GET", "/api/instance/notice")).json).toEqual({ notice: null });
-    const saved = await req("PUT", "/api/system/instance-settings", { notice: { message: "Maintenance ce soir à 22 h", level: "warning", until: null } });
+    const saved = await req("PUT", "/api/instance/settings", { notice: { message: "Maintenance ce soir à 22 h", level: "warning", until: null } });
     expect(saved.json).toMatchObject({ notice: { message: "Maintenance ce soir à 22 h", level: "warning" }, earlyAccess: { all: false, newAccounts: false }, updatedBy: "owner" });
 
     const [other] = await sql<{ id: string }[]>`insert into accounts default values returning id`;
@@ -32,28 +32,28 @@ describe("installation settings", () => {
     const changed = activeNotice({ notice: { message: "Maintenance demain", level: "warning", until: null }, earlyAccess: { all: false, newAccounts: false } });
     expect(changed!.id).not.toBe(seen.id);
     // Passée sa date de fin, il ne s'affiche plus.
-    await req("PUT", "/api/system/instance-settings", { notice: { message: "Fini", level: "info", until: new Date(Date.now() - 60_000).toISOString() } });
+    await req("PUT", "/api/instance/settings", { notice: { message: "Fini", level: "info", until: new Date(Date.now() - 60_000).toISOString() } });
     expect((await req("GET", "/api/instance/notice")).json).toEqual({ notice: null });
 
-    expect((await req("PUT", "/api/system/instance-settings", { notice: { message: "", level: "info", until: null } })).status).toBe(400);
-    expect((await req("PUT", "/api/system/instance-settings", { notice: null })).json.notice).toBeNull();
+    expect((await req("PUT", "/api/instance/settings", { notice: { message: "", level: "info", until: null } })).status).toBe(400);
+    expect((await req("PUT", "/api/instance/settings", { notice: null })).json.notice).toBeNull();
   });
 
   it("opens early access to every account, or to each new account", async () => {
     const [other] = await sql<{ id: string }[]>`insert into accounts default values returning id`;
     expect((await req("GET", "/api/buying/ebay", undefined, other!.id)).json.error.code).toBe("BETA_ONLY");
 
-    await req("PUT", "/api/system/instance-settings", { earlyAccess: { all: true, newAccounts: false } });
+    await req("PUT", "/api/instance/settings", { earlyAccess: { all: true, newAccounts: false } });
     expect((await req("GET", "/api/buying/ebay", undefined, other!.id)).status).toBe(200);
     expect((await req("GET", "/api/account", undefined, other!.id)).json.beta).toBe(true);
 
     // Refermé pour tous ; ouvert aux nouveaux comptes : un compte créé maintenant l'a, et le garde.
-    await req("PUT", "/api/system/instance-settings", { earlyAccess: { all: false, newAccounts: true } });
+    await req("PUT", "/api/instance/settings", { earlyAccess: { all: false, newAccounts: true } });
     expect((await req("GET", "/api/buying/ebay", undefined, other!.id)).status).toBe(403);
     const [fresh] = await sql<{ id: string }[]>`insert into accounts default values returning id`;
     await initializeAccount(sql, fresh!.id);
     expect((await req("GET", "/api/buying/ebay", undefined, fresh!.id)).status).toBe(200);
     // Le reste des réglages n'a pas bougé.
-    expect((await req("GET", "/api/system/instance-settings")).json).toMatchObject({ notice: null, earlyAccess: { all: false, newAccounts: true } });
+    expect((await req("GET", "/api/instance/settings")).json).toMatchObject({ notice: null, earlyAccess: { all: false, newAccounts: true } });
   });
 });

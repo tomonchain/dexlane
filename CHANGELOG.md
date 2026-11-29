@@ -100,6 +100,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 - Compte : le texte du mot de passe renvoie à « Mot de passe oublié ? » au lieu du jeton d'installation.
 
 ### Corrigé
+- Réglages › Installation et Statistiques anonymes s'ouvrent depuis le navigateur (leurs routes étaient réservées au
+  serveur) ; sur téléphone, le bandeau d'annonce ne passe plus sous l'icône de recherche (#135).
 - Assistant de démarrage : une stratégie de prix choisie avant l'arrivée des réglages enregistrés n'est plus écrasée
   (#122).
 - Invitation dans une équipe sans compte : la connexion propose de créer son compte, la vérification de l'adresse ramène
