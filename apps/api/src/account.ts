@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Hono } from "hono";
 import { OWNER_ACCOUNT_ID, withTx, type Db } from "@dexlane/db";
 import { PLAN_RULES, SELECTABLE_PLANS, planRule, type PlanId } from "@dexlane/shared";
+import { hasBetaAccess } from "@dexlane/insights";
 import { accountPlan, addQuotaPack, plansEnforced, quotaState, requireFeature, scanQuotaState } from "@dexlane/listings";
 import { apiEdition, type EditionAccountContext } from "./edition";
 import type { Env } from "./env";
@@ -89,6 +90,8 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
       scans: { used: scans.used, limit: scans.limit, remaining: scans.remaining },
       members: members.length,
       plans: SELECTABLE_PLANS.map((id) => PLAN_RULES[id]),
+      /** Accès anticipé aux fonctionnalités en test (#97). */
+      beta: await hasBetaAccess(sql),
       /** L'abonnement payant, quand l'édition en gère un (#118). */
       billing: await apiEdition.billing(editionContext(c)),
     };

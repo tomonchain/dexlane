@@ -13,6 +13,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Accès anticipé (avantage du niveau 3, ou ouvert par l'administration) : les fonctionnalités en test se déclarent
+  dans `BETA_FEATURES`, se gardent par `requireBeta` côté API et `<Beta>` côté interface, et la page Progression le dit
+  (#97).
 - Surveillance : les tâches planifiées notent leur passage, et `/health` et `/health/tasks` disent à un service de
   surveillance si le service répond et si les tâches passent (#54).
 - Notifications de suppression de compte d'eBay (`/ebay/account-deletion`, `EBAY_DELETION_TOKEN`) : réponse au test

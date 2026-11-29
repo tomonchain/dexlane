@@ -7,5 +7,6 @@ export * from "./journal";
 export * from "./preferences";
 export * from "./onboarding";
 export * from "./progression";
+export * from "./beta";
 export * from "./recap";
 export * from "./share";

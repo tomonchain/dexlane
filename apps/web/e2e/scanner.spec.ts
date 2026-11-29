@@ -2052,3 +2052,12 @@ test("surveillance : /health et /health/tasks répondent sans session, pour un s
   // Les passages ne s'écrivent que par le serveur.
   expect((await page.request.post("/api/system/cron-runs", { data: { task: "daily", ok: true, startedAt: new Date().toISOString() } })).status()).toBe(404);
 });
+
+test("progression : carte vendeur, classeur et accès anticipé expliqué, sans fonctionnalité en test pour l'instant", async ({ page }) => {
+  await login(page);
+  await page.goto("/progress");
+  await expect(page.getByTestId("level-ladder")).toBeVisible();
+  const beta = page.getByTestId("beta-access");
+  await expect(beta).toContainText("Au niveau 3, ton compte voit les fonctionnalités en test avant les autres.");
+  await expect(beta).toContainText("Aucune fonctionnalité en test pour l'instant");
+});

@@ -37,6 +37,8 @@ export function statusOfDomainError(e: DomainError): ContentfulStatusCode {
   // Trop de scans en une minute : réessayer dans un instant.
   if (e.code === "SCAN_RATE_LIMITED") return 429;
   if (e.code === "FEATURE_NOT_IN_PLAN") return 403;
+  // Fonctionnalité en test : réservée à l'accès anticipé (#97).
+  if (e.code === "BETA_ONLY") return 403;
   // La marketplace est en panne : l'appel peut être retenté plus tard.
   if (e.code === "EBAY_UNAVAILABLE") return 502;
   return CONFLICTS.has(e.code) ? 409 : 422;
