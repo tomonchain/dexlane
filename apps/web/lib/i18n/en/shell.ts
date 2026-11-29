@@ -104,7 +104,7 @@ export const SHELL: Record<string, string> = {
   "Ce compte est suspendu.": "This account is suspended.",
   "Réinitialiser avec le jeton d'installation": "Reset with the setup token",
   "Compte d'installation": "Setup account",
-  "Cette adresse e-mail n'a pas encore été vérifiée : suis le lien reçu par e-mail.": "This email address has not been verified yet: follow the link you received by email.",
+  "Cette adresse e-mail n'a pas encore été vérifiée : un nouveau lien vient de t'être envoyé par e-mail.": "This email address has not been verified yet: a new link has just been sent to you by email.",
   "Première connexion": "First sign-in",
   "Mot de passe oublié": "Forgot password",
   "Définir le nouveau mot de passe": "Set new password",

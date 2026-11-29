@@ -95,7 +95,9 @@ export default function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      await (mode === "login" ? api.login(email.trim(), password) : api.setupOwner(token, email.trim(), password));
+      // Arrivé par une invitation : le lien de vérification, s'il est renvoyé, y ramène aussi.
+      const verifyCallback = invitationNext ? `/signup/verify?next=${encodeURIComponent(invitationNext)}` : "/signup/verify";
+      await (mode === "login" ? api.login(email.trim(), password, verifyCallback) : api.setupOwner(token, email.trim(), password));
       enter();
     } catch (err) {
       setError(authMessage(err));

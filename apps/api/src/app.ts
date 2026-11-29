@@ -344,6 +344,9 @@ export function createApp(deps: AppDeps) {
   registerSignupRoutes(app, { mode: signupMode });
   apiEdition.routes(app, {
     root, sql, mailer, baseUrl: () => deps.baseUrl ?? publicBaseUrl(), signup: signupMode, onError: deps.onError ?? console.error,
+    sendVerificationEmail: async (email) => {
+      await auth().api.sendVerificationEmail({ body: { email, callbackURL: "/signup/verify" } });
+    },
   });
 
   // Statistiques, démarrage, récaps, niveau et succès (insights.ts).

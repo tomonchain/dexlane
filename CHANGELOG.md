@@ -114,6 +114,8 @@ vendeur, l'accès anticipé, les clés d'API saisies dans l'application et les r
 - Compte : le texte du mot de passe renvoie à « Mot de passe oublié ? » au lieu du jeton d'installation.
 
 ### Corrigé
+- Vérification d'adresse : se connecter avec le bon mot de passe sur une adresse pas encore vérifiée renvoie un
+  nouveau lien ; un e-mail perdu ou expiré ne bloque plus le compte (#149).
 - Réglages › Installation et Statistiques anonymes s'ouvrent depuis le navigateur (leurs routes étaient réservées au
   serveur) ; sur téléphone, le bandeau d'annonce ne passe plus sous l'icône de recherche (#135).
 - Statistiques anonymes : l'API lancée seule (`pnpm api`) envoie bien sa version, lue dans le `package.json` racine

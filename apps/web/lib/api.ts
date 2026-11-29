@@ -327,7 +327,8 @@ export const api = {
   activate: (id: string) => request<PositionDetail>("POST", `/inventory/${id}/activate`),
 
   authStatus: () => auth<{ passwordSet: boolean }>("GET"),
-  login: (email: string, password: string) => betterAuth("sign-in/email", { email, password }),
+  /** `callbackURL` : où mène le lien de vérification renvoyé si l'adresse n'est pas encore vérifiée (#149). */
+  login: (email: string, password: string, callbackURL = "/signup/verify") => betterAuth("sign-in/email", { email, password, callbackURL }),
   /** Première connexion ou clé de secours : le jeton d'installation autorise à choisir l'adresse et le mot de passe du propriétaire. */
   setupOwner: async (setupToken: string, email: string, newPassword: string) => {
     await auth("POST", { setupToken, email, newPassword });

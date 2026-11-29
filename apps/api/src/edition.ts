@@ -24,6 +24,11 @@ export interface EditionContext {
   baseUrl: () => string;
   /** Inscriptions ouvertes, ou sur invitation. */
   signup: SignupMode;
+  /**
+   * Renvoie un lien de vérification à cette adresse, si elle appartient à un utilisateur pas encore vérifié ; sinon
+   * rien (#149). Pour une administration qui débloque un membre.
+   */
+  sendVerificationEmail: (email: string) => Promise<void>;
   onError: (err: unknown) => void;
 }
 
