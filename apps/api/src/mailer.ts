@@ -1,3 +1,5 @@
+import { publicBaseUrl } from "./public-url";
+
 /** Envoi des e-mails transactionnels (vérification d'adresse, mot de passe oublié). */
 export interface Mail {
   to: string;
@@ -80,16 +82,17 @@ const DARK = `@media (prefers-color-scheme: dark) {
   .box { background: #26221f !important; border-color: #2e2a26 !important; }
   .hl { background: #2e2419 !important; }
   .rule { border-color: #2e2a26 !important; }
-  .logo-back { background: #4a443e !important; }
   .btn { background: #f18a1f !important; color: #1d1a17 !important; }
   .link { color: #f7a34a !important; }
 }
 @media (max-width: 520px) { .pad { padding: 28px 22px !important; } }`;
 
-/** Le logo de l'application, sans image : deux cartes, la grise derrière, l'orange devant, puis « dexlane ». */
-const LOGO = `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-<td valign="top" style="padding:0 2px 0 0"><div class="logo-back" style="width:11px;height:16px;border-radius:3px;background:#e2ddd6;font-size:0;line-height:0">&nbsp;</div></td>
-<td valign="top" style="padding:3px 9px 0 0"><div style="width:11px;height:16px;border-radius:3px;background:${C.orange};font-size:0;line-height:0">&nbsp;</div></td>
+/**
+ * Le logo de l'application : ses deux cartes en image (apps/web/public/email/logo.png, servie par l'installation), puis
+ * « dexlane » en texte, qui reste lisible quand le client bloque les images.
+ */
+const logo = () => `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td valign="middle" style="padding:0 8px 0 0"><img src="${escapeHtml(publicBaseUrl().replace(/\/+$/, ""))}/email/logo.png" width="24" height="24" alt="" style="display:block;width:24px;height:24px;border:0"></td>
 <td valign="middle" class="ink" style="font-family:${FONT};font-size:18px;font-weight:600;letter-spacing:-0.02em;color:${C.ink}">dexlane</td>
 </tr></table>`;
 
@@ -130,7 +133,7 @@ function htmlBody(subject: string, c: Content): string {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${escapeHtml(preheader)}${"&#8199;&#847;".repeat(40)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:${C.paper}"><tr><td align="center" style="padding:40px 16px;font-family:${FONT}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
-<tr><td style="padding:0 4px 18px">${LOGO}</td></tr>
+<tr><td style="padding:0 4px 18px">${logo()}</td></tr>
 <tr><td class="card" style="background:${C.card};border:1px solid ${C.line};border-radius:16px;overflow:hidden">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 <tr><td style="height:4px;line-height:4px;font-size:0;background:${C.orange};background-image:linear-gradient(90deg,${C.orange},#f7b267)">&nbsp;</td></tr>

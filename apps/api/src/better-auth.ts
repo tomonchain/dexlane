@@ -6,6 +6,7 @@ import { OWNER_ACCOUNT_ID, withTx, type Db } from "@dexlane/db";
 import { HttpError } from "./http";
 import { alreadyRegisteredMail, passwordResetMail, verificationMail, type Mailer } from "./mailer";
 import { initializeAccount } from "./new-account";
+import { publicBaseUrl } from "./public-url";
 
 /**
  * Comptes et sessions : BetterAuth (https://better-auth.com). Il tient les utilisateurs, leurs mots de passe, les
@@ -18,17 +19,7 @@ import { initializeAccount } from "./new-account";
 
 export const MIN_PASSWORD_LENGTH = 10;
 
-/**
- * Adresse publique du site : `DEXLANE_PUBLIC_URL` ou `NEXT_PUBLIC_SITE_URL`, sinon l'adresse du déploiement (preview) ou
- * de production sur Vercel, sinon l'adresse locale de développement.
- */
-export function publicBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
-  if (env.DEXLANE_PUBLIC_URL) return env.DEXLANE_PUBLIC_URL;
-  if (env.NEXT_PUBLIC_SITE_URL) return env.NEXT_PUBLIC_SITE_URL;
-  if (env.VERCEL_ENV === "preview" && env.VERCEL_URL) return `https://${env.VERCEL_URL}`;
-  if (env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
-  return "http://localhost:3000";
-}
+export { publicBaseUrl } from "./public-url";
 
 /** Les autres adresses sous lesquelles ce déploiement répond (alias de branche et de production sur Vercel). */
 const deploymentOrigins = (env: NodeJS.ProcessEnv = process.env) =>
