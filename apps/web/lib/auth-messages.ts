@@ -29,7 +29,7 @@ export function authMessage(e: unknown): string {
     case "INVALID_SETUP_TOKEN":
       return t("Jeton d'installation refusé.");
     case "EMAIL_NOT_VERIFIED":
-      return t("Cette adresse e-mail n'a pas encore été vérifiée : suis le lien reçu par e-mail.");
+      return t("Cette adresse e-mail n'a pas encore été vérifiée : un nouveau lien vient de t'être envoyé par e-mail.");
     case "PASSWORD_NOT_SET":
       return t("Aucun mot de passe n'est encore défini.");
     case "API_UNREACHABLE":

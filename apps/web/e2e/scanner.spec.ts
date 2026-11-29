@@ -1233,12 +1233,20 @@ test("inscription : compte créé depuis /signup, adresse vérifiée par le lien
   await page.getByRole("button", { name: "Créer mon compte" }).click();
   await expect(page.getByTestId("signup-sent")).toContainText(email);
 
-  // Tant que l'adresse n'est pas vérifiée, la connexion est refusée.
+  // Tant que l'adresse n'est pas vérifiée, la connexion est refusée ; avec le bon mot de passe, un nouveau lien part (#149),
+  // avec un mauvais, rien.
+  const mailsTo = async () => ((await (await page.request.get(`http://127.0.0.1:${E2E_API_PORT}/__test/mails`)).json()) as { to: string }[]).filter((m) => m.to === email).length;
+  const before = await mailsTo();
   await page.goto("/login");
   await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel("Mot de passe", { exact: true }).fill("pas-le-bon-mot-de-passe");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(errorBanner(page)).toContainText("incorrect");
+  expect(await mailsTo()).toBe(before);
   await page.getByLabel("Mot de passe", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(errorBanner(page)).toContainText("n'a pas encore été vérifiée");
+  await expect(errorBanner(page)).toContainText("un nouveau lien vient de t'être envoyé");
+  await expect.poll(mailsTo).toBe(before + 1);
 
   // Le lien reçu vérifie l'adresse et ouvre le compte : l'assistant de démarrage, sans compte à créer, et un stock vide.
   const verification = await lastMail(page, email);

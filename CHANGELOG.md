@@ -110,6 +110,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 - Compte : le texte du mot de passe renvoie à « Mot de passe oublié ? » au lieu du jeton d'installation.
 
 ### Corrigé
+- Vérification d'adresse : se connecter avec le bon mot de passe sur une adresse pas encore vérifiée renvoie un
+  nouveau lien ; un e-mail perdu ou expiré ne bloque plus le compte (#149).
 - Réglages › Installation et Statistiques anonymes s'ouvrent depuis le navigateur (leurs routes étaient réservées au
   serveur) ; sur téléphone, le bandeau d'annonce ne passe plus sous l'icône de recherche (#135).
 - Assistant de démarrage : une stratégie de prix choisie avant l'arrivée des réglages enregistrés n'est plus écrasée

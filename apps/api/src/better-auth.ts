@@ -61,7 +61,9 @@ export function createAuth(deps: AuthDeps) {
     },
     emailVerification: {
       sendOnSignUp: true,
-      sendOnSignIn: false,
+      // Une connexion avec le bon mot de passe sur une adresse pas encore vérifiée renvoie un lien : l'e-mail perdu ou
+      // expiré ne bloque plus le compte (#149). Un mauvais mot de passe n'envoie rien.
+      sendOnSignIn: true,
       autoSignInAfterVerification: true,
       expiresIn: 24 * 3600,
       sendVerificationEmail: async ({ user, url }) => deps.mailer().send(verificationMail(user.email, url)),
