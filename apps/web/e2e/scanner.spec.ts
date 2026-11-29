@@ -1247,8 +1247,9 @@ test("inscription : compte créé depuis /signup, adresse vérifiée par le lien
   await page.goto(verification.path);
   await page.waitForURL(/\/welcome$/);
   await expect(page.getByLabel("Jeton d'installation")).toHaveCount(0);
-  // Le forfait choisi sur le site est retenu ; sans édition, le compte n'a pas de limite (#140).
-  expect((await (await page.request.get("/api/account")).json()) as { email: string; requestedPlan: string }).toMatchObject({ email, requestedPlan: "solo", role: "user", limits: { plan: null, cardsPerMonth: null } });
+  // Le forfait choisi sur le site est retenu ; sans forfaits fournis par l'édition, le compte n'a pas de limite (#140).
+  expect((await (await page.request.get("/api/account")).json()) as { email: string; requestedPlan: string }).toMatchObject({ email, requestedPlan: "solo", role: "user" });
+  if (!EDITION.planUrl) expect(((await (await page.request.get("/api/account")).json()) as { limits: unknown }).limits).toMatchObject({ plan: null, cardsPerMonth: null });
   expect(((await (await page.request.get("/api/stock")).json()) as { items: unknown[] }).items).toEqual([]);
 
   // L'onboarding du nouvel inscrit : boutique, scan, rangement, envois et prix — sans compte à créer ni séries à importer.
@@ -1985,9 +1986,9 @@ test("mémoire de l'appareil : des données gardées par une version précédent
 
 test("sans forfait, gradation, suggestions et lots : une installation sans limite, une carte gradée, deux cartes vendues en un lot", async ({ page }) => {
   await login(page);
-  // Une installation n'a pas de forfaits (#140) : ni page Forfait dans Réglages, ni quota.
+  // Une installation n'a pas de forfaits (#140) : ni page Forfait dans Réglages (sauf celle de l'édition), ni quota.
   await page.goto("/settings");
-  await expect(page.getByRole("link", { name: /Forfait/ })).toHaveCount(0);
+  if (!EDITION.planUrl) await expect(page.getByRole("link", { name: /Forfait/ })).toHaveCount(0);
   expect(((await (await page.request.get("/api/account")).json()) as { quota: { limit: number | null } }).quota.limit).toBeNull();
 
   const variant = async (name: string) => ((await (await page.request.get(`/api/catalog/cards?name=${name}`)).json()) as { candidates: { variants: { id: string }[] }[] }).candidates[0]!.variants[0]!.id;
@@ -2072,6 +2073,8 @@ test("achats : sans accès anticipé, les bonnes affaires eBay restent cachées 
 });
 
 test("réglages de l'installation : bandeau d'annonce vu dans l'application, statistiques anonymes lisibles", async ({ page }) => {
+  // Une édition qui a sa propre administration y fait ces réglages (components/instance-rows.tsx).
+  test.skip(EDITION.admin !== null, "réglages faits dans l'administration de l'édition");
   await login(page);
   await page.goto("/settings");
   await page.getByTestId("installation-row").click();
@@ -2104,6 +2107,7 @@ test("réglages de l'installation : bandeau d'annonce vu dans l'application, sta
 });
 
 test("clés d'API : saisie chiffrée, jamais réaffichée, retirée", async ({ page }) => {
+  test.skip(EDITION.admin !== null, "clés saisies dans l'administration de l'édition");
   await login(page);
   await page.goto("/settings");
   await page.getByTestId("keys-row").click();
