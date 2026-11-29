@@ -82,6 +82,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
   avec son évolution sur six mois, plan du site dédié et adresses canoniques (#62).
 
 ### Modifié
+- E-mails (vérification d'adresse, mot de passe oublié, invitation, support, récap) : un gabarit aux couleurs de
+  Dexlane, avec le logo, un titre, un bouton, le mode sombre et un texte d'aperçu ; le récap met ses chiffres en avant
+  (#145).
 - Les forfaits sortent du cœur : il compte l'usage et applique les limites que lui donne l'édition (cartes et scans par
   mois, fonctionnalités, pack). Sans édition, une installation n'a plus ni quota, ni fonctionnalité verrouillée, ni page
   Forfait, et `DEXLANE_PLANS` disparaît ; le changement de forfait et l'achat de packs passent à l'édition. Chaque pack
