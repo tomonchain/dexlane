@@ -17,7 +17,11 @@ Le README décrit l'application ; ce fichier dit comment y travailler. Le dépô
 
 ## Livraison
 
-- On travaille sur une branche `claude/**`. Un push y lance la CI (types, tests, parcours navigateur) sur le résultat
+- Une branche par issue, nommée `claude/<n>-<sujet>` : numéro de l'issue, puis quelques mots en minuscules, sans
+  accents, séparés par des tirets (ex. `claude/152-nommage-des-branches`). Elle part de `main` à jour. Le nom tiré au
+  hasard par une session ne se garde pas : créer la branche nommée et pousser là, cette règle vaut autorisation. Livrée,
+  la branche est supprimée par la CI ; l'issue suivante a sa propre branche.
+- Un push sur une branche `claude/**` lance la CI (types, tests, parcours navigateur) sur le résultat
   fusionné avec `main` ; verte, elle fusionne dans `main`. L'édition hébergée reprend alors `main` et Vercel déploie la
   production depuis elle (#105). Étiquette `hold` sur la pull request pour retenir une livraison.
 - Les migrations (`infra/migrations`) s'appliquent au déploiement de production : jamais modifier une migration déjà

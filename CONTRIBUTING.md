@@ -30,7 +30,8 @@ Le [README](README.md) décrit l'application en détail, écran par écran.
 
 ## Proposer une pull request
 
-1. Forke le dépôt et crée une branche depuis `main`.
+1. Forke le dépôt et crée une branche depuis `main`, nommée d'après son issue : `<n>-<sujet>`, par exemple
+   `152-nommage-des-branches` (minuscules, sans accents, mots séparés par des tirets).
 2. Fais un changement par pull request, lié à son issue : `Closes #n` dans la description.
 3. Avant de pousser :
    ```sh

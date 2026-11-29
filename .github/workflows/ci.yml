@@ -45,6 +45,13 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     steps:
+      # Une branche de travail porte le numéro et le sujet de son issue : claude/<n>-<sujet> (#152).
+      - name: Nom de la branche
+        if: github.event_name == 'push' && startsWith(github.ref_name, 'claude/')
+        run: |
+          if ! [[ "$GITHUB_REF_NAME" =~ ^claude/[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo "::warning::La branche « $GITHUB_REF_NAME » ne suit pas la règle claude/<n>-<sujet> (ex. claude/152-nommage-des-branches) : voir CLAUDE.md."
+          fi
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -162,6 +169,9 @@ jobs:
           fi
           # Seul le commit qui vient d'être vérifié peut être fusionné.
           gh pr merge "$pr" --merge --match-head-commit "$GITHUB_SHA"
+          # La branche livrée est supprimée (#152), seulement si personne n'y a poussé depuis le commit vérifié.
+          git push --force-with-lease="refs/heads/$GITHUB_REF_NAME:$GITHUB_SHA" origin ":refs/heads/$GITHUB_REF_NAME" \
+            || echo "::warning::Branche $GITHUB_REF_NAME gardée : elle a reçu un commit depuis celui qui vient d'être livré."
           for n in $closes; do
             if [ "$(gh issue view "$n" --json state --jq .state 2>/dev/null)" = "OPEN" ]; then
               gh issue close "$n" --reason completed --comment "Livrée par #$pr." || echo "::warning::Issue #$n non fermée."
