@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { useTestDb } from "@dexlane/db/testing";
+import { UNLIMITED_SOURCE } from "@dexlane/listings";
 import { createApp } from "../src/app";
+import { apiEdition } from "../src/edition";
 import { activeNotice } from "../src/instance";
 import { initializeAccount } from "../src/new-account";
 
@@ -59,7 +61,8 @@ describe("installation settings", () => {
 });
 
 describe("limits without an edition (#140)", () => {
-  it("leaves every account unlimited, with every feature, and no plan routes", async () => {
+  // L'édition hébergée a ses forfaits : ce test ne vaut que pour le cœur seul.
+  it.skipIf(apiEdition.entitlements !== UNLIMITED_SOURCE)("leaves every account unlimited, with every feature, and no plan routes", async () => {
     const [other] = await sql<{ id: string }[]>`insert into accounts default values returning id`;
     const summary = (await req("GET", "/api/account", undefined, other!.id)).json;
     expect(summary).toMatchObject({

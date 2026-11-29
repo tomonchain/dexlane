@@ -1833,8 +1833,6 @@ describe("plans", () => {
     expect(titled.json.text.title).toBe("Dracaufeu holo set de base");
     expect(sent.map((x) => x.title)).toEqual(["Dracaufeu holo set de base"]);
 
-    // Le changement de forfait n'est pas une route du cœur : c'est l'édition qui le gère.
-    expect((await as(id, "PUT", "/api/account/plan", { plan: "pro" })).status).toBe(404);
     expect(errors).toEqual([]);
   });
 
