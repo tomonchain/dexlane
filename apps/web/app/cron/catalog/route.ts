@@ -52,8 +52,12 @@ async function scanEbayDeals(startedAt: Date): Promise<{ accounts: number; faile
     try {
       const res = await callApi("/api/buying/ebay/scan", { method: "POST", accountId });
       accounts++;
-      // Sans clés eBay (503), il n'y a rien à relever : ce n'est pas un échec de la tâche.
-      if (!res.ok && res.status !== 503) failed++;
+      // Sans clés eBay (503), il n'y a rien à relever : ce n'est pas un échec de la tâche. eBay qui ne répond plus ou
+      // refuse les clés arrête le relevé du compte : c'en est un.
+      const body = (await res.json().catch(() => null)) as { stopped?: string | null } | null;
+      if ((!res.ok && res.status !== 503) || body?.stopped) failed++;
+      // Les clés sont refusées pour tous les comptes : inutile d'essayer les suivants.
+      if (body?.stopped === "EBAY_BAD_CREDENTIALS") break;
     } catch (e) {
       console.error(e);
       failed++;

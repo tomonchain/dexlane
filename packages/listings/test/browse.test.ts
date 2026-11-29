@@ -5,7 +5,10 @@ import { EbayBrowse, browseConfigFromEnv, parseDetail, parseSummary } from "../s
 
 type Call = { url: URL; headers: Headers; body: string | undefined };
 
-function fakeBrowse(responses: { search?: unknown; item?: unknown; tokenStatus?: number }) {
+let app = 0;
+
+/** Faux eBay ; chaque appel a ses propres clés d'application, sauf `clientId` donné (les jetons sont partagés par clés). */
+function fakeBrowse(responses: { search?: unknown; item?: unknown; tokenStatus?: number }, clientId = `app-${++app}`) {
   const calls: Call[] = [];
   const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -19,8 +22,8 @@ function fakeBrowse(responses: { search?: unknown; item?: unknown; tokenStatus?:
     if (url.pathname.startsWith("/buy/browse/v1/item/")) return new Response(JSON.stringify(responses.item ?? {}));
     return new Response("{}", { status: 404 });
   }) as typeof fetch;
-  const browse = new EbayBrowse({ environment: "production", clientId: "app", clientSecret: "cert" }, "EBAY_FR", "183454", fetcher);
-  return { browse, calls };
+  const make = () => new EbayBrowse({ environment: "production", clientId, clientSecret: "cert" }, "EBAY_FR", "183454", fetcher);
+  return { browse: make(), make, calls };
 }
 
 describe("eBay Browse", () => {
@@ -84,5 +87,23 @@ describe("eBay Browse", () => {
   it("says when eBay refuses the application keys", async () => {
     const { browse } = fakeBrowse({ tokenStatus: 401 });
     await expect(browse.search({ keywords: "x", maxCents: 100, limit: 10 })).rejects.toMatchObject({ code: "EBAY_BAD_CREDENTIALS" });
+  });
+
+  it("shares the application token between instances, and asks again after a refusal", async () => {
+    const { make, calls } = fakeBrowse({ search: { itemSummaries: [] } });
+    // Une instance par requête : un seul jeton demandé, même pour des appels simultanés.
+    await Promise.all([make().search({ keywords: "a", maxCents: 100, limit: 1 }), make().search({ keywords: "b", maxCents: 100, limit: 1 })]);
+    expect(calls.filter((c) => c.url.pathname === "/identity/v1/oauth2/token")).toHaveLength(1);
+
+    const refused = fakeBrowse({ tokenStatus: 500 }, "app-refused");
+    await expect(refused.browse.search({ keywords: "x", maxCents: 100, limit: 1 })).rejects.toMatchObject({ code: "EBAY_UNAVAILABLE" });
+    await expect(refused.make().search({ keywords: "x", maxCents: 100, limit: 1 })).rejects.toMatchObject({ code: "EBAY_UNAVAILABLE" });
+    expect(refused.calls.filter((c) => c.url.pathname === "/identity/v1/oauth2/token")).toHaveLength(2);
+  });
+
+  it("treats a network failure as eBay being unavailable", async () => {
+    const browse = new EbayBrowse({ environment: "production", clientId: "app-offline", clientSecret: "cert" }, "EBAY_FR", "183454",
+      (async () => { throw new TypeError("fetch failed"); }) as typeof fetch);
+    await expect(browse.search({ keywords: "x", maxCents: 100, limit: 1 })).rejects.toMatchObject({ code: "EBAY_UNAVAILABLE" });
   });
 });
