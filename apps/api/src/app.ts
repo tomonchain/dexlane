@@ -38,6 +38,8 @@ import { guardSignup, registerSignupRoutes, signupModeFromEnv, type SignupMode }
 import { runForAccount, scopedDb } from "./scope";
 import { createMcpServer, type InternalCall } from "./mcp";
 import { trackingFromEnv, type TrackingAdapters } from "./tracking";
+// Version de l'application : celle du package.json racine (CHANGELOG.md), que l'API soit embarquée ou lancée seule.
+import rootPackage from "../../../package.json";
 import { HttpError, errorBody, idempotent, parse, parseJsonBody, secretEquals, statusOfDomainError } from "./http";
 import {
   cancelPublications, getPublicationCalendar, getPublicationDay, reschedulePublication, endListing, getActivity, getCardDetail, getListingSettings, getSchedule, getStockDetail, listChannels, listStock, stockFacets, planPublications, queuePublications, runDuePublications, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder,
@@ -324,7 +326,7 @@ export function createApp(deps: AppDeps) {
     config: deps.telemetry?.config ?? telemetryConfigFromEnv(),
     fetcher: deps.telemetry?.fetcher,
     publicUrl: deps.baseUrl ?? publicBaseUrl(),
-    report: () => buildTelemetryReport(root, { version: process.env.NEXT_PUBLIC_APP_VERSION ?? null, signup: signupMode, plans: false }),
+    report: () => buildTelemetryReport(root, { version: rootPackage.version, signup: signupMode, plans: false }),
   });
 
   // Notifications de suppression de compte d'eBay (ebay-deletion.ts, #120).
