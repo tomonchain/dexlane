@@ -22,6 +22,13 @@ export interface Edition {
   waitlist: string | null;
   /** Administration du service, liée depuis Réglages pour les administrateurs ; `null` : aucune. */
   admin: string | null;
+  /**
+   * Page des forfaits de l'édition (#140), où mènent une fonctionnalité verrouillée et un quota atteint ; `null` : aucune
+   * (une installation n'a pas de forfaits, rien n'y est verrouillé).
+   */
+  planUrl: string | null;
+  /** Lignes que l'édition ajoute à Réglages, section « Compte » (son forfait, sa facturation…). */
+  settingsLinks: { href: string; label: string; hint: string }[];
 }
 
 export const EDITION: Edition = {
@@ -32,4 +39,6 @@ export const EDITION: Edition = {
   ogImage: null,
   waitlist: null,
   admin: null,
+  planUrl: null,
+  settingsLinks: [],
 };

@@ -82,6 +82,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
   avec son évolution sur six mois, plan du site dédié et adresses canoniques (#62).
 
 ### Modifié
+- Les forfaits sortent du cœur : il compte l'usage et applique les limites que lui donne l'édition (cartes et scans par
+  mois, fonctionnalités, pack). Sans édition, une installation n'a plus ni quota, ni fonctionnalité verrouillée, ni page
+  Forfait, et `DEXLANE_PLANS` disparaît ; le changement de forfait et l'achat de packs passent à l'édition. Chaque pack
+  garde ses scans (migration 0048) (#140).
 - Points d'accroche de facturation pour l'édition hébergée : un changement de forfait ou un pack peut passer par un
   paiement, Réglages › Forfait affiche l'abonnement et son lien de gestion, la tâche quotidienne appelle l'édition, et
   ses migrations s'appliquent après celles du cœur. Rien ne change pour une installation (#118).

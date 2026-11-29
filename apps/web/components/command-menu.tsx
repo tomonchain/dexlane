@@ -10,6 +10,7 @@ import { positionSubtitle, positionTitle } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import type { Position } from "@/lib/types";
 import { Code, Spinner } from "./ui/misc";
+import { EDITION } from "@/config/edition";
 
 export const PAGES = [
   { href: "/", label: "Accueil", hint: "Ce qu'il y a à faire aujourd'hui", icon: House },
@@ -29,7 +30,6 @@ export const PAGES = [
   { href: "/locations", label: "Emplacements", hint: "Boîtes, classeurs et lots d'acquisition", icon: Archive },
   { href: "/catalog", label: "Catalogue", hint: "Séries importées", icon: BookOpen },
   { href: "/lots", label: "Lots de vente", hint: "Des cartes vendues ensemble, en une seule annonce", icon: Package },
-  { href: "/settings/plan", label: "Forfait", hint: "Cartes publiées ce mois-ci, packs, changement de forfait", icon: CreditCard },
   { href: "/settings/team", label: "Équipe", hint: "Inviter les personnes qui travaillent avec toi", icon: Users },
   { href: "/settings/support", label: "Support", hint: "Une question, un bug, une idée : écrire au support", icon: LifeBuoy },
   { href: "/settings", label: "Réglages", hint: "Prix, annonces, emplacements, catalogue, compte", icon: Settings },
@@ -85,7 +85,8 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
     onOpenChange(false);
     router.push(href);
   };
-  const pages = PAGES.filter((p) => !q || `${p.label} ${p.hint} ${t(p.label)} ${t(p.hint)}`.toLowerCase().includes(q.toLowerCase()));
+  // Les pages de l'édition (son forfait…) s'y ajoutent (#140).
+  const pages = [...PAGES, ...EDITION.settingsLinks.map((l) => ({ ...l, icon: CreditCard }))].filter((p) => !q || `${p.label} ${p.hint} ${t(p.label)} ${t(p.hint)}`.toLowerCase().includes(q.toLowerCase()));
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>

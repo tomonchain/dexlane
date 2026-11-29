@@ -27,7 +27,7 @@ import { AGENT_TOKEN_PREFIX, createAgentToken, listAgentTokens, revokeAgentToken
 import { activeAccountIds, createAuth, ownerExists, publicBaseUrl, setupOwner, type Auth } from "./better-auth";
 import { mailerFromEnv, type Mailer } from "./mailer";
 import { registerAccountRoutes } from "./account";
-import { evaluateAfterChange, hostedPerkHooks, registerInsightsRoutes } from "./insights";
+import { evaluateAfterChange, registerInsightsRoutes } from "./insights";
 import { registerEbayDeletionRoutes } from "./ebay-deletion";
 import { registerHealthRoutes } from "./health";
 import { getInstanceSettings, registerInstanceRoutes } from "./instance";
@@ -41,7 +41,7 @@ import { trackingFromEnv, type TrackingAdapters } from "./tracking";
 import { HttpError, errorBody, idempotent, parse, parseJsonBody, secretEquals, statusOfDomainError } from "./http";
 import {
   cancelPublications, getPublicationCalendar, getPublicationDay, reschedulePublication, endListing, getActivity, getCardDetail, getListingSettings, getSchedule, getStockDetail, listChannels, listStock, stockFacets, planPublications, queuePublications, runDuePublications, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder,
-  syncChannels, syncPrices, syncQuantities, stockSuggestions, hasFeature, plansEnforced, requireFeature, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
+  syncChannels, syncPrices, syncQuantities, stockSuggestions, hasFeature, requireFeature, useEntitlements, type EntitlementsSource, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
   EBAY_MARKETPLACES, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbaySettings, missingEbaySettings,
   saveEbaySettings, ebayConfigFromEnv, ebayPublicKeys, type EbayClient, EbayBrowse, browseConfigFromEnv, type EbayMarketplaceId,
 } from "@dexlane/listings";
@@ -80,7 +80,9 @@ export interface AppDeps {
   baseUrl?: string;
   /** Envoi des e-mails (Resend d'après l'environnement par défaut) ; `null` : aucun envoi possible. Remplaçable dans les tests. */
   mailer?: Mailer | null;
-  /** Avantages de niveau propres à la version hébergée (bonus de cartes par le quota) ; par défaut, ceux du quota. */
+  /** Limites des comptes (#140) ; par défaut, celles de l'édition (aucune dans le cœur). Remplaçable dans les tests. */
+  entitlements?: EntitlementsSource;
+  /** Avantages de niveau propres à l'édition (bonus de cartes) ; par défaut, ceux de l'édition (aucun dans le cœur). */
   perkHooks?: PerkHooks;
   /** Envoyer l'e-mail qui annonce le récap ; par défaut, la configuration de la progression (coupé pour le moment). */
   recapEmails?: boolean;
@@ -111,7 +113,10 @@ export function createApp(deps: AppDeps) {
   const root = deps.sql;
   const sql = scopedDb(root);
   const app = new Hono<Env>();
-  const perkHooks = deps.perkHooks ?? hostedPerkHooks;
+  const perkHooks = deps.perkHooks ?? apiEdition.perkHooks;
+  // Les limites de chaque compte viennent de l'édition (#140) ; sans elle, aucune. Posées à chaque requête par l'API
+  // qui la traite (un processus en sert une seule ; les tests en créent plusieurs).
+  const limitsSource = deps.entitlements ?? apiEdition.entitlements;
   const signupMode = deps.signup ?? signupModeFromEnv();
   useInstallationToken(deps.token);
 
@@ -136,6 +141,7 @@ export function createApp(deps: AppDeps) {
 
   // Avant tout : les clés saisies dans l'application, relues toutes les 30 secondes au plus.
   app.use("/api/*", async (_c, next) => {
+    useEntitlements(limitsSource);
     await refreshSecrets(root).catch(deps.onError ?? console.error);
     buildFromEnv();
     await next();
@@ -318,7 +324,7 @@ export function createApp(deps: AppDeps) {
     config: deps.telemetry?.config ?? telemetryConfigFromEnv(),
     fetcher: deps.telemetry?.fetcher,
     publicUrl: deps.baseUrl ?? publicBaseUrl(),
-    report: () => buildTelemetryReport(root, { version: process.env.NEXT_PUBLIC_APP_VERSION ?? null, signup: signupMode, plans: plansEnforced() }),
+    report: () => buildTelemetryReport(root, { version: process.env.NEXT_PUBLIC_APP_VERSION ?? null, signup: signupMode, plans: false }),
   });
 
   // Notifications de suppression de compte d'eBay (ebay-deletion.ts, #120).

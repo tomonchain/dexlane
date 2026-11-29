@@ -75,9 +75,9 @@ export const invitationMail = (to: string, inviter: string, url: string) =>
   compose(to, "Tu es invité sur Dexlane", [`${inviter} t'invite à rejoindre son compte Dexlane : son stock, ses annonces et ses ventes.`],
     { label: "Rejoindre le compte", url }, "Le lien est valable 7 jours. Si tu ne connais pas cette personne, ignore ce message.");
 
-export const supportMail = (to: string, input: { from: string; subject: string; message: string; plan: string; priority: boolean }) =>
+export const supportMail = (to: string, input: { from: string; subject: string; message: string; plan: string | null; priority: boolean }) =>
   compose(to, `${input.priority ? "[PRIORITAIRE] " : ""}Support Dexlane : ${input.subject}`,
-    [`De : ${input.from} (forfait ${input.plan})`, ...input.message.split(/\n{2,}/)]);
+    [input.plan ? `De : ${input.from} (forfait ${input.plan})` : `De : ${input.from}`, ...input.message.split(/\n{2,}/)]);
 
 /** Le récap du mois (ou de l'année) est prêt : un e-mail court, un lien vers la page, un lien de désinscription. */
 export const recapMail = (to: string, input: { period: string; cardsSold: number; timeSavedMinutes: number; url: string; unsubscribe: string }) => {

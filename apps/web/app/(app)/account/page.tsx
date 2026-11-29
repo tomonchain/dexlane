@@ -85,7 +85,7 @@ function YourData() {
   useEffect(() => {
     void api.account().then(setAccount, () => {});
   }, []);
-  const installation = account?.plan.id === "community";
+  const installation = account?.installation ?? false;
   const owner = account?.isOwner ?? true;
 
   return (

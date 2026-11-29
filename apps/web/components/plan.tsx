@@ -6,11 +6,17 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import type { AccountSummary, PlanFeature } from "@/lib/types";
+import { EDITION } from "@/config/edition";
+import type { AccountSummary, Feature } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** Ce que comprend chaque forfait, dans l'ordre de la grille. */
-export const FEATURE_LABELS: Record<PlanFeature, string> = {
+/*
+ * Limites du compte à l'écran (#140) : jauges du quota et des scans, fonctionnalité verrouillée. Le cœur ne connaît pas
+ * de forfaits : les limites et le forfait qui ouvre une fonctionnalité viennent de l'édition, comme sa page des forfaits.
+ */
+
+/** Les fonctionnalités qu'une édition peut réserver, dans l'ordre de ses grilles. */
+export const FEATURE_LABELS: Record<Feature, string> = {
   ebay: "Connexion eBay en un clic",
   bulk: "Publication en masse",
   sync: "Synchronisation des prix et du stock",
@@ -18,10 +24,7 @@ export const FEATURE_LABELS: Record<PlanFeature, string> = {
   team: "Plusieurs utilisateurs",
   support: "Support prioritaire",
 };
-export const FEATURE_ORDER: PlanFeature[] = ["ebay", "bulk", "sync", "suggestions", "team", "support"];
-
-/** Le forfait le moins cher qui comprend la fonctionnalité. */
-export const planFor = (account: AccountSummary, feature: PlanFeature) => account.plans.find((p) => p.features.includes(feature)) ?? null;
+export const FEATURE_ORDER: Feature[] = ["ebay", "bulk", "sync", "suggestions", "team", "support"];
 
 /** Le compte, son forfait et son quota (lus une fois par écran). */
 export function useAccount(version = 0) {
@@ -80,19 +83,21 @@ export function ScanMeter({ scans, className }: { scans: AccountSummary["scans"]
   );
 }
 
-/** Une fonctionnalité que le forfait ne comprend pas : ce qu'elle fait, et le forfait qui l'ouvre. */
-export function LockedFeature({ feature, account, children, className }: { feature: PlanFeature; account: AccountSummary | null; children?: React.ReactNode; className?: string }) {
-  const plan = account ? planFor(account, feature) : null;
+/** Une fonctionnalité que les limites du compte ne comprennent pas : ce qu'elle fait, et le forfait qui l'ouvre. */
+export function LockedFeature({ feature, account, children, className }: { feature: Feature; account: AccountSummary | null; children?: React.ReactNode; className?: string }) {
+  const plan = account?.upgrades[feature] ?? null;
   return (
     <div className={cn("flex items-start gap-2.5 rounded-md border border-dashed px-3 py-2.5 text-[13px]", className)} data-testid={`locked-${feature}`}>
       <Lock className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       <div className="grid gap-1">
         <p><span className="font-medium">{t(FEATURE_LABELS[feature])}</span>{plan && <span className="text-muted-foreground"> · {t("à partir du forfait {plan}", { plan: plan.name })}</span>}</p>
         {children && <p className="text-muted-foreground">{children}</p>}
-        <Link href="/settings/plan" className="justify-self-start font-medium underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring/40">{t("Voir les forfaits")}</Link>
+        {EDITION.planUrl && (
+          <Link href={EDITION.planUrl} className="justify-self-start font-medium underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring/40">{t("Voir les forfaits")}</Link>
+        )}
       </div>
     </div>
   );
 }
 
-export const hasFeature = (account: AccountSummary | null, feature: PlanFeature) => !!account?.plan.features.includes(feature);
+export const hasFeature = (account: AccountSummary | null, feature: Feature) => !!account?.limits.features.includes(feature);

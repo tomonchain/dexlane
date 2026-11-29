@@ -254,20 +254,7 @@ export interface PublicationDay {
 
 // ───────────────────────── Forfait, équipe, support ─────────────────────────
 
-export type PlanFeature = "ebay" | "bulk" | "sync" | "suggestions" | "team" | "support";
-export type PlanId = "decouverte" | "solo" | "pro" | "boutique" | "community";
-
-export interface PlanRule {
-  id: PlanId;
-  name: string;
-  monthlyPriceEur: number;
-  /** null : sans limite. */
-  cardsPerMonth: number | null;
-  /** Photos lues par mois ; null : sans limite. */
-  scansPerMonth: number | null;
-  features: PlanFeature[];
-  selectable: boolean;
-}
+export type { Entitlements, Feature, PlanRef } from "@dexlane/shared";
 
 export interface AccountSummary {
   accountId: string;
@@ -276,8 +263,12 @@ export interface AccountSummary {
   /** Forfait choisi sur le site avant l'inscription. */
   requestedPlan: string | null;
   isOwner: boolean;
-  plansEnforced: boolean;
-  plan: PlanRule;
+  /** Le compte d'installation (celui du serveur) : il ne se supprime pas. */
+  installation: boolean;
+  /** Les limites du compte, données par l'édition (#140) ; sans édition, aucune. */
+  limits: import("@dexlane/shared").Entitlements;
+  /** Pour chaque fonctionnalité fermée, le forfait qui l'ouvre. */
+  upgrades: Partial<Record<import("@dexlane/shared").Feature, import("@dexlane/shared").PlanRef | null>>;
   quota: {
     month: string;
     used: number;
@@ -290,7 +281,6 @@ export interface AccountSummary {
   /** Photos lues ce mois-ci ; limit null : sans limite. */
   scans: { used: number; limit: number | null; remaining: number | null };
   members: number;
-  plans: PlanRule[];
   /** Accès anticipé aux fonctionnalités en test (#97). */
   beta: boolean;
   /** L'abonnement payant, quand l'édition encaisse les forfaits (#118) ; `status: "none"` : pas encore d'abonnement. */
