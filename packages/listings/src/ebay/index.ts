@@ -7,6 +7,7 @@ export * from "./aspects";
 export * from "./deletion";
 export * from "./adapter";
 export * from "./setup";
+export * from "./browse";
 
 /** Client eBay d'après l'environnement (EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, EBAY_RU_NAME, EBAY_ENV) ; null sans identifiants. */
 export function ebayClientFromEnv(sql: Db, env: Record<string, string | undefined>, fetcher?: typeof fetch): EbayClient | null {

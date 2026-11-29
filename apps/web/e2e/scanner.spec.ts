@@ -2053,11 +2053,21 @@ test("surveillance : /health et /health/tasks répondent sans session, pour un s
   expect((await page.request.post("/api/system/cron-runs", { data: { task: "daily", ok: true, startedAt: new Date().toISOString() } })).status()).toBe(404);
 });
 
-test("progression : carte vendeur, classeur et accès anticipé expliqué, sans fonctionnalité en test pour l'instant", async ({ page }) => {
+test("progression : carte vendeur, classeur et accès anticipé expliqué, avec les fonctionnalités en test", async ({ page }) => {
   await login(page);
   await page.goto("/progress");
   await expect(page.getByTestId("level-ladder")).toBeVisible();
   const beta = page.getByTestId("beta-access");
   await expect(beta).toContainText("Au niveau 3, ton compte voit les fonctionnalités en test avant les autres.");
-  await expect(beta).toContainText("Aucune fonctionnalité en test pour l'instant");
+  await expect(beta).toContainText("Bonnes affaires eBay");
+});
+
+test("achats : sans accès anticipé, les bonnes affaires eBay restent cachées et leur API refusée", async ({ page }) => {
+  await login(page);
+  await page.goto("/buying");
+  await expect(page.getByRole("heading", { name: "Achats" })).toBeVisible();
+  await expect(page.getByTestId("ebay-deals-settings")).toHaveCount(0);
+  const res = await page.request.get("/api/buying/ebay");
+  expect(res.status()).toBe(403);
+  expect(((await res.json()) as { error: { code: string } }).error.code).toBe("BETA_ONLY");
 });

@@ -895,7 +895,7 @@ describe("purchases", () => {
 
 describe("application settings", () => {
   it("remembers the onboarding progress and the way cards come in", async () => {
-    const blank = { slipPaper: "ROLL_80", seller: { name: "", address: "", legal: "" }, notifications: { sales: true, watched: true, publications: true, supplies: true, reviews: true }, reviewMessage: "" };
+    const blank = { slipPaper: "ROLL_80", seller: { name: "", address: "", legal: "" }, notifications: { sales: true, watched: true, publications: true, supplies: true, reviews: true }, reviewMessage: "", ebayDeals: { discountPercent: 20 } };
     expect((await call("GET", "/api/app-settings")).json).toEqual({ onboardingDone: false, intakeMode: null, ...blank });
     expect((await call("PUT", "/api/app-settings", { body: { intakeMode: "CAMERA" } })).json).toEqual({ onboardingDone: false, intakeMode: "CAMERA", ...blank });
     expect((await call("PUT", "/api/app-settings", { body: { onboardingDone: true } })).json).toEqual({ onboardingDone: true, intakeMode: "CAMERA", ...blank });
@@ -1894,5 +1894,73 @@ describe("plans", () => {
     await as(id, "PUT", "/api/account/plan", { plan: "boutique" });
     expect((await as(id, "POST", "/api/support", { subject: "Urgent", message: "Une annonce est partie au mauvais prix." })).json.priority).toBe(true);
     expect((await as(id, "GET", "/api/support")).json).toMatchObject({ priority: true, requests: [{ subject: "Urgent", priority: true }, { subject: "Question", priority: false }] });
+  });
+});
+
+describe("eBay deals (in testing)", () => {
+  it("is refused without early access, then scans watched cards and notifies each new deal once", async () => {
+    const sent: { title: string; body: string }[] = [];
+    const searches: { keywords: string; maxCents: number }[] = [];
+    const listings = [
+      { itemId: "v1|1|0", title: "Mew ex 151/165 FR", priceCents: 400, shippingCents: 100, condition: "NM" as const, language: "fr" },
+      { itemId: "v1|2|0", title: "Mew ex 151/165", priceCents: 450, shippingCents: 100, condition: "EX" as const, language: "fr" },
+    ];
+    const dealApp = createApp({
+      sql, token: TOKEN, recognizer: () => ({ recognize: (image) => recognize(image) }), photos: createMemoryPhotoStore(), tcgdex: () => tcgdex, onError: (e) => errors.push(e),
+      push: async (_s, message) => { sent.push({ title: message.title, body: message.body.replace(/[  ]/g, " ") }); return "sent"; },
+      dealSource: (marketplaceId) => ({
+        currency: marketplaceId === "EBAY_FR" ? "EUR" : "?",
+        search: async (q) => {
+          searches.push({ keywords: q.keywords, maxCents: q.maxCents });
+          return listings.filter((l) => l.priceCents <= q.maxCents).map(({ condition: _c, language: _l, ...l }) => ({ ...l, url: `https://www.ebay.fr/itm/${l.itemId}`, imageUrl: null, seller: null, currency: "EUR" }));
+        },
+        detail: async (itemId) => listings.find((l) => l.itemId === itemId)!,
+      }),
+    });
+    const dcall = async (method: string, path: string, body?: unknown) => {
+      const res = await dealApp.request(path, { method, headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: res.status, json: (await res.json()) as any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+
+    tcgdex = fakeClient(["sv03.5-151"].map(card));
+    await call("POST", "/api/catalog/sets/sv03.5/sync", { body: {}, key: null });
+    const variantId = (await call("GET", "/api/catalog/cards?name=mew")).json.candidates[0].variants[0].id as string;
+    const watched = (await call("POST", "/api/watchlist", { body: { variantId }, key: null })).json.id as string;
+    await dcall("POST", "/api/notifications/subscriptions", { endpoint: "https://push.example/phone", keys: { p256dh: "p".repeat(87), auth: "a".repeat(22) }, locale: "fr" });
+
+    // Sans accès anticipé : 403 BETA_ONLY partout.
+    expect((await dcall("GET", "/api/buying/ebay")).json.error.code).toBe("BETA_ONLY");
+    expect((await dcall("POST", "/api/buying/ebay/scan")).status).toBe(403);
+    expect((await dcall("PATCH", `/api/watchlist/${watched}/ebay`, { minCondition: "EX" })).status).toBe(403);
+
+    await sql`insert into account_progress (account_id, beta) values (${OWNER_ACCOUNT_ID}, true) on conflict (account_id) do update set beta = true`;
+    expect((await dcall("GET", "/api/buying/ebay")).json).toMatchObject({ configured: true, discountPercent: 20, watches: [{ watchedId: watched, deals: [], checkedAt: null }] });
+
+    // Mew-ex se vend 7,60 € : jusqu'à 6,08 € (−20 %). L'annonce NM à 5 € port compris est 34 % dessous ; l'EX (seuil 6,08 €) ne l'est pas assez.
+    const scan = (await dcall("POST", "/api/buying/ebay/scan")).json;
+    expect(scan).toMatchObject({ cards: 1, searched: 1, newDeals: 1, sent: 1 });
+    expect(searches[0]).toEqual({ keywords: "Mew ex 151", maxCents: 608 });
+    expect(sent).toEqual([{ title: "Bonne affaire eBay", body: "Mew-ex : 5,00 € port compris, 34 % sous son prix de vente." }]);
+    const deals = (await dcall("GET", "/api/buying/ebay")).json.watches[0].deals;
+    expect(deals).toMatchObject([{ itemId: "v1|1|0", condition: "NM", totalCents: 500, thresholdCents: 760, discountPercent: 34 }]);
+
+    // Relevé à la demande : l'affaire déjà annoncée ne l'est plus.
+    expect((await dcall("POST", "/api/buying/ebay/scan", { watchedId: watched })).json).toMatchObject({ newDeals: 0, sent: 0 });
+    expect(sent).toHaveLength(1);
+
+    // Réglages : l'écart commun et celui de la carte, validés.
+    expect((await dcall("PUT", "/api/buying/ebay/settings", { discountPercent: 40 })).json).toEqual({ discountPercent: 40 });
+    expect((await dcall("PUT", "/api/buying/ebay/settings", { discountPercent: 0 })).status).toBe(400);
+    expect((await dcall("PATCH", `/api/watchlist/${watched}/ebay`, { discountPercent: 10, minCondition: "EX" })).status).toBe(200);
+    expect((await dcall("PATCH", `/api/watchlist/${watched}/ebay`, { minCondition: "XX" })).status).toBe(400);
+    const after = (await dcall("GET", "/api/buying/ebay")).json;
+    expect(after).toMatchObject({ discountPercent: 40, watches: [{ discountPercent: 10, minCondition: "EX", checkedAt: null }] });
+
+    // Sans clés eBay : la fonctionnalité le dit, rien n'est relevé.
+    const bare = createApp({ sql, token: TOKEN, recognizer: () => ({ recognize: (image) => recognize(image) }), dealSource: null, onError: (e) => errors.push(e) });
+    const res = await bare.request("/api/buying/ebay/scan", { method: "POST", headers: { Authorization: `Bearer ${TOKEN}` } });
+    expect(res.status).toBe(503);
+    const info = await bare.request("/api/buying/ebay", { headers: { Authorization: `Bearer ${TOKEN}` } });
+    expect(((await info.json()) as { configured: boolean }).configured).toBe(false);
   });
 });

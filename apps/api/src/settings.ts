@@ -26,11 +26,14 @@ export interface AppSettings {
   notifications: NotificationPreferences;
   /** Message de demande d'avis, avec {acheteur} et {boutique} ; vide : le message par défaut. */
   reviewMessage: string;
+  /** Scanner de bonnes affaires eBay (#128, en test) : écart minimal sous le seuil de l'état, sauf réglage de la carte. */
+  ebayDeals: { discountPercent: number };
 }
 
 const DEFAULTS: AppSettings = {
   onboardingDone: false, intakeMode: null, slipPaper: "ROLL_80", seller: { name: "", address: "", legal: "" }, notifications: DEFAULT_NOTIFICATION_PREFERENCES,
   reviewMessage: "",
+  ebayDeals: { discountPercent: 20 },
 };
 
 export async function getAppSettings(sql: Db): Promise<AppSettings> {
@@ -39,6 +42,7 @@ export async function getAppSettings(sql: Db): Promise<AppSettings> {
     ...DEFAULTS, ...row?.settings,
     seller: { ...DEFAULTS.seller, ...row?.settings.seller },
     notifications: { ...DEFAULTS.notifications, ...row?.settings.notifications },
+    ebayDeals: { ...DEFAULTS.ebayDeals, ...row?.settings.ebayDeals },
   };
 }
 

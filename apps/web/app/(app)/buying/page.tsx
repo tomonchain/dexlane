@@ -4,6 +4,8 @@ import { BellRing, ChartLine, Check, ExternalLink, Plus, RefreshCw, Search, Star
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
+import { Beta, useBetaAccess } from "@/components/beta";
+import { EbayDealsSettings, EbayWatchPanel } from "@/components/buying/ebay-deals";
 import { CardThumb } from "@/components/card-chooser";
 import { PriceHistory } from "@/components/price-history";
 import { ListSkeleton } from "@/components/skeletons";
@@ -18,7 +20,7 @@ import { ApiError, api } from "@/lib/api";
 import { formatEuros, formatNumber, parseEuros, variantLabel } from "@/lib/format";
 import { intlLocale, t, tn } from "@/lib/i18n";
 import { CONFIDENCE_HINT, CONFIDENCE_LABEL, age, eurosInput } from "@/lib/pricing";
-import type { CatalogHit, Deal, DealList, TopCard, WatchedCard } from "@/lib/types";
+import type { CatalogHit, Deal, DealList, EbayDeals, TopCard, WatchedCard } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCachedState } from "@/lib/cache";
 
@@ -143,8 +145,9 @@ function TargetInput({ item, onSaved }: { item: WatchedCard; onSaved: () => void
   );
 }
 
-function WatchedRow({ item, onChanged }: { item: WatchedCard; onChanged: () => void }) {
+function WatchedRow({ item, ebay, onChanged, onEbayChanged }: { item: WatchedCard; ebay: EbayDeals | null; onChanged: () => void; onEbayChanged: () => void }) {
   const [chart, setChart] = useState(false);
+  const ebayWatch = ebay?.watches.find((w) => w.watchedId === item.id) ?? null;
   const reached = item.alerts.includes("TARGET_REACHED");
   const moved = item.alerts.includes("PRICE_MOVE");
   async function remove() {
@@ -157,7 +160,7 @@ function WatchedRow({ item, onChanged }: { item: WatchedCard; onChanged: () => v
     }
   }
   return (
-    <li className={cn("grid gap-3 px-4 py-3", item.alerts.length > 0 && "bg-brand-soft/40")} data-testid="watched-card">
+    <li className={cn("grid gap-3 px-4 py-3", (item.alerts.length > 0 || (ebayWatch?.deals.length ?? 0) > 0) && "bg-brand-soft/40")} data-testid="watched-card">
       <div className="grid items-center gap-x-5 gap-y-3 lg:grid-cols-[minmax(0,1fr)_auto]">
         <CardLabel card={item.card} owned={item.owned} meta={<>
           <span>
@@ -167,6 +170,7 @@ function WatchedRow({ item, onChanged }: { item: WatchedCard; onChanged: () => v
           <InlineLinks card={item.card} />
         </>}>
           {reached && <Badge variant="success"><BellRing /> {t("Sous ton prix cible")}</Badge>}
+          {ebayWatch && ebayWatch.deals.length > 0 && <Badge variant="success"><BellRing /> {tn(ebayWatch.deals.length, "{n} affaire eBay", "{n} affaires eBay")}</Badge>}
           {moved && item.change && <Badge variant="warning">{item.change.percent > 0 ? <TrendingUp /> : <TrendingDown />} {item.change.percent > 0 ? "+" : ""}{t("{percent} % en {days} j", { percent: formatNumber(item.change.percent), days: item.change.windowDays })}</Badge>}
         </CardLabel>
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
@@ -186,6 +190,11 @@ function WatchedRow({ item, onChanged }: { item: WatchedCard; onChanged: () => v
         </div>
       </div>
       {chart && <div className="rounded-md border bg-card p-3"><PriceHistory variantId={item.variantId} /></div>}
+      {ebay && ebayWatch && (
+        <Beta feature="ebay-deals">
+          <EbayWatchPanel watch={ebayWatch} defaultDiscount={ebay.discountPercent} cardName={item.card.name} onChanged={onEbayChanged} />
+        </Beta>
+      )}
     </li>
   );
 }
@@ -324,6 +333,14 @@ function WatchModal({ onClose, onWatched }: { onClose: () => void; onWatched: ()
 
 function Watchlist({ data, onChanged }: { data: { items: WatchedCard[]; alerts: number } | null; onChanged: () => void }) {
   const [adding, setAdding] = useState(false);
+  // Bonnes affaires eBay (en test) : lues seulement pour un compte en accès anticipé.
+  const beta = useBetaAccess();
+  const [ebay, setEbay] = useState<EbayDeals | null>(null);
+  const loadEbay = useCallback(() => {
+    if (beta) api.ebayDeals().then(setEbay).catch(() => setEbay(null));
+  }, [beta]);
+  useEffect(loadEbay, [loadEbay]);
+  const changed = () => { onChanged(); loadEbay(); };
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-muted-foreground">
@@ -337,6 +354,7 @@ function Watchlist({ data, onChanged }: { data: { items: WatchedCard[]; alerts: 
   return (
     <div className="grid gap-3">
       {header}
+      {ebay && <Beta feature="ebay-deals"><EbayDealsSettings data={ebay} onChanged={loadEbay} /></Beta>}
       {!data ? <ListSkeleton count={4} thumb label={t("Chargement des cartes suivies")} /> : data.items.length === 0 ? (
         <EmptyState icon={<Star />} title={t("Aucune carte suivie")}>
           {t("Suis une carte pour voir son prix de vente, l'annonce la moins chère et le prix TCGplayer, et être alerté quand elle passe sous ton prix.")}
@@ -349,11 +367,11 @@ function Watchlist({ data, onChanged }: { data: { items: WatchedCard[]; alerts: 
             </Alert>
           )}
           <ul className="divide-y overflow-hidden rounded-lg border bg-card">
-            {[...data.items].sort((a, b) => b.alerts.length - a.alerts.length).map((item) => <WatchedRow key={item.id} item={item} onChanged={onChanged} />)}
+            {[...data.items].sort((a, b) => b.alerts.length - a.alerts.length).map((item) => <WatchedRow key={item.id} item={item} ebay={ebay} onChanged={onChanged} onEbayChanged={loadEbay} />)}
           </ul>
         </>
       )}
-      {adding && <WatchModal onClose={() => setAdding(false)} onWatched={onChanged} />}
+      {adding && <WatchModal onClose={() => setAdding(false)} onWatched={changed} />}
     </div>
   );
 }

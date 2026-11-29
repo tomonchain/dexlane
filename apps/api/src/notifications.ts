@@ -267,3 +267,26 @@ export function quotaMessage(level: 80 | 100, used: number, limit: number, local
     url, tag: "quota",
   };
 }
+
+/** Bonnes affaires eBay sur les cartes suivies (#128) : une notification par passage, chaque annonce une seule fois. */
+export function ebayDealsMessage(deals: { cardName: string; totalCents: number; discountPercent: number; url: string }[], locale: PushLocale): PushMessage {
+  const euros = (cents: number) => new Intl.NumberFormat(locale === "en" ? "en-GB" : "fr-FR", { style: "currency", currency: "EUR" }).format(cents / 100);
+  if (deals.length === 1) {
+    const [d] = deals;
+    return {
+      title: locale === "en" ? "eBay deal" : "Bonne affaire eBay",
+      body: locale === "en"
+        ? `${d!.cardName}: ${euros(d!.totalCents)} with shipping, ${d!.discountPercent}% below its sale price.`
+        : `${d!.cardName} : ${euros(d!.totalCents)} port compris, ${d!.discountPercent} % sous son prix de vente.`,
+      url: "/buying",
+      tag: "ebay-deals",
+    };
+  }
+  const names = [...new Set(deals.map((d) => d.cardName))].join(", ");
+  return {
+    title: locale === "en" ? "eBay deals" : "Bonnes affaires eBay",
+    body: locale === "en" ? `${deals.length} listings below their sale price: ${names}.` : `${deals.length} annonces sous leur prix de vente : ${names}.`,
+    url: "/buying",
+    tag: "ebay-deals",
+  };
+}

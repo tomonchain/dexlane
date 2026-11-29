@@ -13,6 +13,11 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Achats, en test (accès anticipé) : scanner de bonnes affaires eBay sur les cartes suivies. Chaque heure, les annonces
+  à prix fixe sont comparées au prix de vente de leur état (ventes Cardmarket × coefficient d'état) ; une annonce au
+  moins N % dessous, port compris, est signalée sur la carte et notifiée une fois. N est réglable dans Achats et par
+  carte, avec un état minimum. Demande `EBAY_CLIENT_ID` et `EBAY_CLIENT_SECRET` (API Browse, sans compte vendeur)
+  (migration 0044) (#128).
 - Accès anticipé (avantage du niveau 3, ou ouvert par l'administration) : les fonctionnalités en test se déclarent
   dans `BETA_FEATURES`, se gardent par `requireBeta` côté API et `<Beta>` côté interface, et la page Progression le dit
   (#97).
