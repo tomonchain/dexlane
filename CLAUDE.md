@@ -39,4 +39,6 @@ Le README décrit l'application ; ce fichier dit comment y travailler. Le dépô
 - Ce dépôt est le cœur : une installation sert une boutique. Ce qui ne sert qu'à l'édition hébergée (site public,
   puis comptes multiples, forfaits, facturation) n'y entre pas ; elle s'y accroche par `apps/web/config/edition.ts`
   (#105). Un réglage nouveau s'y ajoute avec sa valeur pour une installation.
+- Fonctionnalité en test (accès anticipé, #97) : `BETA_FEATURES` (`packages/shared/src/beta.ts`), `requireBeta` côté API,
+  `<Beta feature="…">` côté interface ; elle quitte la liste à son lancement.
 - `apps/web/AGENTS.md` : la version de Next.js utilisée a ses propres conventions, lire sa doc locale.

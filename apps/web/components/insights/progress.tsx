@@ -2,6 +2,8 @@
 
 import type { AchievementCategory, AchievementRarity } from "@dexlane/insights/config";
 import { levelPerks, levelThresholds } from "@dexlane/insights/config";
+import { BETA_FEATURES } from "@dexlane/shared";
+import { BetaBadge } from "@/components/beta";
 import type { CSSProperties, ReactElement } from "react";
 import { dateFormat, formatNumber } from "@/lib/format";
 import { levelLabel, salesToGo, type AchievementState, type LevelState, type ProgressView } from "@/lib/insights";
@@ -193,6 +195,29 @@ export function ProgressDetails({ view }: { view: ProgressView }) {
           )))}
         </ul>
         <p className="px-1 text-xs text-muted-foreground">{t("Appliqués une seule fois, à l'atteinte du niveau. Les cartes de bonus n'existent que sur dexlane.app (pas en auto-hébergé).")}</p>
+      </section>
+
+      <section className="grid gap-2" aria-label={t("Accès anticipé")} data-testid="beta-access">
+        <h2 className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">{t("Accès anticipé")}{view.beta && <BetaBadge />}</h2>
+        <div className="grid gap-2 rounded-lg border bg-card px-4 py-3 text-sm">
+          <p>
+            {view.beta
+              ? t("Ton compte voit les fonctionnalités en test avant les autres, marquées « En test ». Dis-nous ce que tu en penses depuis Réglages › Support.")
+              : t("Au niveau 3, ton compte voit les fonctionnalités en test avant les autres.")}
+          </p>
+          {BETA_FEATURES.length === 0 ? (
+            <p className="text-[13px] text-muted-foreground">{t("Aucune fonctionnalité en test pour l'instant : elles apparaîtront ici.")}</p>
+          ) : (
+            <ul className="grid gap-1.5">
+              {BETA_FEATURES.map((f) => (
+                <li key={f.id} className="grid gap-0.5">
+                  <span className="font-medium">{t(f.name)}</span>
+                  <span className="text-[13px] text-muted-foreground">{t(f.description)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
     </div>
   );

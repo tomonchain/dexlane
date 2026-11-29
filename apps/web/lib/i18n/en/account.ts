@@ -230,4 +230,11 @@ export const ACCOUNT: Record<string, string> = {
   "Abonnement actif.": "Active subscription.",
   "Abonnement : {status}.": "Subscription: {status}.",
   "Gérer l'abonnement": "Manage subscription",
+  // Accès anticipé (#97)
+  "Fonctionnalité en test, ouverte en accès anticipé": "Feature in testing, open with early access",
+  "En test": "In testing",
+  "Accès anticipé": "Early access",
+  "Ton compte voit les fonctionnalités en test avant les autres, marquées « En test ». Dis-nous ce que tu en penses depuis Réglages › Support.": "Your account sees features in testing before everyone else, marked “In testing”. Tell us what you think from Settings › Support.",
+  "Au niveau 3, ton compte voit les fonctionnalités en test avant les autres.": "At level 3, your account sees features in testing before everyone else.",
+  "Aucune fonctionnalité en test pour l'instant : elles apparaîtront ici.": "No features in testing right now: they will show up here.",
 };

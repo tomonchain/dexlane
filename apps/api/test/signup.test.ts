@@ -45,6 +45,12 @@ describe("edition hooks (#118)", () => {
     expect((await req("POST", "/api/edition/daily", undefined, { "X-Dexlane-Browser": "1" })).status).toBe(401);
   });
 
+  it("tells the account whether it has early access to features in testing (#97)", async () => {
+    expect((await req("GET", "/api/account")).json.beta).toBe(false);
+    await sql`insert into account_progress (beta) values (true)`;
+    expect((await req("GET", "/api/account")).json.beta).toBe(true);
+  });
+
   it("has no subscription to manage here", async () => {
     expect((await req("POST", "/api/account/billing/portal")).json.error.code).toBe("NO_BILLING");
   });

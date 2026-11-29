@@ -52,6 +52,9 @@ Le [README](README.md) décrit l'application en détail, écran par écran.
   compte en dehors de la portée d'un compte est un bug.
 - **Argent** : en centimes entiers, jamais en nombres à virgule.
 - **Tests** : un bug corrigé arrive avec le test qui l'aurait attrapé.
+- **Fonctionnalité en test** : elle s'ajoute à `BETA_FEATURES` (`packages/shared/src/beta.ts`), son API se garde avec
+  `requireBeta` (`@dexlane/insights`) et son interface s'enveloppe de `<Beta feature="…">`. Seuls les comptes en accès
+  anticipé la voient ; à son lancement, elle quitte la liste.
 
 ## Licence des contributions et accord de contribution
 

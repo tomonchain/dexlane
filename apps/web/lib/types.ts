@@ -252,6 +252,8 @@ export interface AccountSummary {
   scans: { used: number; limit: number | null; remaining: number | null };
   members: number;
   plans: PlanRule[];
+  /** Accès anticipé aux fonctionnalités en test (#97). */
+  beta: boolean;
   /** L'abonnement payant, quand l'édition encaisse les forfaits (#118) ; `status: "none"` : pas encore d'abonnement. */
   billing: BillingSummary | null;
   /** Le paiement à faire avant que le changement ne prenne effet (réponse d'un changement de forfait ou d'un pack). */

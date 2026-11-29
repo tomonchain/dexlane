@@ -401,7 +401,7 @@ Le paquet `packages/insights` (#83 à #86) ; toutes les valeurs réglables sont 
   (`sale_confirmations` : une ligne de commande d'annonce restée 14 jours sans annulation, retour ni remboursement,
   écrite une fois). Il ne descend jamais ; une annonce publiée ne donne aucun point ; aucune série quotidienne. Succès
   uniques par compte (`account_achievements`), jamais retirés sauf fraude (`revokeAchievement`, action d'administration).
-  Avantages appliqués une fois (`account_perks`) : accès anticipé (`account_progress.beta`) au niveau 3, cartes de bonus
+  Avantages appliqués une fois (`account_perks`) : accès anticipé (`account_progress.beta`, exposé par `GET /api/account` ; les fonctionnalités en test sont listées dans `BETA_FEATURES`, gardées par `requireBeta` et `<Beta>`, et la page Progression le dit) au niveau 3, cartes de bonus
   aux niveaux 5 et 7 par le quota (point d'extension `PerkHooks` de l'API ; rien en Community). La progression est
   réévaluée après chaque publication, vente ou mouvement de stock, et chaque nuit. Notification groupée dans
   l'application, jamais d'e-mail. Réglage par utilisateur « Afficher le niveau et les succès ».

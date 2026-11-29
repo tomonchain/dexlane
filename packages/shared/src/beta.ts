@@ -1,0 +1,21 @@
+/*
+ * Fonctionnalités en test (#97). Les comptes en accès anticipé (avantage du niveau 3, ou ouvert par l'administration)
+ * les voient avant les autres. Une fonctionnalité en test :
+ *   - figure ici, avec un nom et une description (en français ; leur traduction anglaise est vérifiée par
+ *     `pnpm --filter @dexlane/web test`) ;
+ *   - est gardée côté API par `requireBeta(sql, id)` (@dexlane/insights) : 403 BETA_ONLY sinon ;
+ *   - est montrée côté interface dans `<Beta feature="id">` (apps/web/components/beta.tsx), avec le badge « En test ».
+ * À son lancement pour tous, elle quitte cette liste, et ses gardes avec elle.
+ */
+
+export interface BetaFeature {
+  id: string;
+  name: string;
+  description: string;
+  /** Date d'entrée en test (AAAA-MM-JJ). */
+  since: string;
+}
+
+export const BETA_FEATURES: BetaFeature[] = [];
+
+export const betaFeature = (id: string): BetaFeature | undefined => BETA_FEATURES.find((f) => f.id === id);

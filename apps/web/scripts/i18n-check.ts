@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { progressionTexts } from "@dexlane/insights/config";
+import { BETA_FEATURES } from "@dexlane/shared";
 import { EN } from "../lib/i18n/en";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -72,6 +73,11 @@ for (const text of progressionTexts()) {
   const en = EN[text];
   if (en === undefined) missing.push(`@dexlane/insights/config  ${JSON.stringify(text)}`);
   else if (vars(en) !== vars(text)) mismatched.push(`@dexlane/insights/config  ${JSON.stringify(text)} → ${JSON.stringify(en)}`);
+}
+// Noms et descriptions des fonctionnalités en test (#97), affichés avec t().
+for (const text of BETA_FEATURES.flatMap((f) => [f.name, f.description])) {
+  keys++;
+  if (EN[text] === undefined) missing.push(`@dexlane/shared (BETA_FEATURES)  ${JSON.stringify(text)}`);
 }
 
 console.log(`${keys} textes traduisibles, ${Object.keys(EN).length} traductions.`);
