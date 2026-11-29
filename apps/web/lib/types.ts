@@ -39,6 +39,15 @@ export type Deal = Json<DealRow>;
 /** Scanner de bonnes affaires eBay (en test) : réglages et affaires de chaque carte suivie. */
 export type EbayWatch = Json<EbayWatchRow>;
 export interface EbayDeals { configured: boolean; discountPercent: number; watches: EbayWatch[] }
+/** Bandeau d'annonce de l'installation (#132) ; `id` change avec son contenu. */
+export interface InstanceNotice { id: string; message: string; level: "info" | "warning"; until: string | null }
+/** Réglages de l'installation (#132). */
+export interface InstanceSettings {
+  notice: { message: string; level: "info" | "warning"; until: string | null } | null;
+  earlyAccess: { all: boolean; newAccounts: boolean };
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
 /** Statistiques anonymes de l'installation (#131) : état de l'envoi et rapport, tel quel. */
 export interface TelemetryInfo {
   enabled: boolean;

@@ -13,6 +13,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Réglages › Installation (administrateur) : un bandeau d'annonce affiché à tous les utilisateurs, avec date de fin, et
+  l'accès anticipé ouvert à tous les comptes ou d'office aux nouveaux (migration 0046) (#132).
 - Statistiques anonymes : une fois par jour, l'installation envoie à dexlane.app ses volumes et les réglages utilisés,
   en nombre de comptes, sans aucune donnée personnelle. Actif par défaut, coupé par `DEXLANE_TELEMETRY=off` ; Réglages
   › Statistiques anonymes montre le rapport mot pour mot (migration 0045) (#131).

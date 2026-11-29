@@ -10,6 +10,7 @@ import { eraseAccount, eraseUser, exportAccount } from "./erasure";
 import { HttpError, parse, parseJsonBody } from "./http";
 import { invitationMail, supportMail, type Mailer } from "./mailer";
 import * as s from "./schemas";
+import { initializeAccount } from "./new-account";
 
 /*
  * Le compte : son forfait (quota du mois, packs, changement de forfait), son équipe (invitations, membres) et le support.
@@ -232,14 +233,17 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
     if (memberId === owner.id) throw new HttpError(409, "CANNOT_REMOVE_OWNER", "le propriétaire ne peut pas se retirer de son compte");
     const member = (await membersOf(root, c.var.accountId)).find((m) => m.id === memberId);
     if (!member) throw new HttpError(404, "MEMBER_NOT_FOUND", "ce membre ne fait pas partie de l'équipe");
-    await withTx(root, async (tx) => {
+    const freshId = await withTx(root, async (tx) => {
       const [fresh] = await tx<{ id: string }[]>`insert into accounts default values returning id`;
       await tx`update auth_users set "accountId" = ${fresh!.id}, "updatedAt" = now() where id = ${member.id}`;
       await tx`delete from auth_sessions where "userId" = ${member.id}`;
       await tx`
         insert into audit_events (account_id, actor, action, entity, entity_id, after)
         values (${c.var.accountId}, ${owner.email}, 'member_removed', 'account', ${c.var.accountId}, ${tx.json({ email: member.email })})`;
+      return fresh!.id;
     });
+    // Hors de la transaction : un échec de préparation ne l'annule pas.
+    await initializeAccount(root, freshId);
     return c.json({ ok: true });
   });
 

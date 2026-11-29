@@ -6,9 +6,14 @@ import { DomainError } from "@dexlane/shared";
  * (administration de l'édition hébergée, testeurs). Le registre des fonctionnalités est BETA_FEATURES (@dexlane/shared).
  */
 
-/** Le compte (celui de `sql`, cloisonné) a-t-il l'accès anticipé ? */
+/**
+ * Le compte (celui de `sql`, cloisonné) a-t-il l'accès anticipé ? Le sien, ou celui que l'administrateur a ouvert à toute
+ * l'installation (réglages de l'installation, #132).
+ */
 export async function hasBetaAccess(sql: Db): Promise<boolean> {
-  const [row] = await sql<{ beta: boolean }[]>`select beta from account_progress`;
+  const [row] = await sql<{ beta: boolean }[]>`
+    select coalesce((select beta from account_progress), false)
+        or coalesce((select (settings->'earlyAccess'->>'all')::boolean from instance_settings), false) as beta`;
   return row?.beta ?? false;
 }
 
