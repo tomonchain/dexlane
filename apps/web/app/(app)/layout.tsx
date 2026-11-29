@@ -1,4 +1,4 @@
-import { GeistMono } from "geist/font/mono";
+import { GeistMono } from "@/components/fonts";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { Toaster } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { I18nProvider } from "@/components/i18n-provider";
-import { ThemeProvider } from "@/components/theme";
+import { ThemeProvider } from "@/components/theme-provider";
 import { LOCALE_COOKIE, resolveLocale } from "@/lib/i18n";
 import { hasSessionCookie } from "@/lib/session";
 import "../globals.css";

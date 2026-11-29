@@ -1,9 +1,9 @@
-import { GeistMono } from "geist/font/mono";
+import { GeistMono } from "@/components/fonts";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand";
-import { ThemeProvider } from "@/components/theme";
+import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
 /**

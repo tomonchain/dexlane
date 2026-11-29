@@ -1,18 +1,11 @@
 "use client";
 
 import { Monitor, Moon, Sun } from "lucide-react";
-import { ThemeProvider as NextThemes, useTheme } from "next-themes";
-import { useEffect, useState, type ReactNode } from "react";
+import { useTheme } from "next-themes";
+import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  return (
-    <NextThemes attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-      {children}
-    </NextThemes>
-  );
-}
 
 const OPTIONS = [
   { value: "light", label: "Clair", icon: Sun },
