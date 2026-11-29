@@ -38,7 +38,9 @@ Le [README](README.md) décrit l'application en détail, écran par écran.
    pnpm test                    # TEST_DATABASE_URL : une base jetable, recréée à chaque fichier de test
    pnpm e2e                     # parcours navigateur, si tu touches à l'interface
    ```
-4. Ajoute une ligne sous « Non publié » dans [CHANGELOG.md](CHANGELOG.md) pour tout changement visible.
+4. Ajoute une ligne sous « Non publié » dans [CHANGELOG.md](CHANGELOG.md) pour tout changement visible. Si ton
+   changement demande quelque chose à qui installe (variable retirée ou renommée, comportement par défaut changé),
+   dis-le dans la ligne : l'équipe le reporte sous « À faire en mettant à jour » en publiant la version.
 5. La CI vérifie la pull request (types, tests, parcours navigateur). À ta première pull request, un robot te demande
    d'accepter l'[accord de contribution](CLA.md) (voir plus bas). Une personne du projet la relit, puis la fusionne.
 

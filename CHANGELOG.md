@@ -1,26 +1,50 @@
 # Journal des versions
 
 Les versions suivent le [versionnage sémantique](https://semver.org/lang/fr/) : `MAJEUR.MINEUR.CORRECTIF`.
-La version de l'application est celle du `package.json` racine. Elle s'affiche en bas de Réglages.
+La version de l'application est celle du `package.json` racine. Elle s'affiche en bas de Réglages et part dans les
+statistiques anonymes.
+
+**Choisir le numéro** (avant la 1.0.0, qui sera le lancement public avec la facturation) :
+- `0.MINEUR.0` dès qu'il y a un ajout, ou un changement qui demande quelque chose à qui installe (variable retirée ou
+  renommée, comportement par défaut changé) ; ces changements-là sont listés dans « À faire en mettant à jour ».
+- `0.x.CORRECTIF` quand il n'y a que des corrections.
+
+**Quand publier** : tout de suite après un changement qui demande quelque chose à qui installe, et sinon au moins une
+fois par semaine où « Non publié » n'est pas vide.
 
 **Publier une version** : déplacer le contenu de « Non publié » sous un nouveau titre `## [x.y.z] — AAAA-MM-JJ`,
-mettre la même version dans `package.json`, puis livrer. Une fois sur `main`, la CI crée l'étiquette `vx.y.z` et la
-release GitHub avec les notes de cette section.
+mettre la même version dans `package.json`, mettre à jour les liens de fin de fichier, puis livrer. Une fois sur
+`main`, la CI crée l'étiquette `vx.y.z` et la release GitHub avec les notes de cette section. Les notes disent ce qui
+change depuis la version précédente : une ligne ajoutée puis retirée avant la publication n'y reste pas.
 
 Chaque changement livré ajoute une ligne sous « Non publié », dans la bonne rubrique (Ajouté, Modifié, Corrigé,
 Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+## [0.10.0] — 2026-11-29
+
+Une installation sert une boutique : le site public, les forfaits et la liste d'attente partent dans l'édition
+hébergée, qui s'accroche au cœur par des points d'accroche. Arrivent les statistiques et les récaps, la progression du
+vendeur, l'accès anticipé, les clés d'API saisies dans l'application et les réglages de l'installation.
+
+### À faire en mettant à jour
+- Les inscriptions se font sur invitation par défaut : `DEXLANE_SIGNUP=open` les rouvre à tous (#116).
+- `DEXLANE_PLANS` ne sert plus : sans édition, une installation n'a ni forfait ni quota (#140).
+- Les statistiques anonymes sont actives par défaut : `DEXLANE_TELEMETRY=off` les coupe (#131).
+- Facultatif : les clés d'API peuvent passer des variables d'environnement à Réglages › Clés d'API ; une variable
+  reste prise en compte tant qu'aucune clé n'est saisie. `DEXLANE_SECRETS_KEY` fixe la clé de chiffrement, à défaut
+  dérivée du jeton d'installation (#137).
+
 ### Ajouté
 - Réglages › Clés d'API (administrateur) : les clés d'Anthropic, d'eBay, de Resend et des transporteurs se saisissent
-  dans l'application, chiffrées en base, jamais réaffichées, et s'appliquent sans redéployer ; elles remplacent les
-  variables d'environnement (migration 0047) (#137).
+  dans l'application, chiffrées en base, jamais réaffichées, et s'appliquent sans redéployer ; une clé saisie remplace
+  la variable d'environnement du même nom (migration 0047) (#137).
 - Réglages › Installation (administrateur) : un bandeau d'annonce affiché à tous les utilisateurs, avec date de fin, et
   l'accès anticipé ouvert à tous les comptes ou d'office aux nouveaux (migration 0046) (#132).
-- Statistiques anonymes : une fois par jour, l'installation envoie à dexlane.app ses volumes et les réglages utilisés,
-  en nombre de comptes, sans aucune donnée personnelle. Actif par défaut, coupé par `DEXLANE_TELEMETRY=off` ; Réglages
-  › Statistiques anonymes montre le rapport mot pour mot (migration 0045) (#131).
+- Statistiques anonymes : une fois par jour, l'installation envoie à dexlane.app sa version, ses volumes et les
+  réglages utilisés, en nombre de comptes, sans aucune donnée personnelle. Actif par défaut, coupé par
+  `DEXLANE_TELEMETRY=off` ; Réglages › Statistiques anonymes montre le rapport mot pour mot (migration 0045) (#131).
 - Achats, en test (accès anticipé) : scanner de bonnes affaires eBay sur les cartes suivies. Chaque heure, les annonces
   à prix fixe sont comparées au prix de vente de leur état (ventes Cardmarket × coefficient d'état) ; une annonce au
   moins N % dessous, port compris, est signalée sur la carte et notifiée une fois. N est réglable dans Achats et par
@@ -34,8 +58,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 - Notifications de suppression de compte d'eBay (`/ebay/account-deletion`, `EBAY_DELETION_TOKEN`) : réponse au test
   d'eBay, signature vérifiée, et effacement du nom et de l'adresse de l'acheteur dans les commandes ; l'import garde son
   pseudo eBay pour le retrouver (#120).
-- Accord de contribution (`CLA.md`) : chaque auteur extérieur l'accepte une fois, sur sa première pull request, auprès
-  du robot « Accord de contribution » ; les signatures sont gardées dans la branche `cla-signatures` (#106).
+- Points d'accroche pour l'édition hébergée (`apps/api/src/edition.ts`, `apps/web/config/edition.ts`) : inscription
+  d'une adresse invitée, limites des forfaits, paiement d'un changement de forfait ou d'un pack, abonnement affiché dans
+  Réglages, tâche quotidienne et migrations propres à l'édition. Sans édition, rien ne change (#105, #116, #118, #140).
 - Frais eBay : relus à chaque synchronisation et déduits de la marge (statistiques, vente, 30 derniers jours) ; la
   mention « Frais eBay non inclus » ne reste que pour les ventes dont les frais ne sont pas encore connus (migration 0041) (#95).
 - Remboursements : une vente remise se rembourse (bouton « Rembourser ») ; un remboursement complet ou une annulation
@@ -50,68 +75,49 @@ Retiré), avec le numéro de l'issue qu'il traite.
   regroupement en lot, retrait de la vente ; rappel sur l'accueil à partir de 10 cartes (#83).
 - Parcours de démarrage : sept étapes détectées d'après les données, « Compte configuré à x % » sur l'accueil (masquable),
   page Démarrage dans le compte (#84).
-- Récaps mensuels et annuels (`/recap`), générés par la tâche quotidienne et annoncés par un e-mail désactivable ;
-  image à partager (publication ou story) générée sur le serveur, sans montant par défaut (#85).
+- Récaps mensuels et annuels (`/recap`), générés par la tâche quotidienne ; image à partager (publication ou story)
+  générée sur le serveur, sans montant par défaut. L'e-mail qui les annonce est prêt, mais coupé pour le moment (#85, #92).
 - Niveau de la boutique d'après les ventes confirmées, succès, avantages de niveau, page Progression, notification
   groupée des succès, réglage « Afficher le niveau et les succès » ; attribution rétroactive au lancement (#86).
 - Progression : carte vendeur dont le cadre change de matière à chaque niveau (Carton, Bois, Pierre, Fer, Bronze,
   Argent, Or, Platine, Diamant, Légende) ; les 14 succès deviennent des cartes numérotées, avec leur rareté, rangées
   dans un classeur (#92).
-- Quota de scans : chaque photo lue par Claude compte, avec un plafond mensuel par forfait (50, 300, 1 500, 6 000 ;
-  un pack ajoute 500 scans), 60 scans par minute au plus et le coût estimé noté par scan (migration 0038). Jauge dans
-  Réglages › Forfait, plafonds sur `/tarifs` et dans la doc ; dans un lot, la carte hors quota reste à identifier à la
-  main. Le compte d'installation n'a pas de plafond mensuel, mais reste soumis à la limite par minute (#50).
+- Scans comptés : chaque photo lue par Claude compte, avec son coût estimé, et 60 scans par minute au plus ; dans un
+  lot, une carte refusée reste à identifier à la main. Les plafonds mensuels viennent de l'édition, s'il y en a une
+  (migration 0038) (#50, #140).
 - Compte › Vos données : téléchargement de toutes ses données en JSON (sans mots de passe ni jetons) et suppression du
   compte, confirmée par le mot de passe et le mot « SUPPRIMER » ; un membre d'équipe ne supprime que son accès. Les
   journaux en ajout seul ne s'effacent qu'avec leur compte (migration 0037) (#49).
-- Fiche publique d'une carte : cartes précédente et suivante illustrées, « D'autres cartes de ce Pokémon » (par numéro
-  de Pokédex), « Illustrées aussi par… », stade, types, PV et illustrateur, variation de la cote sur 30 jours, liens
-  vers Cardmarket et eBay, visuel de la carte en image de partage (#80).
 - Catalogue : numéros de Pokédex, illustrateur, PV, types et stade des cartes (migration 0036) ; les séries déjà
   importées sont reprises par la tâche horaire (#80).
-- Section Guides (`/guides`) : articles en Markdown dans `apps/web/content/guides`, sommaire, données structurées,
-  flux RSS, plan du site ; brouillons visibles en préversion seulement (#63).
-- Guides : image de bannière (en-tête `image` et `imageAlt`), affichée en haut de l'article et en vignette dans l'index,
-  et reprise comme image de partage (#77).
-- Code sous licence AGPL-3.0 (`LICENSE`), mentionnée sur l'accueil et dans la doc Community ; guides de contribution
-  et de sécurité, code de conduite, modèle de pull request (#73).
-- Données structurées JSON-LD sur le site public : éditeur, site, application et forfaits, FAQ, fil d'Ariane et articles de doc (#57).
-- `/llms.txt` et `/llms-full.txt` : le site et toute la doc en Markdown pour les moteurs génératifs (#58).
-- Mesure d'audience sans cookie (Vercel Web Analytics) sur le site public et les pages d'inscription (#59).
-- Pages publiques des séries et des cartes (`/series`) : liste des cartes de chaque série, cote Cardmarket par variante
-  avec son évolution sur six mois, plan du site dédié et adresses canoniques (#62).
+- Code sous licence AGPL-3.0 (`LICENSE`) ; guides de contribution et de sécurité, code de conduite, modèle de pull
+  request (#73).
+- Accord de contribution (`CLA.md`) : chaque auteur extérieur l'accepte une fois, sur sa première pull request, auprès
+  du robot « Accord de contribution » ; les signatures sont gardées dans la branche `cla-signatures` (#106).
+- Mesure d'audience sans cookie (Vercel Web Analytics) sur les pages de connexion et d'inscription (#59).
 
 ### Modifié
+- Inscriptions sur invitation par défaut : une installation sert une boutique ; seules les personnes invitées dans
+  l'équipe créent leur compte, et `/signup` le dit. `DEXLANE_SIGNUP=open` les rouvre à tous. La liste d'attente
+  appartient à l'édition hébergée (sa table vient de la migration 0042) (#103, #116).
+- Les forfaits sortent du cœur : il compte l'usage et applique les limites que lui donne l'édition (cartes et scans par
+  mois, fonctionnalités, pack). Sans édition, une installation n'a plus ni quota, ni fonctionnalité verrouillée, ni page
+  Forfait, et `DEXLANE_PLANS` disparaît. Chaque pack garde ses scans (migration 0048) (#140).
 - E-mails (vérification d'adresse, mot de passe oublié, invitation, support, récap) : un gabarit aux couleurs de
   Dexlane, avec le logo, un titre, un bouton, le mode sombre et un texte d'aperçu ; le récap met ses chiffres en avant
   (#145).
-- Les forfaits sortent du cœur : il compte l'usage et applique les limites que lui donne l'édition (cartes et scans par
-  mois, fonctionnalités, pack). Sans édition, une installation n'a plus ni quota, ni fonctionnalité verrouillée, ni page
-  Forfait, et `DEXLANE_PLANS` disparaît ; le changement de forfait et l'achat de packs passent à l'édition. Chaque pack
-  garde ses scans (migration 0048) (#140).
-- Points d'accroche de facturation pour l'édition hébergée : un changement de forfait ou un pack peut passer par un
-  paiement, Réglages › Forfait affiche l'abonnement et son lien de gestion, la tâche quotidienne appelle l'édition, et
-  ses migrations s'appliquent après celles du cœur. Rien ne change pour une installation (#118).
-- Inscriptions sur invitation par défaut : une installation sert une boutique ; seules les personnes invitées dans
-  l'équipe créent leur compte, et `/signup` le dit. La liste d'attente et son écran de Réglages quittent ce dépôt pour
-  l'édition hébergée, qui branche ses propres routes par `apps/api/src/edition.ts` (#116).
-- Inscriptions fermées tant que les e-mails et le paiement ne sont pas branchés : `/signup` devient une liste d'attente,
-  les boutons du site y mènent, et l'API refuse les nouveaux comptes sauf invitation d'équipe ; `DEXLANE_SIGNUP=open`
-  les rouvre. Liste visible des administrateurs dans Réglages (migration 0042) (#103).
-- L'application tutoie partout, comme le site, les e-mails et les nouveaux écrans (#93).
+- L'application tutoie partout, comme les e-mails et les nouveaux écrans (#93).
 - Niveau 1 : il s'obtient en terminant la configuration du compte, plus à la première vente ; une carte n'est rangée
-  qu'à un emplacement précis (sans sous-emplacement) ; l'e-mail du récap est coupé pour le moment (migration 0040) (#92).
+  qu'à un emplacement précis (sans sous-emplacement) (migration 0040) (#92).
 - Les commandes eBay gardent le pays de livraison (#86).
-- En-tête du site : « Cotes » et « Guides » (dès le premier guide publié), section active mise en évidence ; menu
-  repliable jusqu'à 1024 px de large (#81).
 - En production, les adresses `*.vercel.app` redirigent vers `dexlane.app`, hors API, MCP et tâches planifiées (#56).
-- `robots.txt` nomme les robots des moteurs génératifs et ferme `/lots` et `/join` (#58).
-- Mentions légales : hébergeur renseigné ; descriptions des pages légales écrites (#48).
 - Compte : le texte du mot de passe renvoie à « Mot de passe oublié ? » au lieu du jeton d'installation.
 
 ### Corrigé
 - Réglages › Installation et Statistiques anonymes s'ouvrent depuis le navigateur (leurs routes étaient réservées au
   serveur) ; sur téléphone, le bandeau d'annonce ne passe plus sous l'icône de recherche (#135).
+- Statistiques anonymes : l'API lancée seule (`pnpm api`) envoie bien sa version, lue dans le `package.json` racine
+  (#148).
 - Assistant de démarrage : une stratégie de prix choisie avant l'arrivée des réglages enregistrés n'est plus écrasée
   (#122).
 - Invitation dans une équipe sans compte : la connexion propose de créer son compte, la vérification de l'adresse ramène
@@ -119,21 +125,21 @@ Retiré), avec le numéro de l'issue qu'il traite.
 - Photos d'une fiche : après une action, les boutons attendent que la fiche soit relue ; un clic ne vise plus une photo
   déjà remplacée (#110).
 - Les liens « Voir les variations » (accueil, alertes de prix) ouvrent bien l'onglet Stock et cotes des statistiques (#83).
-- Quota de scans : une lecture refusée par le modèle compte bien (elle est payée), des scans envoyés en même temps ne
-  dépassent plus le plafond, et un scan refusé ne stocke plus sa photo (#89).
+- Scans : une lecture refusée par le modèle compte bien (elle est payée), des scans envoyés en même temps ne dépassent
+  plus la limite, et un scan refusé ne stocke plus sa photo (#89).
 - Le catalogue français complet s'importe en un à deux jours au lieu de plusieurs semaines : la tâche d'import passe
   toutes les heures (#75).
 - Une carte gradée s'annonce avec sa note même quand le modèle de titre utilise `{etat_nom}` (« Near Mint ») (#68).
 
 ### Retiré
+- Le site public (landing, tarifs, docs, contact, pages légales, page du flyer, plan du site, images de partage) quitte
+  ce dépôt pour celui de l'édition hébergée, avec ce qui lui avait été ajouté depuis la 0.9.0 (guides, pages des séries
+  et des cartes avec leur cote, `llms.txt`, données structurées). Une installation sert sa boutique : sans session, `/`
+  mène à la connexion et `robots.txt` ferme l'instance (#105).
 - Redirections des anciennes adresses françaises (`/reglages`, `/ventes`, `/annonces`…), utiles seulement à l'outil
   personnel d'avant les comptes (#67).
 - Code mort : mode « première connexion » de l'écran de connexion, traductions orphelines, exports inutilisés,
   dépendance `postgres` de `@dexlane/inventory` (#67).
-- Le site public (landing, tarifs, docs, guides, séries et cotes publiques, colis, contact, pages légales, `llms.txt`,
-  plan du site) quitte ce dépôt pour celui de l'édition hébergée. Une installation sert sa boutique : sans session,
-  `/` mène à la connexion et `robots.txt` ferme l'instance ; ce que l'édition hébergée ajoute se règle dans
-  `config/edition.ts` (#105).
 
 ## [0.9.0] — 2026-11-26
 
@@ -163,5 +169,6 @@ sans facturation (Stripe à venir avec la 1.0).
 - Statistiques des ventes et des mises en vente, notifications push.
 - Serveur MCP pour les agents.
 
-[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.9.0...HEAD
+[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/tomonchain/dexlane/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/tomonchain/dexlane/releases/tag/v0.9.0

@@ -3,6 +3,7 @@ import { OWNER_ACCOUNT_ID } from "@dexlane/db";
 import { useTestDb } from "@dexlane/db/testing";
 import { createApp } from "../src/app";
 import { telemetryConfigFromEnv, type TelemetryConfig } from "../src/telemetry";
+import rootPackage from "../../../package.json";
 
 /* Télémétrie anonyme de l'installation (#131). */
 
@@ -52,7 +53,7 @@ describe("telemetry", () => {
     expect(first.json).toMatchObject({ enabled: true, self: false, endpoint: ON.endpoint, lastSentAt: null });
     const report = first.json.report;
     expect(report).toMatchObject({
-      schema: 1, edition: "self-hosted", instanceId: first.json.instanceId, instance: { signup: "open", plans: false }, // les tests ouvrent les inscriptions (vitest.config.ts)
+      schema: 1, edition: "self-hosted", instanceId: first.json.instanceId, version: rootPackage.version, instance: { signup: "open", plans: false }, // les tests ouvrent les inscriptions (vitest.config.ts)
       volumes: { accounts: 1, users: 1, cardsInStock: 0, listed: {} },
       settings: { pricingStrategy: { MARGIN: 1 }, intakeMode: { CAMERA: 1 }, slipPaper: { ROLL_80: 1 }, notifications: { sales: 1 } },
       features: { lots: 0, teams: 0 },

@@ -30,6 +30,10 @@ Le README décrit l'application ; ce fichier dit comment y travailler. Le dépô
 - Publier une version : section `## [x.y.z] — date` dans le CHANGELOG et même version dans le `package.json` racine.
   La CI crée l'étiquette `vx.y.z` et la release GitHub une fois sur `main`. Versionnage sémantique ; 1.0.0 = lancement
   public avec la facturation.
+- Avant la 1.0 : `0.MINEUR.0` pour un ajout ou un changement qui demande quelque chose à qui installe (listé sous
+  « À faire en mettant à jour »), `0.x.CORRECTIF` pour des corrections seules. On publie tout de suite après un
+  changement qui demande quelque chose à qui installe, sinon au moins une fois par semaine où « Non publié » n'est pas
+  vide. Les notes disent ce qui change depuis la version précédente : un ajout retiré avant publication n'y reste pas.
 
 ## Code
 
