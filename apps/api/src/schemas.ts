@@ -441,3 +441,13 @@ export const gradingBody = z.strictObject({
   }).nullable(),
 });
 export const titleBody = z.strictObject({ title: z.string().trim().min(1).max(80).nullable() });
+
+// Scanner de bonnes affaires eBay (#128, en test).
+const dealCondition = z.enum(CARD_CONDITIONS);
+export const ebayDealSettingsBody = z.strictObject({ discountPercent: z.number().int().min(1).max(90) });
+export const ebayWatchBody = z.strictObject({
+  discountPercent: z.number().int().min(1).max(90).nullable().optional(),
+  minCondition: dealCondition.nullable().optional(),
+});
+export const ebayScanBody = z.strictObject({ watchedId: z.uuid().optional() });
+export const activeAccountsQuery = z.object({ beta: z.enum(["true", "false"]).optional() });

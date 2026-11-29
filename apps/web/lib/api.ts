@@ -1,5 +1,5 @@
 import type {
-  AcquisitionLot, Activity, CardPage, CatalogHit, Deal, DealList, TopCard, WatchedCard, AlertSettings, AppSettings, Candidate, CardCondition, CatalogSet, ChannelId, Dashboard, SalesInsights, PriceMoves, ChannelMode, ChannelState, EbayAccountOptions, EbayConnection, EbayDefaultsInput, EbaySettings, EbayShippingService, ListingState, CatalogSetDetail, InventoryPage, InventorySummary, ListingOffer, ListingSettings,
+  AcquisitionLot, Activity, CardPage, CatalogHit, Deal, DealList, EbayDeals, TopCard, WatchedCard, AlertSettings, AppSettings, Candidate, CardCondition, CatalogSet, ChannelId, Dashboard, SalesInsights, PriceMoves, ChannelMode, ChannelState, EbayAccountOptions, EbayConnection, EbayDefaultsInput, EbaySettings, EbayShippingService, ListingState, CatalogSetDetail, InventoryPage, InventorySummary, ListingOffer, ListingSettings,
   Location, Photo, PositionDetail, Received,
   OfferPricing, OrderDetail, PriceHistory, OrderList, OrderStage, PricingSettings, ShippingCosts, ShippingRun, ReceivedBulkLot, ScanResult, SellableOffer, SetSyncReport,
   AccountSummary, Grading, PlanId, SaleLot, StockSuggestions, SupportRequest, TeamView,
@@ -198,6 +198,11 @@ export const api = {
   watch: (input: { variantId: string; targetCents?: number | null }) => request<{ id: string }>("POST", "/watchlist", { json: input }),
   updateWatched: (id: string, change: { targetCents?: number | null; note?: string | null }) => request<{ ok: true }>("PATCH", `/watchlist/${id}`, { json: change }),
   unwatch: (id: string) => request<{ ok: true }>("DELETE", `/watchlist/${id}`),
+  // Scanner de bonnes affaires eBay (en test, accès anticipé).
+  ebayDeals: () => request<EbayDeals>("GET", "/buying/ebay"),
+  saveEbayDealSettings: (discountPercent: number) => request<{ discountPercent: number }>("PUT", "/buying/ebay/settings", { json: { discountPercent } }),
+  updateEbayWatch: (id: string, change: { discountPercent?: number | null; minCondition?: CardCondition | null }) => request<{ ok: true }>("PATCH", `/watchlist/${id}/ebay`, { json: change }),
+  scanEbayDeals: (watchedId?: string) => request<{ cards: number; newDeals: number }>("POST", "/buying/ebay/scan", { json: watchedId ? { watchedId } : {} }),
   card: (id: string) => request<CardPage>("GET", `/cards/${id}`),
   searchCards: (q: string) => request<{ results: CatalogHit[] }>("GET", "/catalog/search", { query: { q } }),
   trendingCards: (limit = 5) => request<{ cards: TopCard[] }>("GET", "/purchases/trending", { query: { limit } }),

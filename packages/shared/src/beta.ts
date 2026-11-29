@@ -16,6 +16,13 @@ export interface BetaFeature {
   since: string;
 }
 
-export const BETA_FEATURES: BetaFeature[] = [];
+export const BETA_FEATURES: BetaFeature[] = [
+  {
+    id: "ebay-deals",
+    name: "Bonnes affaires eBay",
+    description: "Les annonces eBay des cartes suivies, comparées au prix de vente de leur état : une alerte dès qu'une carte est assez sous ce prix.",
+    since: "2026-11-29",
+  },
+];
 
 export const betaFeature = (id: string): BetaFeature | undefined => BETA_FEATURES.find((f) => f.id === id);

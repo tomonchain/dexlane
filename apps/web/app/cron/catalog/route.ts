@@ -8,8 +8,9 @@ export const maxDuration = 300;
 
 /**
  * Tâche horaire (Vercel Cron, voir vercel.json) : importe les séries françaises qui manquent encore au catalogue, les plus
- * récentes d'abord, pendant quatre minutes. Une série prend jusqu'à une minute : en un à deux jours, tout le catalogue est
- * là ; ensuite, chaque passage constate qu'il ne reste rien et s'arrête aussitôt. Protégée par `CRON_SECRET`.
+ * récentes d'abord, pendant un peu plus de trois minutes. Une série prend jusqu'à une minute : en un à deux jours, tout le catalogue est
+ * là ; ensuite, chaque passage constate qu'il ne reste rien et s'arrête aussitôt. Puis, pour les comptes en accès
+ * anticipé, relève les annonces eBay des cartes suivies (scanner de bonnes affaires, #128). Protégée par `CRON_SECRET`.
  */
 export async function GET(req: NextRequest): Promise<Response> {
   const secret = process.env.CRON_SECRET ?? "";
@@ -20,12 +21,43 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
   const startedAt = new Date();
   try {
-    const res = await callApi("/api/catalog/import/next", { method: "POST", body: JSON.stringify({ language: "fr", budgetSeconds: 240 }) });
-    await recordCronRun("catalog", startedAt, res.ok, { status: res.status });
-    return Response.json(await res.json().catch(() => null), { status: res.status });
+    const res = await callApi("/api/catalog/import/next", { method: "POST", body: JSON.stringify({ language: "fr", budgetSeconds: 190 }) });
+    const ebayDeals = await scanEbayDeals(startedAt);
+    await recordCronRun("catalog", startedAt, res.ok, { status: res.status, ebayDeals });
+    return Response.json({ ...((await res.json().catch(() => null)) as object | null), ebayDeals }, { status: res.status });
   } catch (e) {
     console.error(e);
     await recordCronRun("catalog", startedAt, false, { error: "API unreachable" });
     return Response.json({ error: { code: "API_UNREACHABLE", message: "the dexlane API is not reachable" } }, { status: 502 });
   }
+}
+
+/**
+ * Scanner de bonnes affaires eBay (en test) : chaque compte en accès anticipé, tant qu'il reste du temps (un relevé prend
+ * jusqu'à 50 secondes). Un échec n'arrête pas la tâche : il est compté.
+ */
+async function scanEbayDeals(startedAt: Date): Promise<{ accounts: number; failed: number }> {
+  let accountIds: string[] = [];
+  try {
+    const res = await callApi("/api/accounts/active?beta=true");
+    accountIds = ((await res.json()) as { accountIds: string[] }).accountIds;
+  } catch (e) {
+    console.error(e);
+    return { accounts: 0, failed: 1 };
+  }
+  let accounts = 0;
+  let failed = 0;
+  for (const accountId of accountIds) {
+    if (Date.now() - startedAt.getTime() > 235_000) break;
+    try {
+      const res = await callApi("/api/buying/ebay/scan", { method: "POST", accountId });
+      accounts++;
+      // Sans clés eBay (503), il n'y a rien à relever : ce n'est pas un échec de la tâche.
+      if (!res.ok && res.status !== 503) failed++;
+    } catch (e) {
+      console.error(e);
+      failed++;
+    }
+  }
+  return { accounts, failed };
 }

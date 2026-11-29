@@ -11,7 +11,7 @@ import type {
 } from "@dexlane/listings";
 import type {
   AlertSettings, Dashboard as DashboardRow, SalesInsights as SalesInsightsRow, OfferPricing as PricingRow, PriceMove as PriceMoveRow, PriceMoves as PriceMovesRow, PricingSettings,
-  Deal as DealRow, PriceHistory as PriceHistoryRow, TopCard as TopCardRow, VariantQuote as Quote, WatchedCard as WatchedCardRow,
+  Deal as DealRow, EbayWatch as EbayWatchRow, PriceHistory as PriceHistoryRow, TopCard as TopCardRow, VariantQuote as Quote, WatchedCard as WatchedCardRow,
 } from "@dexlane/pricing";
 import type { CardReadingRaw, RecognitionUsage, ScanBatch as ScanBatchRow, ScanItem as ScanItemRow } from "@dexlane/scan";
 
@@ -36,6 +36,9 @@ export type VariantQuote = Json<Quote>;
 export type PriceHistory = Json<PriceHistoryRow>;
 export type WatchedCard = Json<WatchedCardRow>;
 export type Deal = Json<DealRow>;
+/** Scanner de bonnes affaires eBay (en test) : réglages et affaires de chaque carte suivie. */
+export type EbayWatch = Json<EbayWatchRow>;
+export interface EbayDeals { configured: boolean; discountPercent: number; watches: EbayWatch[] }
 export type TopCard = Json<TopCardRow>;
 /** Une variante trouvée par la recherche libre, avec son prix et son suivi éventuel. */
 export type CatalogHit = Json<CatalogHitRow> & { estimate: VariantEstimate | null; watchedId: string | null };

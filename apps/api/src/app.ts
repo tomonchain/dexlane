@@ -14,6 +14,7 @@ import {
   stockSupplyCosts, stockSuppliesSummary, shipmentsToTrack, recordTracking, markDelivered, updateTracking, markReviewRequested, takeReviewReminders, type Carrier, archiveSupply, countSupply, createSupply, getSupply, listSupplies, markSupplyOrdered, receiveSupply, takeSupplyAlerts, updateSupply, listStockMovements,
 } from "@dexlane/inventory";
 import {
+  scanEbayDeals, listEbayDeals, updateEbayWatch, markDealsNotified, EBAY_DEAL_FEATURE, type DealSource,
   estimateVariants, findDeals, listWatched, platformPrices, trendingCards, unwatchCard, updateWatched, watchCard, getPricingSettings, priceHistory, listOfferPricing, quoteVariant, refreshOfferPricing, refreshPricing, savePricingSettings, setOfferPrice, getAlertSettings, getDashboard, listPriceMoves, saveAlertSettings, salesInsights,
 } from "@dexlane/pricing";
 import {
@@ -39,16 +40,16 @@ import {
   cancelPublications, getPublicationCalendar, getPublicationDay, reschedulePublication, endListing, getActivity, getCardDetail, getListingSettings, getSchedule, getStockDetail, listChannels, listStock, stockFacets, planPublications, queuePublications, runDuePublications, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder,
   syncChannels, syncPrices, syncQuantities, stockSuggestions, hasFeature, requireFeature, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
   EBAY_MARKETPLACES, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbaySettings, missingEbaySettings,
-  saveEbaySettings, ebayConfigFromEnv, ebayPublicKeys, type EbayClient,
+  saveEbaySettings, ebayConfigFromEnv, ebayPublicKeys, type EbayClient, EbayBrowse, browseConfigFromEnv, type EbayMarketplaceId,
 } from "@dexlane/listings";
 import type { Env } from "./env";
 import { readPhoto, type PhotoStore } from "./photos";
 import { getAppSettings, saveAppSettings } from "./settings";
 import {
-  broadcast, countSubscriptions, quotaMessage, removeSubscription, reviewsMessage, saveSubscription, sendDigest, suppliesMessage, testMessage, vapidKeys, webPushSender, type PushSender,
+  broadcast, countSubscriptions, ebayDealsMessage, quotaMessage, removeSubscription, reviewsMessage, saveSubscription, sendDigest, suppliesMessage, testMessage, vapidKeys, webPushSender, type PushSender,
 } from "./notifications";
 import * as s from "./schemas";
-import { progressionConfig, type PerkHooks } from "@dexlane/insights";
+import { progressionConfig, requireBeta, type PerkHooks } from "@dexlane/insights";
 
 export interface AppDeps {
   sql: Db;
@@ -82,6 +83,11 @@ export interface AppDeps {
   recapEmails?: boolean;
   /** Clés publiques d'eBay pour vérifier ses notifications ; par défaut, demandées à eBay. Remplaçable dans les tests. */
   ebayPublicKey?: (kid: string) => Promise<string>;
+  /**
+   * Annonces eBay en cours (API Browse) pour le scanner de bonnes affaires, sur un site eBay ; par défaut d'après
+   * l'environnement (EBAY_CLIENT_ID, EBAY_CLIENT_SECRET), `null` sans identifiants. Remplaçable dans les tests.
+   */
+  dealSource?: ((marketplaceId: EbayMarketplaceId, categoryId: string) => DealSource) | null;
   /** Inscriptions ouvertes, ou sur invitation ; par défaut `DEXLANE_SIGNUP` (sur invitation sauf `open`). */
   signup?: SignupMode;
   onError?: (err: unknown) => void;
@@ -101,6 +107,9 @@ export function createApp(deps: AppDeps) {
   const ebay = deps.ebay !== undefined ? deps.ebay : ebayClientFromEnv(sql, process.env);
   const live: ChannelAdapters = deps.channels ?? (ebay ? { ebay: ebayAdapter(sql, ebay) } : {});
   const perkHooks = deps.perkHooks ?? hostedPerkHooks;
+  const browseConfig = browseConfigFromEnv(process.env);
+  const dealSource = deps.dealSource !== undefined ? deps.dealSource
+    : browseConfig ? (marketplaceId: EbayMarketplaceId, categoryId: string) => new EbayBrowse(browseConfig, marketplaceId, categoryId) : null;
   const signupMode = deps.signup ?? signupModeFromEnv();
 
   app.onError((err, c) => {
@@ -247,7 +256,12 @@ export function createApp(deps: AppDeps) {
   /** Les comptes pour lesquels les tâches planifiées tournent. */
   app.get("/api/accounts/active", async (c) => {
     if (c.req.header("X-Dexlane-Browser") === "1") throw new HttpError(403, "FORBIDDEN", "reserved to the server");
-    return c.json({ accountIds: await activeAccountIds(root) });
+    const ids = await activeAccountIds(root);
+    // `?beta=true` : les comptes en accès anticipé seulement (tâches des fonctionnalités en test).
+    if (parse(s.activeAccountsQuery, c.req.query()).beta !== "true") return c.json({ accountIds: ids });
+    const beta = ids.length ? await root<{ accountId: string }[]>`select account_id from account_progress where beta and account_id in ${root(ids)}` : [];
+    const set = new Set(beta.map((b) => b.accountId));
+    return c.json({ accountIds: ids.filter((id) => set.has(id)) });
   });
 
   // Forfait, quota, équipe et support (account.ts).
@@ -770,6 +784,44 @@ export function createApp(deps: AppDeps) {
       ...detail,
       variants: detail.variants.map((v) => ({ ...v, prices: prices.get(v.id)!, watched: watched.find((w) => w.variantId === v.id) ?? null })),
     });
+  });
+
+  // Scanner de bonnes affaires eBay sur les cartes suivies (#128) : en test, réservé à l'accès anticipé.
+  app.get("/api/buying/ebay", async (c) => {
+    await requireBeta(sql, EBAY_DEAL_FEATURE);
+    const settings = await getAppSettings(sql);
+    return c.json({ configured: dealSource !== null, discountPercent: settings.ebayDeals.discountPercent, watches: await listEbayDeals(sql) });
+  });
+  app.put("/api/buying/ebay/settings", async (c) => {
+    await requireBeta(sql, EBAY_DEAL_FEATURE);
+    const { discountPercent } = await parseJsonBody(c, s.ebayDealSettingsBody);
+    await saveAppSettings(sql, { ebayDeals: { discountPercent } });
+    // Le seuil a changé pour toutes les cartes : elles sont relues au prochain passage.
+    await sql`update watched_cards set ebay_checked_at = null where ebay_discount_percent is null`;
+    return c.json({ discountPercent });
+  });
+  app.patch("/api/watchlist/:id/ebay", async (c) => {
+    await requireBeta(sql, EBAY_DEAL_FEATURE);
+    await updateEbayWatch(sql, parse(s.watchedId, c.req.param("id")), await parseJsonBody(c, s.ebayWatchBody));
+    return c.json({ ok: true });
+  });
+  /** Relève les annonces eBay (tâche horaire, ou une carte à la demande) et notifie les affaires vues pour la première fois. */
+  app.post("/api/buying/ebay/scan", async (c) => {
+    await requireBeta(sql, EBAY_DEAL_FEATURE);
+    // Corps facultatif : la tâche horaire n'en envoie pas.
+    const { watchedId } = (await c.req.text()).trim() ? await parseJsonBody(c, s.ebayScanBody) : {};
+    if (!dealSource) throw new HttpError(503, "EBAY_NOT_CONFIGURED", "eBay application keys are not configured (EBAY_CLIENT_ID, EBAY_CLIENT_SECRET)");
+    const ebaySettings = await getEbaySettings(sql);
+    const settings = await getAppSettings(sql);
+    const result = await scanEbayDeals(sql, dealSource(ebaySettings.marketplaceId, ebaySettings.categoryId), {
+      defaultDiscount: settings.ebayDeals.discountPercent, watchedId, budgetMs: watchedId ? undefined : 50_000,
+    });
+    let sent = 0;
+    if (result.newDeals.length > 0) {
+      if (settings.notifications.watched) sent = (await broadcast(sql, push, (locale) => ebayDealsMessage(result.newDeals, locale))).sent;
+      await markDealsNotified(sql, result.newDeals);
+    }
+    return c.json({ ...result, newDeals: result.newDeals.length, sent });
   });
 
   /** Bonnes affaires : cartes au-dessus d'une valeur, annoncées nettement sous leur prix de vente. */
