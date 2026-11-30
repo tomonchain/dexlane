@@ -860,6 +860,36 @@ describe("stock bulk actions", () => {
   });
 });
 
+describe("variant confirmed by the seller", () => {
+  it("lets a card of a recent set, whose variant the catalogue cannot confirm yet, be confirmed card in hand and listed (#164)", async () => {
+    await call("POST", "/api/locations", { body: { code: "BOX-01" } });
+    const { candidates } = (await call("GET", "/api/catalog/cards?name=fouinar")).json;
+    const variantId = candidates[0].variants[0].id;
+    // Série récente : TCGdex n'a pas encore publié ses finitions.
+    await sql`update card_variants set incomplete = true where id = ${variantId}`;
+    const scanned = await scan();
+    const received = await call("POST", "/api/inventory/receive", {
+      body: { variantId, condition: "NM", quantity: 1, locationCode: "BOX-01", unitCostCents: 0, photoIds: [scanned.json.photo.id] },
+    });
+    const offerId = received.json.offer.id;
+    await call("PUT", "/api/channels/ebay", { body: { mode: "SIMULATION" } });
+
+    const before = (await call("GET", `/api/stock/${offerId}`)).json;
+    expect(before.missing).toContain("VARIANT");
+    expect(before.priceReasons).toContain("VARIANT_INCOMPLETE");
+    expect((await call("POST", `/api/listings/offers/${offerId}/publish`, { body: { channel: "ebay" } })).json.error.code).toBe("LISTING_NOT_READY");
+
+    const confirmed = await call("POST", `/api/stock/${offerId}/variant/confirm`, { key: null });
+    expect(confirmed.json.missing).toEqual([]);
+    expect(confirmed.json.priceReasons).not.toContain("VARIANT_INCOMPLETE");
+    expect((await call("POST", `/api/listings/offers/${offerId}/publish`, { body: { channel: "ebay" } })).json.status).toBe("ACTIVE");
+    // Le catalogue commun n'est pas touché ; la confirmation est tracée.
+    expect((await sql<{ incomplete: boolean }[]>`select incomplete from card_variants where id = ${variantId}`)[0]!.incomplete).toBe(true);
+    expect(await sql`select 1 from audit_events where action = 'offer_variant_confirmed' and entity_id = ${offerId}`).toHaveLength(1);
+    expect((await call("POST", `/api/stock/${crypto.randomUUID()}/variant/confirm`, { key: null })).status).toBe(404);
+  });
+});
+
 describe("photos added after the fact", () => {
   it("lets a card that entered stock without a photo get one later, which unblocks its listing, and removes it again", async () => {
     await call("POST", "/api/locations", { body: { code: "BOX-01" } });

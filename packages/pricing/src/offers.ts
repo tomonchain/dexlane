@@ -199,7 +199,7 @@ async function applyPricing(tx: Db, initial: OfferState, quotes: Quote[], { sett
 
 const offerState = (tx: Db, where: ReturnType<Db>) => tx<OfferState[]>`
   select o.id, o.variant_id, o.condition, o.is_unique, o.target_price_cents, o.price_source,
-         v.incomplete as variant_incomplete,
+         (v.incomplete and o.variant_confirmed_at is null) as variant_incomplete,
          coalesce((select (sum(s.on_hand::bigint * s.unit_cost_cents) / nullif(sum(s.on_hand), 0))::int
                      from stock_items s where s.offer_id = o.id and s.lifecycle <> 'ARCHIVED'), 0) as average_cost_cents
     from offers o

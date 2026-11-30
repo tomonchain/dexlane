@@ -141,7 +141,7 @@ export async function listListingOffers(
     select o.id as offer_id, o.offer_sku, o.condition, o.category, o.is_unique, o.target_price_cents,
            o.kind, o.lot_title, o.lot_description, o.title_override, o.grader, o.grade, o.cert_number,
            c.name, c.local_number, c.set_id, c.language, c.rarity, c.image_url,
-           v.finish, v.edition, v.subtype, v.stamp, v.incomplete as variant_incomplete,
+           v.finish, v.edition, v.subtype, v.stamp, (v.incomplete and o.variant_confirmed_at is null) as variant_incomplete,
            s.name as set_name, s.serie_name, s.card_count_official as official_count,
            stock.available, count(*) over ()::int as total
       from offers o

@@ -85,7 +85,7 @@ const select = (sql: Db) => sql`
          case when c.id is null then null else jsonb_build_object(
            'catalogCardId', c.id, 'variantId', v.id, 'name', c.name, 'setId', c.set_id,
            'localNumber', c.local_number, 'language', c.language, 'rarity', c.rarity, 'imageUrl', c.image_url,
-           'finish', v.finish, 'edition', v.edition, 'variantIncomplete', v.incomplete) end as card,
+           'finish', v.finish, 'edition', v.edition, 'variantIncomplete', v.incomplete and o.variant_confirmed_at is null) end as card,
          case when b.id is null then null else jsonb_build_object(
            'descriptorId', b.id, 'label', b.label, 'cardType', b.card_type, 'setId', b.set_id, 'era', b.era) end as bulk`;
 

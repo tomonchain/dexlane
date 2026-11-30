@@ -958,6 +958,16 @@ function Inspector({ offerId, version, channels, account, onChanged, onClose }: 
           </Button>
         )}
         {d.missing.length > 0 && <p className="text-[13px] text-muted-foreground">{t("Pour publier, il manque {list}.", { list: d.missing.map((m) => t(BLOCKERS[m])).join(t(" et ")) })}</p>}
+        {d.missing.includes("VARIANT") && (
+          // Série récente : le catalogue ne connaît pas encore ses finitions ; le vendeur confirme, carte en main (#164).
+          <div className="grid gap-2 rounded-lg bg-warning-soft px-3 py-2.5 text-[13px]" data-testid="confirm-variant">
+            <p>{t("Série récente : le catalogue ne connaît pas encore toutes ses variantes. Vérifie sur ta carte qu'il s'agit bien de : {variant}.", { variant: variantLabel(d) })}</p>
+            <Button size="sm" variant="outline" className="justify-self-start" disabled={busy}
+              onClick={() => run(async () => { await api.confirmVariant(d.offerId); return t("Variante confirmée"); })}>
+              <BadgeCheck /> {t("C'est bien cette variante")}
+            </Button>
+          </div>
+        )}
         {d.planned && (
           <p className="flex items-center gap-2 text-[13px]">
             <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden />
