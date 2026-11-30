@@ -58,6 +58,9 @@ interface TokenResponse {
   refresh_token_expires_in?: number;
 }
 
+/** Pourquoi la connexion eBay est perdue : expirée, accès retiré depuis eBay, ou refus. */
+export type EbayConnectionLoss = "expired" | "revoked" | "refused";
+
 /** Une erreur renvoyée par eBay, rapportée telle quelle (le message d'eBay est le plus parlant). */
 export interface EbayErrorDetail {
   errorId?: number;
@@ -68,6 +71,11 @@ export interface EbayErrorDetail {
 
 export class EbayClient {
   readonly hosts: { api: string; apiz: string; auth: string };
+  /**
+   * Appelé quand eBay refuse de renouveler l'accès (connexion expirée, accès retiré, refus) : l'API le note, hors de la
+   * transaction qui échoue, pour prévenir le vendeur (#156).
+   */
+  onConnectionLost: ((cause: EbayConnectionLoss) => Promise<void>) | null = null;
 
   constructor(
     private readonly sql: Db,
@@ -111,7 +119,7 @@ export class EbayClient {
       on conflict (account_id, channel) do update set
         environment = excluded.environment, username = excluded.username, refresh_token = excluded.refresh_token,
         refresh_expires_at = excluded.refresh_expires_at, access_token = excluded.access_token,
-        access_expires_at = excluded.access_expires_at, connected_at = now()
+        access_expires_at = excluded.access_expires_at, connected_at = now(), broken_at = null, broken_cause = null
       returning connected_at`;
     // Chaque connexion est un fait daté (une reconnexion en est une autre).
     if (connected) {
@@ -152,19 +160,38 @@ export class EbayClient {
       throw new DomainError("EBAY_BAD_CREDENTIALS", "eBay refuse les identifiants de l'application : vérifiez EBAY_CLIENT_ID, EBAY_CLIENT_SECRET et EBAY_ENV");
     }
     if (body?.error === "invalid_grant" && form.grant_type === "refresh_token") {
-      throw new DomainError("EBAY_NOT_CONNECTED", "l'autorisation du compte eBay a expiré ou a été retirée : reconnectez le compte");
+      throw new DomainError("EBAY_NOT_CONNECTED", "l'autorisation du compte eBay a expiré ou a été retirée : reconnectez le compte", { connectionLost: true });
     }
-    throw new DomainError("EBAY_REJECTED", `eBay refuse l'autorisation : ${body?.error_description ?? body?.error ?? `HTTP ${res.status}`}`);
+    throw new DomainError("EBAY_REJECTED", `eBay refuse l'autorisation : ${body?.error_description ?? body?.error ?? `HTTP ${res.status}`}`,
+      form.grant_type === "refresh_token" ? { connectionLost: true } : undefined);
   }
 
   /** Jeton d'accès valide du compte vendeur, renouvelé au besoin (et gardé pour les appels suivants). */
   async accessToken(force = false): Promise<string> {
+    let refreshExpiresAt: Date | null = null;
+    try {
+      return await this.renewedAccessToken(force, (at) => void (refreshExpiresAt = at));
+    } catch (e) {
+      // Renouvellement refusé : la connexion est perdue. Le jeton de renouvellement échu, c'est une expiration ; encore
+      // valable, l'accès a été retiré depuis eBay ; toute autre réponse, un refus.
+      if (e instanceof DomainError && e.details?.connectionLost && this.onConnectionLost) {
+        const cause: EbayConnectionLoss = e.code === "EBAY_NOT_CONNECTED"
+          ? (refreshExpiresAt !== null && (refreshExpiresAt as Date).getTime() <= Date.now() ? "expired" : "revoked")
+          : "refused";
+        await this.onConnectionLost(cause).catch(() => undefined);
+      }
+      throw e;
+    }
+  }
+
+  private async renewedAccessToken(force: boolean, seen: (refreshExpiresAt: Date | null) => void): Promise<string> {
     return withTx(this.sql, async (tx) => {
       // Verrou : deux synchronisations simultanées ne renouvellent pas le jeton chacune de leur côté.
-      const [row] = await tx<{ refreshToken: string; accessToken: string | null; accessExpiresAt: Date | null }[]>`
-        select refresh_token, access_token, access_expires_at from channel_accounts
+      const [row] = await tx<{ refreshToken: string; refreshExpiresAt: Date | null; accessToken: string | null; accessExpiresAt: Date | null }[]>`
+        select refresh_token, refresh_expires_at, access_token, access_expires_at from channel_accounts
          where channel = ${CHANNEL} and environment = ${this.config.environment} for update`;
       if (!row) throw new DomainError("EBAY_NOT_CONNECTED", "aucun compte eBay n'est connecté : connectez-le dans Réglages › Canaux de vente");
+      seen(row.refreshExpiresAt);
       if (!force && row.accessToken && row.accessExpiresAt && row.accessExpiresAt.getTime() - ACCESS_MARGIN_MS > Date.now()) return row.accessToken;
       const tokens = await this.tokenRequest({ grant_type: "refresh_token", refresh_token: row.refreshToken, scope: EBAY_SCOPES.join(" ") });
       await tx`

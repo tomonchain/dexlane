@@ -49,11 +49,12 @@ export const defaultSellerCountry = "FR";
 export const referral = { enabled: false, minDaysBeforeSuggestion: 30 } as const;
 
 /**
- * E-mail qui annonce le récap mensuel : coupé pour le moment (les récaps restent dans l'application). Réactivé, il
- * n'annonce que les récaps créés dans les 7 derniers jours, et chaque utilisateur peut s'en désinscrire.
+ * E-mail qui annonce le récap du mois et de l'année (#99, #156) : il n'annonce que les récaps créés dans les 7 derniers
+ * jours. Chacun le règle dans Réglages › Notifications (catégorie « Démarrage et récaps », active par défaut) et peut
+ * s'en désinscrire depuis l'e-mail.
  */
-export const recapEmailEnabled = false;
-/** Réglage de chaque utilisateur quand l'e-mail du récap est actif. */
+export const recapEmailEnabled = true;
+/** Plus lu (#156) : la catégorie « Démarrage et récaps » est active par défaut. */
 export const recapEmailDefault = true;
 
 // ───────────────────────── Avantages par niveau ─────────────────────────

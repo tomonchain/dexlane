@@ -1,10 +1,11 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { admin } from "better-auth/plugins/admin";
 import { Pool } from "pg";
 import { OWNER_ACCOUNT_ID, withTx, type Db } from "@dexlane/db";
 import { HttpError } from "./http";
-import { alreadyRegisteredMail, passwordResetMail, verificationMail, type Mailer } from "./mailer";
+import { emailConfig } from "@dexlane/email";
+import type { Emails } from "./mailer";
 import { initializeAccount } from "./new-account";
 import { publicBaseUrl } from "./public-url";
 
@@ -33,9 +34,12 @@ export interface AuthDeps {
   baseUrl: string;
   /** Secret du serveur : la clé de signature des cookies en est dérivée. */
   token: string;
-  /** Envoi des e-mails ; lève une erreur lisible s'il n'est pas configuré. */
-  mailer: () => Mailer;
+  /** E-mails (#156) : envoi immédiat des liens qui bloquent un parcours, file pour le reste. */
+  emails: Emails;
 }
+
+const tokenKey = (token: string) => createHash("sha256").update(token).digest("hex").slice(0, 24);
+type AuthUser = { id: string; email: string; accountId?: string | null };
 
 export function createAuth(deps: AuthDeps) {
   const { sql } = deps;
@@ -55,9 +59,25 @@ export function createAuth(deps: AuthDeps) {
       requireEmailVerification: true,
       autoSignIn: false,
       revokeSessionsOnPasswordReset: true,
-      resetPasswordTokenExpiresIn: 3600,
-      sendResetPassword: async ({ user, url }) => deps.mailer().send(passwordResetMail(user.email, url)),
-      onExistingUserSignUp: async ({ user }) => deps.mailer().send(alreadyRegisteredMail(user.email, new URL("/login", deps.baseUrl).toString())),
+      // Lien valable 30 minutes, une seule fois (BetterAuth efface le jeton à l'usage).
+      resetPasswordTokenExpiresIn: emailConfig.links.passwordReset * 60,
+      sendResetPassword: async ({ user, url, token }) => {
+        const u = user as AuthUser;
+        await deps.emails.sendNow({ template: "password_reset", key: tokenKey(token), accountId: u.accountId ?? null, userId: u.id, vars: {}, secret: { url } });
+      },
+      // Mot de passe réinitialisé : l'utilisateur en est prévenu (le changement depuis Compte passe par app.ts).
+      onPasswordReset: async ({ user }) => {
+        const u = user as AuthUser;
+        await deps.emails.enqueue(sql, { template: "password_changed", key: randomUUID(), accountId: u.accountId ?? null, userId: u.id, vars: { at: new Date().toISOString() } });
+      },
+      // Au plus un avertissement par heure : s'inscrire en boucle avec l'adresse de quelqu'un ne le noie pas sous les e-mails.
+      onExistingUserSignUp: async ({ user }) => {
+        const u = user as AuthUser;
+        await deps.emails.sendNow({
+          template: "already_registered", key: `${u.id}:${new Date().toISOString().slice(0, 13)}`, accountId: u.accountId ?? null, userId: u.id,
+          vars: { loginUrl: new URL("/login", deps.baseUrl).toString() },
+        });
+      },
     },
     emailVerification: {
       sendOnSignUp: true,
@@ -65,8 +85,15 @@ export function createAuth(deps: AuthDeps) {
       // expiré ne bloque plus le compte (#149). Un mauvais mot de passe n'envoie rien.
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
-      expiresIn: 24 * 3600,
-      sendVerificationEmail: async ({ user, url }) => deps.mailer().send(verificationMail(user.email, url)),
+      expiresIn: emailConfig.links.verifyEmail * 60,
+      // Clé : le compte, l'adresse et le lien émis. Chaque demande est un événement : une connexion avant vérification
+      // renvoie un lien (#149), même dans la seconde où le précédent est parti (le jeton serait alors identique).
+      sendVerificationEmail: async ({ user, url, token }) => {
+        const u = user as AuthUser;
+        await deps.emails.sendNow({
+          template: "verify_email", key: `${u.accountId ?? "-"}:${u.email.toLowerCase()}:${tokenKey(token)}:${Date.now()}`, accountId: u.accountId ?? null, userId: u.id, vars: {}, secret: { url },
+        });
+      },
     },
     user: {
       modelName: "auth_users",

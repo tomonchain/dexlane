@@ -29,6 +29,11 @@ export interface Edition {
   planUrl: string | null;
   /** Lignes que l'édition ajoute à Réglages, section « Compte » (son forfait, sa facturation…). */
   settingsLinks: { href: string; label: string; hint: string }[];
+  /**
+   * Lettre d'information (#156) : l'inscription propose une case, non cochée, pour la recevoir. L'API doit ouvrir la
+   * catégorie `marketing` (apps/api/src/edition.ts). Une installation n'en a pas.
+   */
+  marketingEmails: boolean;
 }
 
 export const EDITION: Edition = {
@@ -41,4 +46,5 @@ export const EDITION: Edition = {
   admin: null,
   planUrl: null,
   settingsLinks: [],
+  marketingEmails: false,
 };

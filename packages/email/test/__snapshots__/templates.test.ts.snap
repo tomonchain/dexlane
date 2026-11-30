@@ -1,0 +1,1541 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`catalogue des e-mails > account_deleted : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Ton compte Dexlane a été supprimé</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Ton compte et tes données ont été supprimés le 30 novembre 2026. Merci d'avoir utilisé Dexlane.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Ton compte Dexlane a été supprimé</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Ton compte et tes données ont été supprimés le 30 novembre 2026. Merci d'avoir utilisé Dexlane.</p>
+<p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > account_deleted : rendu HTML et texte brut > objet 1`] = `"Ton compte Dexlane a été supprimé"`;
+
+exports[`catalogue des e-mails > account_deleted : rendu HTML et texte brut > texte 1`] = `
+"Ton compte Dexlane a été supprimé
+
+Ton compte et tes données ont été supprimés le 30 novembre 2026. Merci d'avoir utilisé Dexlane.
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > account_deletion_requested : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Demande de suppression de ton compte</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Ton compte Dexlane sera supprimé le 7 décembre 2026. D'ici là, tu peux annuler. La suppression retire l'accès de Dexlane à ton compte eBay et efface tes données. Tes annonces déjà en ligne restent sur eBay. Les factures sont conservées pendant la durée légale.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Demande de suppression de ton compte</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Ton compte Dexlane sera supprimé le 7 décembre 2026. D'ici là, tu peux annuler. La suppression retire l'accès de Dexlane à ton compte eBay et efface tes données. Tes annonces déjà en ligne restent sur eBay. Les factures sont conservées pendant la durée légale.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/account" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Annuler la suppression</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/account" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/account</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > account_deletion_requested : rendu HTML et texte brut > objet 1`] = `"Demande de suppression de ton compte"`;
+
+exports[`catalogue des e-mails > account_deletion_requested : rendu HTML et texte brut > texte 1`] = `
+"Demande de suppression de ton compte
+
+Ton compte Dexlane sera supprimé le 7 décembre 2026. D'ici là, tu peux annuler. La suppression retire l'accès de Dexlane à ton compte eBay et efface tes données. Tes annonces déjà en ligne restent sur eBay. Les factures sont conservées pendant la durée légale.
+
+Annuler la suppression : https://dexlane.example/account
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > already_registered : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Tu as déjà un compte Dexlane</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Quelqu'un vient de s'inscrire avec cette adresse, mais elle a déjà un compte Dexlane. Si c'est toi, connecte-toi. Mot de passe oublié ? Tu peux le réinitialiser depuis la page de connexion. Si ce n'est pas toi, ignore ce message : ton compte n'a pas changé.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Tu as déjà un compte Dexlane</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Quelqu'un vient de s'inscrire avec cette adresse, mais elle a déjà un compte Dexlane. Si c'est toi, connecte-toi. Mot de passe oublié ? Tu peux le réinitialiser depuis la page de connexion. Si ce n'est pas toi, ignore ce message : ton compte n'a pas changé.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.app/login" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Se connecter</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.app/login" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.app/login</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > already_registered : rendu HTML et texte brut > objet 1`] = `"Tu as déjà un compte Dexlane"`;
+
+exports[`catalogue des e-mails > already_registered : rendu HTML et texte brut > texte 1`] = `
+"Tu as déjà un compte Dexlane
+
+Quelqu'un vient de s'inscrire avec cette adresse, mais elle a déjà un compte Dexlane. Si c'est toi, connecte-toi. Mot de passe oublié ? Tu peux le réinitialiser depuis la page de connexion. Si ce n'est pas toi, ignore ce message : ton compte n'a pas changé.
+
+Se connecter : https://dexlane.app/login
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > annual_recap : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Ton année 2026 sur Dexlane</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Voici ton année 2026. Le détail, le chiffre d'affaires et une image à partager t'attendent dans l'application.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Ton année 2026 sur Dexlane</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Voici ton année 2026. Le détail, le chiffre d'affaires et une image à partager t'attendent dans l'application.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px"><tr><td width="33%" style="padding:0 6px 0 0">
+<div class="hl" style="background:#fdf3e6;border-radius:12px;padding:16px 18px">
+<div class="ink" style="font-size:24px;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">912</div>
+<div class="muted" style="margin-top:2px;font-size:13px;color:#77706a">cartes publiées</div></div></td><td width="33%" style="padding:0 6px 0 6px">
+<div class="hl" style="background:#fdf3e6;border-radius:12px;padding:16px 18px">
+<div class="ink" style="font-size:24px;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">455</div>
+<div class="muted" style="margin-top:2px;font-size:13px;color:#77706a">cartes vendues</div></div></td><td width="33%" style="padding:0 0 0 6px">
+<div class="hl" style="background:#fdf3e6;border-radius:12px;padding:16px 18px">
+<div class="ink" style="font-size:24px;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">30 h 24</div>
+<div class="muted" style="margin-top:2px;font-size:13px;color:#77706a">de temps gagné</div></div></td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/recap/2026" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Voir mon année</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/recap/2026" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/recap/2026</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a"><a href="https://dexlane.example/email/unsubscribe?t=jeton" class="muted" style="color:#77706a;text-decoration:underline">Se désabonner de ce type d'e-mails</a> · <a href="https://dexlane.example/settings/notifications" class="muted" style="color:#77706a;text-decoration:underline">Gérer mes notifications</a><br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > annual_recap : rendu HTML et texte brut > objet 1`] = `"Ton année 2026 sur Dexlane"`;
+
+exports[`catalogue des e-mails > annual_recap : rendu HTML et texte brut > texte 1`] = `
+"Ton année 2026 sur Dexlane
+
+Voici ton année 2026. Le détail, le chiffre d'affaires et une image à partager t'attendent dans l'application.
+
+912 cartes publiées
+455 cartes vendues
+30 h 24 de temps gagné
+
+Voir mon année : https://dexlane.example/recap/2026
+
+L'équipe Dexlane
+
+--
+Se désabonner de ce type d'e-mails : https://dexlane.example/email/unsubscribe?t=jeton
+Gérer mes notifications : https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > batch_scan_ready : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Ton import de 120 cartes est prêt</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">112 cartes reconnues, 8 à vérifier avant publication.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Ton import de 120 cartes est prêt</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">112 cartes reconnues, 8 à vérifier avant publication.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/scanner/batch?id=00000000-0000-0000-0000-000000000000" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Voir l'import</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/scanner/batch?id=00000000-0000-0000-0000-000000000000" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/scanner/batch?id=00000000-0000-0000-0000-000000000000</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a"><a href="https://dexlane.example/email/unsubscribe?t=jeton" class="muted" style="color:#77706a;text-decoration:underline">Se désabonner de ce type d'e-mails</a> · <a href="https://dexlane.example/settings/notifications" class="muted" style="color:#77706a;text-decoration:underline">Gérer mes notifications</a><br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > batch_scan_ready : rendu HTML et texte brut > objet 1`] = `"Ton import de 120 cartes est prêt"`;
+
+exports[`catalogue des e-mails > batch_scan_ready : rendu HTML et texte brut > texte 1`] = `
+"Ton import de 120 cartes est prêt
+
+112 cartes reconnues, 8 à vérifier avant publication.
+
+Voir l'import : https://dexlane.example/scanner/batch?id=00000000-0000-0000-0000-000000000000
+
+L'équipe Dexlane
+
+--
+Se désabonner de ce type d'e-mails : https://dexlane.example/email/unsubscribe?t=jeton
+Gérer mes notifications : https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > data_export_ready : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Ton export de données est prêt</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Ton export est disponible pendant 7 jours. Il faut être connecté pour le télécharger.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Ton export de données est prêt</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Ton export est disponible pendant 7 jours. Il faut être connecté pour le télécharger.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/account#export" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Télécharger mon export</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/account#export" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/account#export</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > data_export_ready : rendu HTML et texte brut > objet 1`] = `"Ton export de données est prêt"`;
+
+exports[`catalogue des e-mails > data_export_ready : rendu HTML et texte brut > texte 1`] = `
+"Ton export de données est prêt
+
+Ton export est disponible pendant 7 jours. Il faut être connecté pour le télécharger.
+
+Télécharger mon export : https://dexlane.example/account#export
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > ebay_account_closed : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Ton compte eBay a été fermé</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">eBay nous a informés de la fermeture du compte boutique-cartes-75. Nous avons supprimé les données eBay associées à ton compte Dexlane. Pour continuer à publier, connecte un autre compte eBay.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Ton compte eBay a été fermé</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">eBay nous a informés de la fermeture du compte boutique-cartes-75. Nous avons supprimé les données eBay associées à ton compte Dexlane. Pour continuer à publier, connecte un autre compte eBay.</p>
+<p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > ebay_account_closed : rendu HTML et texte brut > objet 1`] = `"Ton compte eBay a été fermé"`;
+
+exports[`catalogue des e-mails > ebay_account_closed : rendu HTML et texte brut > texte 1`] = `
+"Ton compte eBay a été fermé
+
+eBay nous a informés de la fermeture du compte boutique-cartes-75. Nous avons supprimé les données eBay associées à ton compte Dexlane. Pour continuer à publier, connecte un autre compte eBay.
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > ebay_disconnected : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Dexlane n'a plus accès à ton compte eBay</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Depuis le 30 novembre 2026, Dexlane ne peut plus publier ni synchroniser ton stock (l'accès a été retiré depuis eBay). Tes annonces déjà en ligne restent en ligne, mais leurs prix et leurs quantités ne sont plus mis à jour.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Dexlane n'a plus accès à ton compte eBay</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Depuis le 30 novembre 2026, Dexlane ne peut plus publier ni synchroniser ton stock (l'accès a été retiré depuis eBay). Tes annonces déjà en ligne restent en ligne, mais leurs prix et leurs quantités ne sont plus mis à jour.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 20px"><tr><td class="callout" style="background:#fff6ea;border:1px solid #f3c48a;border-radius:12px;padding:14px 16px;font-size:15px;line-height:1.55;font-weight:600;color:#1d1a17">Attention : une carte vendue ailleurs ne sera plus retirée d'eBay automatiquement.</td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/settings/channels" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Reconnecter eBay</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/settings/channels" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/settings/channels</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > ebay_disconnected : rendu HTML et texte brut > objet 1`] = `"Dexlane n'a plus accès à ton compte eBay"`;
+
+exports[`catalogue des e-mails > ebay_disconnected : rendu HTML et texte brut > texte 1`] = `
+"Dexlane n'a plus accès à ton compte eBay
+
+Depuis le 30 novembre 2026, Dexlane ne peut plus publier ni synchroniser ton stock (l'accès a été retiré depuis eBay). Tes annonces déjà en ligne restent en ligne, mais leurs prix et leurs quantités ne sont plus mis à jour.
+
+========================================================================
+Attention : une carte vendue ailleurs ne sera plus retirée d'eBay automatiquement.
+========================================================================
+
+Reconnecter eBay : https://dexlane.example/settings/channels
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > ebay_token_expiring : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Ta connexion eBay expire le 30 décembre 2026</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Pour que Dexlane continue de publier tes cartes et de synchroniser ton stock, reconnecte ton compte eBay. Ça prend une minute.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Ta connexion eBay expire le 30 décembre 2026</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Pour que Dexlane continue de publier tes cartes et de synchroniser ton stock, reconnecte ton compte eBay. Ça prend une minute.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/settings/channels" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Reconnecter eBay</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/settings/channels" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/settings/channels</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > ebay_token_expiring : rendu HTML et texte brut > objet 1`] = `"Ta connexion eBay expire le 30 décembre 2026"`;
+
+exports[`catalogue des e-mails > ebay_token_expiring : rendu HTML et texte brut > texte 1`] = `
+"Ta connexion eBay expire le 30 décembre 2026
+
+Pour que Dexlane continue de publier tes cartes et de synchroniser ton stock, reconnecte ton compte eBay. Ça prend une minute.
+
+Reconnecter eBay : https://dexlane.example/settings/channels
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > email_change_new : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Confirme ta nouvelle adresse e-mail</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Confirme cette adresse pour l'utiliser avec ton compte Dexlane. Ce lien est valable 24 heures.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Confirme ta nouvelle adresse e-mail</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Confirme cette adresse pour l'utiliser avec ton compte Dexlane. Ce lien est valable 24 heures.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.app/email/change/confirm?token=exemple" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Confirmer cette adresse</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.app/email/change/confirm?token=exemple" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.app/email/change/confirm?token=exemple</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > email_change_new : rendu HTML et texte brut > objet 1`] = `"Confirme ta nouvelle adresse e-mail"`;
+
+exports[`catalogue des e-mails > email_change_new : rendu HTML et texte brut > texte 1`] = `
+"Confirme ta nouvelle adresse e-mail
+
+Confirme cette adresse pour l'utiliser avec ton compte Dexlane. Ce lien est valable 24 heures.
+
+Confirmer cette adresse : https://dexlane.app/email/change/confirm?token=exemple
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > email_change_old : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>L'adresse e-mail de ton compte a été modifiée</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">L'adresse de ton compte Dexlane va passer à a***n@e***e.fr. Si ce n'est pas toi, bloque ce changement avec le bouton ci-dessous. Il est valable 7 jours.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">L'adresse e-mail de ton compte a été modifiée</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">L'adresse de ton compte Dexlane va passer à a***n@e***e.fr. Si ce n'est pas toi, bloque ce changement avec le bouton ci-dessous. Il est valable 7 jours.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.app/email/change/block?token=exemple" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Ce n'est pas moi</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.app/email/change/block?token=exemple" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.app/email/change/block?token=exemple</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > email_change_old : rendu HTML et texte brut > objet 1`] = `"L'adresse e-mail de ton compte a été modifiée"`;
+
+exports[`catalogue des e-mails > email_change_old : rendu HTML et texte brut > texte 1`] = `
+"L'adresse e-mail de ton compte a été modifiée
+
+L'adresse de ton compte Dexlane va passer à a***n@e***e.fr. Si ce n'est pas toi, bloque ce changement avec le bouton ci-dessous. Il est valable 7 jours.
+
+Ce n'est pas moi : https://dexlane.app/email/change/block?token=exemple
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > monthly_recap : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Ton mois de novembre 2026 sur Dexlane</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Voici ton mois de novembre 2026. Le détail, le chiffre d'affaires et une image à partager t'attendent dans l'application.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Ton mois de novembre 2026 sur Dexlane</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Voici ton mois de novembre 2026. Le détail, le chiffre d'affaires et une image à partager t'attendent dans l'application.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px"><tr><td width="33%" style="padding:0 6px 0 0">
+<div class="hl" style="background:#fdf3e6;border-radius:12px;padding:16px 18px">
+<div class="ink" style="font-size:24px;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">86</div>
+<div class="muted" style="margin-top:2px;font-size:13px;color:#77706a">cartes publiées</div></div></td><td width="33%" style="padding:0 6px 0 6px">
+<div class="hl" style="background:#fdf3e6;border-radius:12px;padding:16px 18px">
+<div class="ink" style="font-size:24px;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">41</div>
+<div class="muted" style="margin-top:2px;font-size:13px;color:#77706a">cartes vendues</div></div></td><td width="33%" style="padding:0 0 0 6px">
+<div class="hl" style="background:#fdf3e6;border-radius:12px;padding:16px 18px">
+<div class="ink" style="font-size:24px;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">2 h 52</div>
+<div class="muted" style="margin-top:2px;font-size:13px;color:#77706a">de temps gagné</div></div></td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/recap/2026-11" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Voir mon récap</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/recap/2026-11" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/recap/2026-11</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a"><a href="https://dexlane.example/email/unsubscribe?t=jeton" class="muted" style="color:#77706a;text-decoration:underline">Se désabonner de ce type d'e-mails</a> · <a href="https://dexlane.example/settings/notifications" class="muted" style="color:#77706a;text-decoration:underline">Gérer mes notifications</a><br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > monthly_recap : rendu HTML et texte brut > objet 1`] = `"Ton mois de novembre 2026 sur Dexlane"`;
+
+exports[`catalogue des e-mails > monthly_recap : rendu HTML et texte brut > texte 1`] = `
+"Ton mois de novembre 2026 sur Dexlane
+
+Voici ton mois de novembre 2026. Le détail, le chiffre d'affaires et une image à partager t'attendent dans l'application.
+
+86 cartes publiées
+41 cartes vendues
+2 h 52 de temps gagné
+
+Voir mon récap : https://dexlane.example/recap/2026-11
+
+L'équipe Dexlane
+
+--
+Se désabonner de ce type d'e-mails : https://dexlane.example/email/unsubscribe?t=jeton
+Gérer mes notifications : https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > new_device_login : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Nouvelle connexion à ton compte</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Connexion le 30 novembre 2026 à 14 h 05 depuis Safari sur iOS, France. Si c'est toi, il n'y a rien à faire. Sinon, change ton mot de passe tout de suite.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Nouvelle connexion à ton compte</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Connexion le 30 novembre 2026 à 14 h 05 depuis Safari sur iOS, France. Si c'est toi, il n'y a rien à faire. Sinon, change ton mot de passe tout de suite.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/account" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Changer mon mot de passe</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/account" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/account</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > new_device_login : rendu HTML et texte brut > objet 1`] = `"Nouvelle connexion à ton compte"`;
+
+exports[`catalogue des e-mails > new_device_login : rendu HTML et texte brut > texte 1`] = `
+"Nouvelle connexion à ton compte
+
+Connexion le 30 novembre 2026 à 14 h 05 depuis Safari sur iOS, France. Si c'est toi, il n'y a rien à faire. Sinon, change ton mot de passe tout de suite.
+
+Changer mon mot de passe : https://dexlane.example/account
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > onboarding_connect_ebay : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Il te manque une étape</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Pour publier tes cartes, Dexlane a besoin d'accéder à ton compte eBay. Ça prend une minute, via la connexion officielle d'eBay, et tu peux retirer cet accès à tout moment depuis eBay.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Il te manque une étape</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Pour publier tes cartes, Dexlane a besoin d'accéder à ton compte eBay. Ça prend une minute, via la connexion officielle d'eBay, et tu peux retirer cet accès à tout moment depuis eBay.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/settings/channels" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Connecter eBay</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/settings/channels" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/settings/channels</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a"><a href="https://dexlane.example/email/unsubscribe?t=jeton" class="muted" style="color:#77706a;text-decoration:underline">Se désabonner de ce type d'e-mails</a> · <a href="https://dexlane.example/settings/notifications" class="muted" style="color:#77706a;text-decoration:underline">Gérer mes notifications</a><br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > onboarding_connect_ebay : rendu HTML et texte brut > objet 1`] = `"Il te manque une étape"`;
+
+exports[`catalogue des e-mails > onboarding_connect_ebay : rendu HTML et texte brut > texte 1`] = `
+"Il te manque une étape
+
+Pour publier tes cartes, Dexlane a besoin d'accéder à ton compte eBay. Ça prend une minute, via la connexion officielle d'eBay, et tu peux retirer cet accès à tout moment depuis eBay.
+
+Connecter eBay : https://dexlane.example/settings/channels
+
+L'équipe Dexlane
+
+--
+Se désabonner de ce type d'e-mails : https://dexlane.example/email/unsubscribe?t=jeton
+Gérer mes notifications : https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > onboarding_first_listing : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Tes 20 cartes du mois t'attendent</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Ajoute une carte, vérifie la fiche, publie. La première prend deux minutes, les suivantes beaucoup moins. Une question ? Réponds à cet e-mail, c'est moi qui lis.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Tes 20 cartes du mois t'attendent</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Ajoute une carte, vérifie la fiche, publie. La première prend deux minutes, les suivantes beaucoup moins. Une question ? Réponds à cet e-mail, c'est moi qui lis.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/add" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Publier ma première carte</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/add" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/add</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a"><a href="https://dexlane.example/email/unsubscribe?t=jeton" class="muted" style="color:#77706a;text-decoration:underline">Se désabonner de ce type d'e-mails</a> · <a href="https://dexlane.example/settings/notifications" class="muted" style="color:#77706a;text-decoration:underline">Gérer mes notifications</a><br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > onboarding_first_listing : rendu HTML et texte brut > objet 1`] = `"Tes 20 cartes du mois t'attendent"`;
+
+exports[`catalogue des e-mails > onboarding_first_listing : rendu HTML et texte brut > texte 1`] = `
+"Tes 20 cartes du mois t'attendent
+
+Ajoute une carte, vérifie la fiche, publie. La première prend deux minutes, les suivantes beaucoup moins. Une question ? Réponds à cet e-mail, c'est moi qui lis.
+
+Publier ma première carte : https://dexlane.example/add
+
+L'équipe Dexlane
+
+--
+Se désabonner de ce type d'e-mails : https://dexlane.example/email/unsubscribe?t=jeton
+Gérer mes notifications : https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > orders_digest : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>3 commandes à préparer</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Les commandes qui attendent d'être préparées :&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">3 commandes à préparer</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Les commandes qui attendent d'être préparées :</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="margin:0 0 20px;background:#faf8f5;border:1px solid #ebe7e1;border-radius:12px"><tr><td class="text" style="padding:10px 16px;font-size:14px;line-height:1.5;color:#3b3631;"><span class="ink" style="color:#1d1a17;font-weight:600">Commande 12-11111-22222</span><br><span class="muted" style="color:#77706a;font-size:13px">3 cartes</span></td></tr><tr><td class="rule text" style="padding:10px 16px;font-size:14px;line-height:1.5;color:#3b3631;border-top:1px solid #ebe7e1;"><span class="ink" style="color:#1d1a17;font-weight:600">Commande 12-33333-44444</span><br><span class="muted" style="color:#77706a;font-size:13px">1 carte</span></td></tr><tr><td class="rule text" style="padding:10px 16px;font-size:14px;line-height:1.5;color:#3b3631;border-top:1px solid #ebe7e1;"><span class="ink" style="color:#1d1a17;font-weight:600">Commande V-2026-0042</span><br><span class="muted" style="color:#77706a;font-size:13px">2 cartes</span></td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/sales" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Préparer les commandes</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/sales" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/sales</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a"><a href="https://dexlane.example/email/unsubscribe?t=jeton" class="muted" style="color:#77706a;text-decoration:underline">Se désabonner de ce type d'e-mails</a> · <a href="https://dexlane.example/settings/notifications" class="muted" style="color:#77706a;text-decoration:underline">Gérer mes notifications</a><br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > orders_digest : rendu HTML et texte brut > objet 1`] = `"3 commandes à préparer"`;
+
+exports[`catalogue des e-mails > orders_digest : rendu HTML et texte brut > texte 1`] = `
+"3 commandes à préparer
+
+Les commandes qui attendent d'être préparées :
+
+- Commande 12-11111-22222 : 3 cartes
+- Commande 12-33333-44444 : 1 carte
+- Commande V-2026-0042 : 2 cartes
+
+Préparer les commandes : https://dexlane.example/sales
+
+L'équipe Dexlane
+
+--
+Se désabonner de ce type d'e-mails : https://dexlane.example/email/unsubscribe?t=jeton
+Gérer mes notifications : https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > password_changed : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Ton mot de passe a été modifié</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Le mot de passe de ton compte Dexlane a été modifié le 30 novembre 2026 à 14 h 05. Si ce n'est pas toi, réinitialise-le tout de suite et écris-nous en répondant à cet e-mail.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Ton mot de passe a été modifié</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Le mot de passe de ton compte Dexlane a été modifié le 30 novembre 2026 à 14 h 05. Si ce n'est pas toi, réinitialise-le tout de suite et écris-nous en répondant à cet e-mail.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/forgot-password" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Réinitialiser mon mot de passe</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/forgot-password" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/forgot-password</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > password_changed : rendu HTML et texte brut > objet 1`] = `"Ton mot de passe a été modifié"`;
+
+exports[`catalogue des e-mails > password_changed : rendu HTML et texte brut > texte 1`] = `
+"Ton mot de passe a été modifié
+
+Le mot de passe de ton compte Dexlane a été modifié le 30 novembre 2026 à 14 h 05. Si ce n'est pas toi, réinitialise-le tout de suite et écris-nous en répondant à cet e-mail.
+
+Réinitialiser mon mot de passe : https://dexlane.example/forgot-password
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > password_reset : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Réinitialise ton mot de passe</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Tu as demandé à réinitialiser ton mot de passe. Ce lien est valable 30 minutes et ne fonctionne qu'une fois. Ce n'est pas toi ? Ignore ce message : ton mot de passe ne change pas.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Réinitialise ton mot de passe</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Tu as demandé à réinitialiser ton mot de passe. Ce lien est valable 30 minutes et ne fonctionne qu'une fois. Ce n'est pas toi ? Ignore ce message : ton mot de passe ne change pas.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.app/reset-password?token=exemple" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Choisir un nouveau mot de passe</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.app/reset-password?token=exemple" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.app/reset-password?token=exemple</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > password_reset : rendu HTML et texte brut > objet 1`] = `"Réinitialise ton mot de passe"`;
+
+exports[`catalogue des e-mails > password_reset : rendu HTML et texte brut > texte 1`] = `
+"Réinitialise ton mot de passe
+
+Tu as demandé à réinitialiser ton mot de passe. Ce lien est valable 30 minutes et ne fonctionne qu'une fois. Ce n'est pas toi ? Ignore ce message : ton mot de passe ne change pas.
+
+Choisir un nouveau mot de passe : https://dexlane.app/reset-password?token=exemple
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > publish_failures_digest : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>12 annonces n'ont pas pu être publiées</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Ces cartes n'ont pas pu être mises en ligne :&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">12 annonces n'ont pas pu être publiées</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Ces cartes n'ont pas pu être mises en ligne :</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="margin:0 0 20px;background:#faf8f5;border:1px solid #ebe7e1;border-radius:12px"><tr><td class="text" style="padding:10px 16px;font-size:14px;line-height:1.5;color:#3b3631;"><span class="ink" style="color:#1d1a17;font-weight:600">Dracaufeu ex 199/165 · 151</span><br><span class="muted" style="color:#77706a;font-size:13px">il manque une photo</span></td></tr><tr><td class="rule text" style="padding:10px 16px;font-size:14px;line-height:1.5;color:#3b3631;border-top:1px solid #ebe7e1;"><span class="ink" style="color:#1d1a17;font-weight:600">Pikachu 025/165 · 151</span><br><span class="muted" style="color:#77706a;font-size:13px">eBay a refusé l'annonce</span></td></tr><tr><td class="rule text" style="padding:10px 16px;font-size:14px;line-height:1.5;color:#3b3631;border-top:1px solid #ebe7e1;"><span class="ink" style="color:#1d1a17;font-weight:600">Mew ex 151/165 · 151</span><br><span class="muted" style="color:#77706a;font-size:13px">le prix n'est pas fixé</span></td></tr><tr><td class="rule text" style="padding:10px 16px;font-size:14px;line-height:1.5;color:#3b3631;border-top:1px solid #ebe7e1;"><span class="ink" style="color:#1d1a17;font-weight:600">et 9 autres</span></td></tr></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/listings" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Corriger les annonces</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/listings" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/listings</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a"><a href="https://dexlane.example/email/unsubscribe?t=jeton" class="muted" style="color:#77706a;text-decoration:underline">Se désabonner de ce type d'e-mails</a> · <a href="https://dexlane.example/settings/notifications" class="muted" style="color:#77706a;text-decoration:underline">Gérer mes notifications</a><br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > publish_failures_digest : rendu HTML et texte brut > objet 1`] = `"12 annonces n'ont pas pu être publiées"`;
+
+exports[`catalogue des e-mails > publish_failures_digest : rendu HTML et texte brut > texte 1`] = `
+"12 annonces n'ont pas pu être publiées
+
+Ces cartes n'ont pas pu être mises en ligne :
+
+- Dracaufeu ex 199/165 · 151 : il manque une photo
+- Pikachu 025/165 · 151 : eBay a refusé l'annonce
+- Mew ex 151/165 · 151 : le prix n'est pas fixé
+- et 9 autres
+
+Corriger les annonces : https://dexlane.example/listings
+
+L'équipe Dexlane
+
+--
+Se désabonner de ce type d'e-mails : https://dexlane.example/email/unsubscribe?t=jeton
+Gérer mes notifications : https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > quota_80 : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Tu as utilisé 80 % de tes cartes du mois</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">80 cartes publiées sur 100 ce mois-ci, et 40 cartes dans ta réserve. Ton quota repart le 1er décembre 2026.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Tu as utilisé 80 % de tes cartes du mois</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">80 cartes publiées sur 100 ce mois-ci, et 40 cartes dans ta réserve. Ton quota repart le 1er décembre 2026.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/settings/plan" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Voir les options</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/settings/plan" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/settings/plan</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a"><a href="https://dexlane.example/email/unsubscribe?t=jeton" class="muted" style="color:#77706a;text-decoration:underline">Se désabonner de ce type d'e-mails</a> · <a href="https://dexlane.example/settings/notifications" class="muted" style="color:#77706a;text-decoration:underline">Gérer mes notifications</a><br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > quota_80 : rendu HTML et texte brut > objet 1`] = `"Tu as utilisé 80 % de tes cartes du mois"`;
+
+exports[`catalogue des e-mails > quota_80 : rendu HTML et texte brut > texte 1`] = `
+"Tu as utilisé 80 % de tes cartes du mois
+
+80 cartes publiées sur 100 ce mois-ci, et 40 cartes dans ta réserve. Ton quota repart le 1er décembre 2026.
+
+Voir les options : https://dexlane.example/settings/plan
+
+L'équipe Dexlane
+
+--
+Se désabonner de ce type d'e-mails : https://dexlane.example/email/unsubscribe?t=jeton
+Gérer mes notifications : https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > quota_reached : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Ton quota du mois est atteint</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Tes publications sont en pause jusqu'au 1er décembre 2026. Pour continuer dès maintenant : un pack de 500 cartes pour 10,00 €, ou le forfait Pro. Tes annonces en ligne ne sont pas concernées.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Ton quota du mois est atteint</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Tes publications sont en pause jusqu'au 1er décembre 2026. Pour continuer dès maintenant : un pack de 500 cartes pour 10,00 €, ou le forfait Pro. Tes annonces en ligne ne sont pas concernées.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/settings/plan" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Continuer à publier</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/settings/plan" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/settings/plan</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a"><a href="https://dexlane.example/email/unsubscribe?t=jeton" class="muted" style="color:#77706a;text-decoration:underline">Se désabonner de ce type d'e-mails</a> · <a href="https://dexlane.example/settings/notifications" class="muted" style="color:#77706a;text-decoration:underline">Gérer mes notifications</a><br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > quota_reached : rendu HTML et texte brut > objet 1`] = `"Ton quota du mois est atteint"`;
+
+exports[`catalogue des e-mails > quota_reached : rendu HTML et texte brut > texte 1`] = `
+"Ton quota du mois est atteint
+
+Tes publications sont en pause jusqu'au 1er décembre 2026. Pour continuer dès maintenant : un pack de 500 cartes pour 10,00 €, ou le forfait Pro. Tes annonces en ligne ne sont pas concernées.
+
+Continuer à publier : https://dexlane.example/settings/plan
+
+L'équipe Dexlane
+
+--
+Se désabonner de ce type d'e-mails : https://dexlane.example/email/unsubscribe?t=jeton
+Gérer mes notifications : https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > support_access : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Le support a consulté ton compte</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Le 30 novembre 2026 à 14 h 05, Camille de l'équipe Dexlane a consulté ton compte en lecture seule pour traiter ta demande n° 4F2A91. Aucune modification n'a été faite. Une question ? Réponds à cet e-mail.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Le support a consulté ton compte</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Le 30 novembre 2026 à 14 h 05, Camille de l'équipe Dexlane a consulté ton compte en lecture seule pour traiter ta demande n° 4F2A91. Aucune modification n'a été faite. Une question ? Réponds à cet e-mail.</p>
+<p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > support_access : rendu HTML et texte brut > objet 1`] = `"Le support a consulté ton compte"`;
+
+exports[`catalogue des e-mails > support_access : rendu HTML et texte brut > texte 1`] = `
+"Le support a consulté ton compte
+
+Le 30 novembre 2026 à 14 h 05, Camille de l'équipe Dexlane a consulté ton compte en lecture seule pour traiter ta demande n° 4F2A91. Aucune modification n'a été faite. Une question ? Réponds à cet e-mail.
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > support_request : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Support Dexlane : Import de mes cartes</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">vendeur@exemple.fr&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Import de mes cartes</h1>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="margin:0 0 20px;background:#faf8f5;border:1px solid #ebe7e1;border-radius:12px"><tr><td class="muted" style="padding:10px 0 10px 16px;font-size:13px;color:#77706a;white-space:nowrap;vertical-align:top">De</td><td class="ink" style="padding:10px 16px;font-size:14px;color:#1d1a17;word-break:break-word">vendeur@exemple.fr</td></tr></table><p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Bonjour,</p>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Comment importer un fichier CSV ?</p>
+
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service envoyé par Dexlane.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > support_request : rendu HTML et texte brut > objet 1`] = `"Support Dexlane : Import de mes cartes"`;
+
+exports[`catalogue des e-mails > support_request : rendu HTML et texte brut > texte 1`] = `
+"Import de mes cartes
+
+De : vendeur@exemple.fr
+
+Bonjour,
+
+Comment importer un fichier CSV ?
+
+--
+E-mail de service envoyé par Dexlane.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > team_invitation : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Tu es invité sur Dexlane</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Boutique des Cartes t'invite à rejoindre son compte Dexlane : son stock, ses annonces et ses ventes. Le lien est valable 7 jours. Si tu ne connais pas cette personne, ignore ce message.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Tu es invité sur Dexlane</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Boutique des Cartes t'invite à rejoindre son compte Dexlane : son stock, ses annonces et ses ventes. Le lien est valable 7 jours. Si tu ne connais pas cette personne, ignore ce message.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.app/join?token=exemple" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Rejoindre le compte</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.app/join?token=exemple" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.app/join?token=exemple</a></p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service envoyé par Dexlane.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > team_invitation : rendu HTML et texte brut > objet 1`] = `"Tu es invité sur Dexlane"`;
+
+exports[`catalogue des e-mails > team_invitation : rendu HTML et texte brut > texte 1`] = `
+"Tu es invité sur Dexlane
+
+Boutique des Cartes t'invite à rejoindre son compte Dexlane : son stock, ses annonces et ses ventes. Le lien est valable 7 jours. Si tu ne connais pas cette personne, ignore ce message.
+
+Rejoindre le compte : https://dexlane.app/join?token=exemple
+
+--
+E-mail de service envoyé par Dexlane.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > terms_or_price_change : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Évolution de nos conditions d'utilisation</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Date d'effet : 15 janvier 2027&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Évolution de nos conditions d'utilisation</h1>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="margin:0 0 20px;background:#faf8f5;border:1px solid #ebe7e1;border-radius:12px"><tr><td class="muted" style="padding:10px 0 10px 16px;font-size:13px;color:#77706a;white-space:nowrap;vertical-align:top">Ce qui change</td><td class="ink" style="padding:10px 16px;font-size:14px;color:#1d1a17;word-break:break-word">La durée de conservation des photos passe de 12 à 24 mois.<br>Le support répond désormais sous 48 heures ouvrées.</td></tr><tr><td class="muted" style="padding:10px 0 10px 16px;font-size:13px;color:#77706a;white-space:nowrap;vertical-align:top">Date d'effet</td><td class="ink" style="padding:10px 16px;font-size:14px;color:#1d1a17;word-break:break-word">15 janvier 2027</td></tr></table><p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Si tu n'es pas d'accord, tu peux résilier sans frais avant cette date.</p>
+<p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > terms_or_price_change : rendu HTML et texte brut > objet 1`] = `"Évolution de nos conditions d'utilisation"`;
+
+exports[`catalogue des e-mails > terms_or_price_change : rendu HTML et texte brut > texte 1`] = `
+"Évolution de nos conditions d'utilisation
+
+Ce qui change : La durée de conservation des photos passe de 12 à 24 mois.
+Le support répond désormais sous 48 heures ouvrées.
+Date d'effet : 15 janvier 2027
+
+Si tu n'es pas d'accord, tu peux résilier sans frais avant cette date.
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > two_factor_changed : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Double authentification activée</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">La double authentification de ton compte a été activée le 30 novembre 2026 à 14 h 05. Si ce n'est pas toi, réinitialise ton mot de passe et écris-nous.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Double authentification activée</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">La double authentification de ton compte a été activée le 30 novembre 2026 à 14 h 05. Si ce n'est pas toi, réinitialise ton mot de passe et écris-nous.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.example/forgot-password" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Réinitialiser mon mot de passe</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.example/forgot-password" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.example/forgot-password</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > two_factor_changed : rendu HTML et texte brut > objet 1`] = `"Double authentification activée"`;
+
+exports[`catalogue des e-mails > two_factor_changed : rendu HTML et texte brut > texte 1`] = `
+"Double authentification activée
+
+La double authentification de ton compte a été activée le 30 novembre 2026 à 14 h 05. Si ce n'est pas toi, réinitialise ton mot de passe et écris-nous.
+
+Réinitialiser mon mot de passe : https://dexlane.example/forgot-password
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`catalogue des e-mails > verify_email : rendu HTML et texte brut > html 1`] = `
+"<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Confirme ton adresse e-mail</title><style>@media (prefers-color-scheme: dark) {
+  .bg { background: #161412 !important; }
+  .card { background: #1f1c19 !important; border-color: #2e2a26 !important; }
+  .ink { color: #f3f1ed !important; }
+  .text { color: #d9d4cd !important; }
+  .muted { color: #a39c94 !important; }
+  .box { background: #26221f !important; border-color: #2e2a26 !important; }
+  .hl { background: #2e2419 !important; }
+  .callout { background: #33261a !important; border-color: #7a5326 !important; color: #f7d9b5 !important; }
+  .rule { border-color: #2e2a26 !important; }
+  .btn { background: #f18a1f !important; color: #1d1a17 !important; }
+  .link { color: #f7a34a !important; }
+}
+@media (max-width: 520px) { .pad { padding: 28px 22px !important; } }</style></head>
+<body class="bg" style="margin:0;padding:0;background:#f6f4f0;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Bienvenue sur Dexlane ! Confirme ton adresse pour activer ton compte. Ce lien est valable 24 heures. Si tu n'as pas créé de compte, ignore ce message.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f6f4f0"><tr><td align="center" style="padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+<tr><td class="ink" style="padding:0 4px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#1d1a17">Dexlane</td></tr>
+<tr><td class="card" style="background:#ffffff;border:1px solid #ebe7e1;border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#f18a1f">&nbsp;</td></tr>
+<tr><td class="pad" style="padding:36px 36px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1 class="ink" style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1d1a17">Confirme ton adresse e-mail</h1>
+<p class="text" style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3b3631">Bienvenue sur Dexlane ! Confirme ton adresse pour activer ton compte. Ce lien est valable 24 heures. Si tu n'as pas créé de compte, ignore ce message.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px"><tr><td class="btn" style="border-radius:10px;background:#1d1a17">
+<a class="btn" href="https://dexlane.app/api/auth/verify-email?token=exemple" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#1d1a17;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;text-decoration:none">Confirmer mon adresse</a></td></tr></table>
+<p class="muted" style="margin:0 0 4px;font-size:12px;line-height:1.6;color:#77706a">Le bouton ne marche pas ? Copie ce lien dans ton navigateur :</p>
+<p style="margin:0;font-size:12px;line-height:1.6;word-break:break-all"><a href="https://dexlane.app/api/auth/verify-email?token=exemple" class="link" style="color:#b45a0c;text-decoration:underline">https://dexlane.app/api/auth/verify-email?token=exemple</a></p><p class="text" style="margin:24px 0 0;font-size:15px;line-height:1.65;color:#3b3631">L'équipe Dexlane</p>
+</td></tr></table></td></tr>
+<tr><td class="muted" style="padding:20px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#77706a">E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.<br>Éditeur SAS, 1 rue de l'Exemple, 75000 Paris</td></tr>
+</table></td></tr></table>
+</body></html>"
+`;
+
+exports[`catalogue des e-mails > verify_email : rendu HTML et texte brut > objet 1`] = `"Confirme ton adresse e-mail"`;
+
+exports[`catalogue des e-mails > verify_email : rendu HTML et texte brut > texte 1`] = `
+"Confirme ton adresse e-mail
+
+Bienvenue sur Dexlane ! Confirme ton adresse pour activer ton compte. Ce lien est valable 24 heures. Si tu n'as pas créé de compte, ignore ce message.
+
+Confirmer mon adresse : https://dexlane.app/api/auth/verify-email?token=exemple
+
+L'équipe Dexlane
+
+--
+E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es désabonné des autres e-mails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;

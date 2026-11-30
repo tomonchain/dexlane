@@ -1388,7 +1388,10 @@ describe("accounts", () => {
     sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), tcgdex: () => tcgdex, photos: createMemoryPhotoStore(),
     databaseUrl: testDatabaseUrl("api"), baseUrl: BASE,
     mailer: { send: async (mail) => void mails.push(mail) }, onError: (e) => errors.push(e),
+    now: () => clock ?? new Date(),
   });
+  /** L'heure de la tâche de la file des e-mails, quand un test la fixe. */
+  let clock: Date | null = null;
   let seq = 0;
   /** Requête du serveur web : pour un navigateur (`cookie`), ou en son nom propre. */
   async function req(method: string, path: string, opts: { body?: unknown; cookie?: string; account?: string } = {}) {
@@ -1684,8 +1687,21 @@ describe("accounts", () => {
     // Effacement : le mot de passe et le mot « SUPPRIMER » sont exigés.
     expect((await req("POST", "/api/account/delete", { body: { password: "faux", confirm: "SUPPRIMER" }, cookie: seller.cookie })).json.error.code).toBe("WRONG_PASSWORD");
     expect((await req("POST", "/api/account/delete", { body: { password: "un-bon-mot-de-passe", confirm: "oui" }, cookie: seller.cookie })).status).toBe(400);
-    const erased = await req("POST", "/api/account/delete", { body: { password: "un-bon-mot-de-passe", confirm: "SUPPRIMER" }, cookie: seller.cookie });
-    expect(erased.json).toEqual({ ok: true, deleted: "account" });
+    const scheduled = await req("POST", "/api/account/delete", { body: { password: "un-bon-mot-de-passe", confirm: "SUPPRIMER" }, cookie: seller.cookie });
+    expect(scheduled.json).toMatchObject({ ok: true, deleted: "scheduled" });
+    // Délai de grâce (#156) : le compte reste ouvert d'ici là, et la suppression s'annule.
+    expect((await req("GET", "/api/account", { cookie: seller.cookie })).json.deletionScheduledFor).toBe(scheduled.json.scheduledFor);
+    expect(new Date(scheduled.json.scheduledFor).getTime() - Date.now()).toBeGreaterThan(6.9 * 86_400_000);
+    expect((await req("POST", "/api/account/delete/cancel", { body: {}, cookie: seller.cookie })).json).toEqual({ ok: true, cancelled: true });
+    expect((await req("GET", "/api/account", { cookie: seller.cookie })).json.deletionScheduledFor).toBeNull();
+    expect((await req("POST", "/api/account/delete", { body: { password: "un-bon-mot-de-passe", confirm: "SUPPRIMER" }, cookie: seller.cookie })).status).toBe(200);
+    // À la date prévue, la tâche de la file efface le compte, juste après l'e-mail qui le dit.
+    mails.length = 0;
+    clock = new Date(Date.now() + 8 * 86_400_000);
+    const processed = await req("POST", "/api/emails/process");
+    clock = null;
+    expect(processed.json.deletions).toBe(1);
+    expect(mails.map((m) => [m.to, m.subject])).toEqual([["efface@example.com", "Ton compte Dexlane a été supprimé"]]);
     expect((await req("GET", "/api/account", { cookie: seller.cookie })).status).toBe(401);
     expect((await req("POST", "/api/auth/sign-in/email", { body: { email: "efface@example.com", password: "un-bon-mot-de-passe" } })).status).toBe(401);
     for (const table of ["locations", "audit_events", "app_settings"]) {
@@ -1787,11 +1803,18 @@ describe("plans", () => {
       await sql`insert into publication_usage (account_id, offer_id, channel, month) values (${id}, ${fake}, 'ebay', ${month})`;
     }
     expect((await as(id, "GET", "/api/account")).json.quota).toMatchObject({ used: 18, included: 20, limit: 20, remaining: 2 });
+    await sql`insert into auth_users (id, name, email, "emailVerified", "accountId") values (${`quota-${id}`}, 'Vendeur', ${`quota-${id}@example.com`}, true, ${id})`;
 
     for (const offerId of offers.slice(0, 2)) expect((await as(id, "POST", `/api/listings/offers/${offerId}/publish`, { channel: "ebay" })).status).toBe(200);
     const refused = await as(id, "POST", `/api/listings/offers/${offers[2]}/publish`, { channel: "ebay" });
     expect([refused.status, refused.json.error.code]).toEqual([402, "QUOTA_EXCEEDED"]);
     expect(refused.json.error.details).toMatchObject({ used: 20, limit: 20, plan: "decouverte", pack: { cards: 500, priceCents: 1000 } });
+    // 80 % puis 100 % : un e-mail chacun, une fois par mois (#156).
+    const quotaMails = await sql<{ template: string; dedupKey: string; payload: Record<string, unknown> }[]>`
+      select template, dedup_key, payload from email_log where account_id = ${id} order by created_at`;
+    expect(quotaMails.map((m) => [m.template, m.dedupKey])).toEqual([["quota_80", `${id}:${month.slice(0, 7)}`], ["quota_reached", `${id}:${month.slice(0, 7)}`]]);
+    expect(quotaMails[0]!.payload).toMatchObject({ used: 19, quota: 20, reserve: 0 });
+    expect(quotaMails[1]!.payload).toMatchObject({ pack: { cards: 500, priceCents: 1000 }, upgradePlan: null });
 
     // Réviser une annonce déjà en ligne (son prix) ne compte pas, même quota atteint.
     expect((await as(id, "POST", `/api/listings/offers/${offers[0]}/publish`, { channel: "ebay" })).status).toBe(200);

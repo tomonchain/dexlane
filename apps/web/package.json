@@ -18,6 +18,7 @@
     "@dexlane/api": "workspace:*",
     "@dexlane/catalog": "workspace:*",
     "@dexlane/db": "workspace:*",
+    "@dexlane/email": "workspace:*",
     "@dexlane/insights": "workspace:*",
     "@dexlane/inventory": "workspace:*",
     "@dexlane/listings": "workspace:*",

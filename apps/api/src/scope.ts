@@ -30,3 +30,6 @@ export function scopedDb(root: Db): Db {
     has: (_target, prop) => prop in (current() as unknown as object),
   }) as Db;
 }
+
+/** Le compte de la requête ou de la tâche en cours ; null hors de toute portée. */
+export const currentAccountId = (): string | null => storage.getStore()?.accountId ?? null;

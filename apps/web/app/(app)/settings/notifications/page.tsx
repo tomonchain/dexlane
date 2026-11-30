@@ -3,6 +3,7 @@
 import { BellOff, BellRing, Send, Smartphone } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { EmailPreferencesSection } from "@/components/email-preferences";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
@@ -21,7 +22,7 @@ const KINDS: { key: keyof Preferences; label: string; hint: string }[] = [
   { key: "reviews", label: "Avis à demander", hint: "Une vente est livrée depuis 24 h : c'est le moment de demander un avis." },
 ];
 
-/** Notifications sur le téléphone : un résumé chaque matin, seulement quand il y a du nouveau. */
+/** Notifications : les e-mails par catégorie (#156), et un résumé chaque matin sur le téléphone, seulement quand il y a du nouveau. */
 export default function NotificationSettingsPage() {
   const [info, setInfo] = useState<{ publicKey: string; devices: number; preferences: Preferences } | null>(null);
   const [support, setSupport] = useState<PushSupport | null>(null);
@@ -77,8 +78,9 @@ export default function NotificationSettingsPage() {
       <PageHeader
         back={<BackLink href="/settings">Réglages</BackLink>}
         title={t("Notifications")}
-        description={t("Un résumé chaque matin sur ton téléphone, seulement quand il y a du nouveau : ventes à préparer, cartes suivies sous ton prix cible, mises en ligne en échec.")}
+        description={t("Les e-mails que Dexlane t'envoie, et un résumé chaque matin sur ton téléphone, seulement quand il y a du nouveau.")}
       />
+      <EmailPreferencesSection />
       {error && <Alert variant="destructive">{error}</Alert>}
       {!info || support === null || subscribed === null ? !error && <Loading /> : (
         <>
@@ -117,7 +119,7 @@ export default function NotificationSettingsPage() {
 
           <Card>
             <CardContent className="grid gap-1">
-              <CardTitle>{t("Ce qui est signalé")}</CardTitle>
+              <CardTitle>{t("Ce qui est signalé sur le téléphone")}</CardTitle>
               <div className="mt-2 grid gap-1">
                 {KINDS.map((k) => (
                   <SwitchRow key={k.key} label={t(k.label)} description={t(k.hint)} checked={info.preferences[k.key]} disabled={busy}

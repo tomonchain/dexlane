@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, MailCheck } from "lucide-react";
+import { fr as EMAIL_TEXTS } from "@dexlane/email/texts";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { PasswordInput } from "@/components/password-input";
@@ -88,6 +89,8 @@ function Submit({ busy, children }: { busy: boolean; children: ReactNode }) {
 export function SignupForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // Lettre d'information (édition) : case non cochée par défaut ; son texte exact est gardé avec le consentement.
+  const [marketing, setMarketing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -103,6 +106,7 @@ export function SignupForm() {
       await post("sign-up/email", {
         name: email.trim().split("@")[0], email: email.trim(), password, callbackURL: verifyCallback(),
         ...(plan ? { plan } : {}), ...(signupCode ? { signupCode } : {}),
+        ...(EDITION.marketingEmails ? { marketingConsent: marketing } : {}),
       });
       setSent(true);
     } catch (err) {
@@ -142,6 +146,12 @@ export function SignupForm() {
         <Field label={AUTH.password} hint={AUTH.passwordHint}>
           <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={10} required />
         </Field>
+        {EDITION.marketingEmails && (
+          <label className="flex items-start gap-2.5 text-sm leading-relaxed text-muted-foreground" data-testid="marketing-consent">
+            <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} className="mt-1 size-4 shrink-0 accent-[var(--brand)]" />
+            <span>{EMAIL_TEXTS.marketingConsent}</span>
+          </label>
+        )}
         {error && <Alert variant="destructive">{error}</Alert>}
         <Submit busy={busy}>{AUTH.signup.submit}</Submit>
         {EDITION.legal && (

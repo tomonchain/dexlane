@@ -63,7 +63,7 @@ async function selfReferences(sql: Db): Promise<Map<string, string[]>> {
 /** Colonnes jamais exportées : jetons, empreintes, clés de chiffrement des notifications. */
 const SECRET_COLUMN = /(token|secret|hash|password|p256dh|^auth$|private|refresh|access)/i;
 /** Tables techniques sans intérêt pour la personne (rejeu des requêtes, file d'événements internes). */
-const TECHNICAL_TABLES = new Set(["idempotency_keys", "outbox_events", "channel_oauth_states"]);
+const TECHNICAL_TABLES = new Set(["idempotency_keys", "outbox_events", "channel_oauth_states", "data_exports"]);
 
 /**
  * Toutes les données du compte en JSON, table par table, sans les secrets. `sql` est la base du compte (cloisonnée) :
@@ -103,6 +103,8 @@ export async function eraseAccount(root: Db, accountId: string): Promise<{ photo
       const deleted = await tx`delete from ${tx(table)} where account_id = ${accountId}`;
       rows += deleted.count;
     }
+    // Leurs adresses quittent aussi la liste des adresses invalides (#156), commune à l'installation.
+    await tx`delete from email_suppressions where address in (select lower(email) from auth_users where "accountId" = ${accountId})`;
     // Utilisateurs : leurs sessions et identifiants suivent (on delete cascade).
     await tx`delete from auth_users where "accountId" = ${accountId}`;
     await tx`delete from accounts where id = ${accountId}`;
@@ -114,5 +116,10 @@ export async function eraseAccount(root: Db, accountId: string): Promise<{ photo
 export async function eraseUser(root: Db, userId: string): Promise<void> {
   // Ses réglages personnels (progression, e-mail du récap) partent avec lui.
   await root`delete from user_preferences where user_id = ${userId}`;
+  // Ses préférences d'e-mails, consentements, appareils connus et changements d'adresse aussi (#156).
+  for (const table of ["email_preferences", "email_consents", "known_devices", "email_change_requests"]) {
+    await root`delete from ${root(table)} where user_id = ${userId}`;
+  }
+  await root`delete from email_suppressions where address = (select lower(email) from auth_users where id = ${userId})`;
   await root`delete from auth_users where id = ${userId}`;
 }

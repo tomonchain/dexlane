@@ -1,0 +1,120 @@
+import { CATEGORIES, type CategoryId } from "./categories";
+import { fr, type Messages } from "./i18n/fr";
+import { renderHtml, renderText, type Body, type Frame } from "./layout";
+import { safeTimeZone } from "./time";
+
+export type Locale = "fr";
+const MESSAGES: Record<Locale, Messages> = { fr };
+
+/** Remplace les `{variables}` d'un texte. Une variable absente reste visible, pour qu'un oubli se voie au test. */
+export function fill(text: string, vars: Record<string, string | number> = {}): string {
+  return text.replace(/\{([a-z0-9_]+)\}/g, (match, key: string) => (key in vars ? String(vars[key]) : match));
+}
+
+/** Ce qu'un modèle reçoit pour se mettre en forme : les textes de la langue, et de quoi écrire dates, montants, liens. */
+export interface Helpers {
+  m: Messages;
+  fill: typeof fill;
+  /** « 30 novembre 2026 », dans le fuseau du destinataire. */
+  date: (iso: string | Date) => string;
+  /** « 14 h 05 ». */
+  time: (iso: string | Date) => string;
+  /** « novembre 2026 » (AAAA-MM ou date). */
+  month: (period: string) => string;
+  /** « 10,00 € ». */
+  money: (cents: number, currency?: string) => string;
+  /** « 1 234 ». */
+  number: (n: number) => string;
+  /** Adresse absolue d'un chemin de l'application. */
+  url: (path: string) => string;
+}
+
+export interface TemplateOutput {
+  subject: string;
+  body: Body;
+}
+
+export interface EmailTemplate<V extends object = Record<string, unknown>> {
+  id: string;
+  category: CategoryId;
+  /** Part tout de suite, sans attendre la plage d'envoi (sécurité, connexion eBay perdue). */
+  immediate?: boolean;
+  /** Ce qui le déclenche, pour la page de prévisualisation. */
+  trigger: string;
+  render: (vars: V, h: Helpers) => TemplateOutput;
+  /** Données fictives : prévisualisation et tests d'instantané. */
+  sample: V;
+}
+
+/** Contexte d'un envoi : adresse du site, fuseau et langue du destinataire, lien de désinscription, signature. */
+export interface RenderContext {
+  baseUrl: string;
+  timeZone?: string | null;
+  locale?: Locale;
+  /** Page de désinscription de la catégorie, lien signé (catégories désactivables). */
+  unsubscribeUrl?: string;
+  /** Adresse de la désinscription en un clic (POST, RFC 8058) ; par défaut la page. */
+  oneClickUrl?: string;
+  /** Signature des e-mails produit ; par défaut celle de l'équipe. */
+  productSignature?: string | null;
+  /** Ligne de l'éditeur sous chaque e-mail ; null : aucune. */
+  publisher?: string | null;
+}
+
+export interface RenderedEmail {
+  subject: string;
+  html: string;
+  text: string;
+  /** En-têtes de désinscription en un clic (RFC 8058), pour les catégories désactivables. */
+  headers: Record<string, string>;
+}
+
+export function helpers(ctx: RenderContext): Helpers {
+  const timeZone = safeTimeZone(ctx.timeZone);
+  const m = MESSAGES[ctx.locale ?? "fr"];
+  const asDate = (v: string | Date) => (v instanceof Date ? v : new Date(v));
+  const base = ctx.baseUrl.replace(/\/+$/, "");
+  return {
+    m,
+    fill,
+    // « 1er décembre 2026 » : l'ordinal du premier jour du mois, comme on l'écrit en français.
+    date: (v) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone }).format(asDate(v)).replace(/^1 /, "1er "),
+    time: (v) => {
+      const p = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).formatToParts(asDate(v));
+      const get = (t: string) => p.find((x) => x.type === t)?.value ?? "00";
+      return `${Number(get("hour"))} h ${get("minute")}`;
+    },
+    month: (period) => new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${period.slice(0, 7)}-01T12:00:00Z`)),
+    money: (cents, currency = "EUR") => new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(cents / 100).replace(/ /g, " "),
+    number: (n) => new Intl.NumberFormat("fr-FR").format(n).replace(/ /g, " "),
+    url: (path) => (/^https?:\/\//.test(path) ? path : `${base}${path.startsWith("/") ? "" : "/"}${path}`),
+  };
+}
+
+/** Met un modèle en forme : objet, HTML, texte brut, en-têtes. */
+export function renderTemplate<V extends object>(template: EmailTemplate<V>, vars: V, ctx: RenderContext): RenderedEmail {
+  const h = helpers(ctx);
+  const { subject, body } = template.render(vars, h);
+  const category = CATEGORIES[template.category];
+  const signature = template.category === "service" ? null
+    : template.category === "product" ? (ctx.productSignature?.trim() || h.m.common.signatureTeam)
+    : h.m.common.signatureTeam;
+  const headers: Record<string, string> = {};
+  let footer: Frame["footer"];
+  if (category.mandatory || !ctx.unsubscribeUrl) {
+    footer = { kind: "mandatory", text: template.category === "service" ? h.m.common.footerService : h.m.common.footerMandatory };
+  } else {
+    footer = {
+      kind: "optional",
+      unsubscribe: { label: h.m.common.unsubscribe, url: ctx.unsubscribeUrl },
+      manage: { label: h.m.common.manage, url: h.url("/settings/notifications") },
+    };
+    headers["List-Unsubscribe"] = `<${ctx.oneClickUrl ?? ctx.unsubscribeUrl}>`;
+    headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
+  }
+  const frame: Frame = { signature, footer, publisher: ctx.publisher?.trim() || null, brand: h.m.common.brand, buttonFallback: h.m.common.buttonFallback, lang: ctx.locale ?? "fr" };
+  return { subject, html: renderHtml(subject, body, frame), text: renderText(subject, body, frame), headers };
+}
+
+/** Déclare un modèle, avec ses variables typées. */
+export const defineTemplate = <V extends object>(t: EmailTemplate<V>): EmailTemplate<V> => t;

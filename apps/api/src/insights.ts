@@ -1,7 +1,6 @@
-import { createHmac } from "node:crypto";
 import type { Hono } from "hono";
 import { z } from "zod";
-import { withAccount, withTx, type Db } from "@dexlane/db";
+import { withTx, type Db } from "@dexlane/db";
 import {
   achievementsSince, applyReprice, bundleDormant, countDormantCards, evaluateProgress, generateDueRecaps, getPreferences, getProgress, getRecap,
   isPeriodId, isRecapPeriod, listDormantCards, listRecaps, markRecapEmailed, onboardingState, previewReprice, progressionConfig, rebuildJournal,
@@ -9,8 +8,8 @@ import {
 } from "@dexlane/insights";
 import type { ChannelAdapters } from "@dexlane/listings";
 import type { Env } from "./env";
-import { HttpError, parseJsonBody, secretEquals } from "./http";
-import { recapMail, type Mailer } from "./mailer";
+import { HttpError, parseJsonBody } from "./http";
+import type { Emails } from "./mailer";
 import { getAppSettings } from "./settings";
 
 /*
@@ -24,14 +23,11 @@ export interface InsightsRoutesDeps {
   root: Db;
   sql: Db;
   live: ChannelAdapters;
-  /** Envoi des e-mails ; null : pas de service d'e-mail configuré (le récap reste dans l'application). */
-  mailer: () => Mailer | null;
-  baseUrl: () => string;
-  /** Secret du serveur : signe les liens de désinscription des e-mails. */
-  token: string;
+  /** E-mails (#156) : le récap est annoncé par la file, dans la catégorie « Démarrage et récaps ». */
+  emails: Emails;
   /** Point d'extension des avantages de niveau (bonus de cartes de la version hébergée). */
   perkHooks: PerkHooks;
-  /** L'e-mail qui annonce le récap part-il ? Coupé pour le moment (configuration de la progression). */
+  /** L'e-mail qui annonce le récap part-il ? (configuration de la progression, #99) */
   recapEmails: boolean;
   onError: (err: unknown) => void;
 }
@@ -48,20 +44,12 @@ const preferencesBody = z.strictObject({
   onboardingHidden: z.boolean().optional(),
 });
 const seenBody = z.strictObject({ achievements: z.boolean().optional(), retroMessage: z.boolean().optional() });
-const unsubscribeBody = z.strictObject({ a: z.guid(), u: z.string().min(1).max(100), s: z.string().min(1).max(100) });
-
-/** Signature d'un lien de désinscription : le compte et l'utilisateur, signés avec le secret du serveur. */
-export const unsubscribeSignature = (token: string, accountId: string, userId: string) =>
-  createHmac("sha256", token).update(`recap-email:${accountId}:${userId}`).digest("base64url");
 
 /** Ce que l'utilisateur voit d'un récap : sans la partie progression s'il l'a masquée. */
 function recapForUser(data: RecapData, prefs: UserPreferences) {
   if (prefs.showProgression) return data;
   return { ...data, achievements: [], achievementsCount: 0, level: null };
 }
-
-const monthName = (period: string) =>
-  new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${period}-01T00:00:00Z`));
 
 export function registerInsightsRoutes(app: Hono<Env>, deps: InsightsRoutesDeps): void {
   const { root, sql, live } = deps;
@@ -161,7 +149,8 @@ export function registerInsightsRoutes(app: Hono<Env>, deps: InsightsRoutesDeps)
     return c.json({ ok: true });
   });
 
-  app.get("/api/insights/preferences", async (c) => c.json({ ...(await prefsOf(c)), recapEmailAvailable: deps.recapEmails }));
+  // L'e-mail du récap se règle désormais dans Réglages › Notifications (catégorie « Démarrage et récaps », #156).
+  app.get("/api/insights/preferences", async (c) => c.json({ ...(await prefsOf(c)), recapEmailAvailable: false }));
 
   app.put("/api/insights/preferences", async (c) => {
     const user = c.var.user;
@@ -209,43 +198,28 @@ export function registerInsightsRoutes(app: Hono<Env>, deps: InsightsRoutesDeps)
     return c.json({ rebuilt, progress, recaps, emailed });
   });
 
-  /** Annonce par e-mail les récaps pas encore envoyés, à chaque utilisateur qui ne s'en est pas désinscrit. */
+  /**
+   * Annonce par e-mail les récaps pas encore annoncés, à chaque utilisateur du compte : mis en file, dans la catégorie
+   * « Démarrage et récaps » (désactivable). Pas de montant dans l'e-mail : le chiffre d'affaires reste dans l'application.
+   */
   async function emailRecaps(accountId: string): Promise<number> {
-    // E-mail du récap coupé : rien ne part, les récaps restent dans l'application.
     if (!deps.recapEmails) return 0;
     const pending = await recapsToEmail(sql);
     if (pending.length === 0) return 0;
-    const mailer = deps.mailer();
-    // Sans service d'e-mail (Community sans configuration) : le récap reste dans l'application.
-    if (!mailer) return 0;
-    const members = await root<{ id: string; email: string }[]>`select id, email from auth_users where "accountId" = ${accountId}`;
-    let sent = 0;
+    const members = await root<{ id: string }[]>`select id from auth_users where "accountId" = ${accountId} and "emailVerified" order by "createdAt"`;
+    let queued = 0;
     for (const recap of pending) {
       for (const member of members) {
-        if (!(await getPreferences(sql, member.id)).recapEmail) continue;
-        const base = deps.baseUrl();
-        const url = new URL(`/recap/${recap.period}`, base).toString();
-        const unsubscribe = new URL(`/email/unsubscribe?a=${accountId}&u=${encodeURIComponent(member.id)}&s=${unsubscribeSignature(deps.token, accountId, member.id)}`, base).toString();
-        await mailer.send(recapMail(member.email, {
-          period: recap.data.kind === "year" ? recap.period : monthName(recap.period),
-          cardsSold: recap.data.cardsSold, timeSavedMinutes: recap.data.timeSavedMinutes, url, unsubscribe,
-        }));
-        sent++;
+        const result = await deps.emails.enqueue(sql, {
+          template: recap.data.kind === "year" ? "annual_recap" : "monthly_recap", key: `${accountId}:${recap.period}`, accountId, userId: member.id,
+          vars: { period: recap.period, published: recap.data.listingsPublished, sold: recap.data.cardsSold, timeSavedMinutes: recap.data.timeSavedMinutes },
+        });
+        if (result.status === "queued") queued++;
       }
       await markRecapEmailed(sql, recap.period);
     }
-    return sent;
+    return queued;
   }
-
-  /** Désinscription de l'e-mail du récap depuis le lien d'un e-mail, sans session : le lien est signé. */
-  app.post("/api/public/recap-email/unsubscribe", async (c) => {
-    const body = await parseJsonBody(c, unsubscribeBody);
-    if (!secretEquals(body.s, unsubscribeSignature(deps.token, body.a, body.u))) {
-      throw new HttpError(403, "INVALID_LINK", "this unsubscribe link is not valid");
-    }
-    await withAccount(root, body.a, (tx) => savePreferences(tx, body.u, { recapEmail: false }));
-    return c.json({ ok: true });
-  });
 }
 
 /**

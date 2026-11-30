@@ -22,6 +22,49 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+## [0.11.0] — 2026-11-30
+
+Les notifications par e-mail : peu d'e-mails, tous utiles, par catégorie, avec une file d'envoi, la désinscription en
+un clic et les retours de Resend. La suppression du compte devient différée et l'export des données s'annonce par
+e-mail.
+
+### À faire en mettant à jour
+- Hors de Vercel : appeler `/cron/emails` chaque minute avec `Authorization: Bearer $CRON_SECRET` ; c'est la file des
+  e-mails (#156). Sur Vercel, `vercel.json` la déclare.
+- Facultatif : `EMAIL_REPLY_TO`, `RESEND_WEBHOOK_SECRET` (webhook Resend vers `/email/webhook`), `SMTP_URL` à la place
+  de Resend, `EMAIL_PUBLISHER` (ligne de l'éditeur), `EMAIL_PRODUCT_SIGNATURE` (#156).
+
+### Ajouté
+- Notifications par e-mail (migration 0049) : file d'envoi et journal avec nouvelles tentatives, une seule fois par
+  événement, au plus 2 e-mails non obligatoires par jour, entre 8 h et 21 h heure locale sauf sécurité. Catégories
+  réglables dans Réglages › Notifications, lien de désinscription sans connexion et désinscription en un clic.
+  Prévisualisation des modèles à `/dev/emails`, hors production (#156).
+- E-mails de sécurité : mot de passe modifié, connexion depuis un nouveau navigateur, accès du support au compte (#156).
+- Compte › Adresse e-mail : changer d'adresse, confirmée depuis la nouvelle et bloquable depuis l'ancienne pendant
+  7 jours (#156).
+- E-mails eBay : connexion qui expire (30 puis 7 jours avant), connexion perdue (tout de suite, puis 3 jours après),
+  compte eBay fermé (#156).
+- E-mails de fonctionnement : 80 % puis 100 % du quota du mois, publications planifiées en échec (au plus un toutes
+  les 6 heures) (#156).
+- E-mails de démarrage (deux relances, à 2 et 7 jours) et, à activer dans Réglages › Notifications, la liste des
+  commandes à préparer chaque matin à 8 h (#156).
+- Réglages › Installation : annoncer à tous les utilisateurs une évolution des conditions ou des tarifs, au moins
+  30 jours à l'avance (#156).
+- Envoi par un serveur SMTP à la place de Resend ; sans service d'e-mail, les e-mails sont écrits dans les journaux du
+  serveur, et `pnpm reset-password` donne un mot de passe provisoire (#156).
+- Webhook Resend : une adresse en rebond définitif ne reçoit plus rien et un bandeau demande de la corriger ; une
+  plainte pour spam désabonne de tout ce qui est désactivable (#156).
+
+### Modifié
+- Supprimer son compte le supprime 7 jours plus tard, annulable d'ici là, avec un e-mail de confirmation et un e-mail
+  à la suppression effective (#156).
+- L'export des données se prépare en arrière-plan, s'annonce par e-mail et se télécharge pendant 7 jours (#156).
+- L'e-mail du récap du mois et de l'année est actif, sans montant ; il se règle avec « Démarrage et récaps » dans
+  Réglages › Notifications (#99, #156).
+- Le lien « Mot de passe oublié » est valable 30 minutes au lieu d'une heure (#156).
+- Une session « se connecter en tant que » est en lecture seule et exige une référence de demande (#156).
+- Sans service d'e-mail en production, l'inscription n'échoue plus : les e-mails sont écrits dans les journaux (#156).
+
 ### Corrigé
 - Notifications de suppression de compte eBay : les clés eBay saisies dans Réglages › Clés d'API servent aussi à les
   vérifier ; elles recevaient 503 et eBay désactivait le jeu de clés de production (#154).
@@ -175,6 +218,7 @@ sans facturation (Stripe à venir avec la 1.0).
 - Statistiques des ventes et des mises en vente, notifications push.
 - Serveur MCP pour les agents.
 
-[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.10.0...HEAD
+[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/tomonchain/dexlane/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/tomonchain/dexlane/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/tomonchain/dexlane/releases/tag/v0.9.0

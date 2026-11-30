@@ -8,7 +8,8 @@ import { apiEdition, type EditionAccountContext } from "./edition";
 import type { Env } from "./env";
 import { eraseAccount, eraseUser, exportAccount } from "./erasure";
 import { HttpError, parse, parseJsonBody } from "./http";
-import { invitationMail, supportMail, type Mailer } from "./mailer";
+import { addressStatus, emailConfig } from "@dexlane/email";
+import type { Emails } from "./mailer";
 import * as s from "./schemas";
 import { initializeAccount } from "./new-account";
 
@@ -24,7 +25,7 @@ export interface AccountRoutesDeps {
   root: Db;
   /** Base du compte en cours. */
   sql: Db;
-  mailer: () => Mailer;
+  emails: Emails;
   baseUrl: () => string;
   /** Adresse qui reçoit les demandes de support (`SUPPORT_EMAIL`) ; null : elles restent en base. */
   /** Adresse qui reçoit les demandes du support ; lue à chaque demande (elle peut changer sans redémarrage, #137). */
@@ -34,6 +35,13 @@ export interface AccountRoutesDeps {
   verifyPassword: (userId: string, password: string) => Promise<boolean>;
   /** Suppression d'une photo du stockage, après l'effacement d'un compte ; null sans stockage. */
   removePhoto: ((url: string) => Promise<void>) | null;
+}
+
+/** Efface un compte : ses données en une transaction, puis ses photos du stockage. */
+export async function eraseAccountWithPhotos(deps: Pick<AccountRoutesDeps, "root" | "removePhoto" | "onError">, accountId: string): Promise<void> {
+  const { photoUrls } = await eraseAccount(deps.root, accountId);
+  // Photos : après la transaction, sans bloquer sur une photo déjà absente du stockage.
+  if (deps.removePhoto) for (const url of photoUrls) await deps.removePhoto(url).catch(deps.onError);
 }
 
 /** Efface le cookie de session dans le navigateur (le relais du serveur web transmet Set-Cookie). */
@@ -72,7 +80,7 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
 
   /** Le compte de la requête, pour l'édition (facturation, #118). */
   const editionContext = (c: { var: Env["Variables"] }): EditionAccountContext => ({
-    root, sql, accountId: c.var.accountId, actor: c.var.user?.email ?? c.var.actor, baseUrl: deps.baseUrl,
+    root, sql, accountId: c.var.accountId, actor: c.var.user?.email ?? c.var.actor, baseUrl: deps.baseUrl, emails: deps.emails,
   });
 
   async function summary(c: { var: Env["Variables"] }) {
@@ -100,6 +108,10 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
       beta: await hasBetaAccess(sql),
       /** L'abonnement payant, quand l'édition en gère un (#118). */
       billing: await apiEdition.billing(editionContext(c)),
+      /** L'adresse ne reçoit plus nos e-mails (rebond définitif, #156) : un bandeau demande de la corriger. */
+      emailInvalid: user ? (await addressStatus(root, user.email)).invalid : false,
+      /** Suppression du compte demandée : la date prévue, annulable d'ici là. */
+      deletionScheduledFor: (await sql<{ scheduledFor: Date }[]>`select scheduled_for from account_deletions`)[0]?.scheduledFor ?? null,
     };
   }
 
@@ -147,7 +159,7 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
       values (${email}, ${hashToken(token)}, ${user.email}, now() + make_interval(days => ${INVITATION_DAYS}))
       returning id`;
     const url = new URL(`/join?token=${token}`, deps.baseUrl()).toString();
-    await deps.mailer().send(invitationMail(email, user.email, url));
+    await deps.emails.sendNow({ template: "team_invitation", key: invitation!.id, accountId: c.var.accountId, to: email, vars: { inviter: user.email }, secret: { url } });
     await sql`insert into audit_events (actor, action, entity, entity_id, after) values (${user.email}, 'member_invited', 'account', current_account_id()::text, ${sql.json({ email })})`;
     return c.json({ id: invitation!.id, email }, 201);
   });
@@ -243,19 +255,38 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
     }
     if (!(await deps.verifyPassword(user.id, body.password))) throw new HttpError(403, "WRONG_PASSWORD", "mot de passe incorrect");
     const [owner] = await membersOf(root, c.var.accountId);
-    let deleted: "account" | "user";
     if (owner?.id === user.id) {
-      const { photoUrls } = await eraseAccount(root, c.var.accountId);
-      // Photos : après la transaction, sans bloquer la réponse sur une photo déjà absente du stockage.
-      if (deps.removePhoto) for (const url of photoUrls) await deps.removePhoto(url).catch(deps.onError);
-      deleted = "account";
-    } else {
-      await eraseUser(root, user.id);
-      deleted = "user";
+      // Le compte est supprimé après un délai de grâce (#156), annulable d'ici là ; un e-mail le confirme.
+      const scheduledFor = new Date(Date.now() + emailConfig.accountDeletionGraceDays * 86_400_000);
+      await root`
+        insert into account_deletions (account_id, requested_by, scheduled_for) values (${c.var.accountId}, ${user.id}, ${scheduledFor})
+        on conflict (account_id) do nothing`;
+      const [scheduled] = await root<{ scheduledFor: Date; requestedAt: Date }[]>`select scheduled_for, requested_at from account_deletions where account_id = ${c.var.accountId}`;
+      await deps.emails.enqueue(root, {
+        template: "account_deletion_requested", key: `${c.var.accountId}:${scheduled!.requestedAt.toISOString()}`, accountId: c.var.accountId, userId: user.id,
+        vars: { deletionDate: scheduled!.scheduledFor.toISOString() },
+      });
+      await root`
+        insert into audit_events (account_id, actor, action, entity, entity_id, after)
+        values (${c.var.accountId}, ${user.email}, 'account_deletion_requested', 'account', ${c.var.accountId}, ${root.json({ scheduledFor: scheduled!.scheduledFor.toISOString() })})`;
+      return c.json({ ok: true, deleted: "scheduled", scheduledFor: scheduled!.scheduledFor });
     }
-    const res = c.json({ ok: true, deleted });
+    await eraseUser(root, user.id);
+    const res = c.json({ ok: true, deleted: "user" });
     for (const cookie of CLEAR_SESSION) res.headers.append("Set-Cookie", cookie);
     return res;
+  });
+
+  /** Annule la suppression demandée du compte, tant qu'elle n'a pas eu lieu. */
+  app.post("/api/account/delete/cancel", async (c) => {
+    const user = sessionUser(c);
+    const [owner] = await membersOf(root, c.var.accountId);
+    if (owner?.id !== user.id) throw new HttpError(403, "OWNER_ONLY", "seul le propriétaire du compte peut faire ça");
+    const cancelled = await root`delete from account_deletions where account_id = ${c.var.accountId}`;
+    if (cancelled.count > 0) {
+      await root`insert into audit_events (account_id, actor, action, entity, entity_id) values (${c.var.accountId}, ${user.email}, 'account_deletion_cancelled', 'account', ${c.var.accountId})`;
+    }
+    return c.json({ ok: true, cancelled: cancelled.count > 0 });
   });
 
   // ───────────────────────── Support ─────────────────────────
@@ -276,8 +307,10 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
       returning id`;
     const supportEmail = deps.supportEmail();
     if (supportEmail) {
-      await deps.mailer().send(supportMail(supportEmail, { from: email, subject: body.subject, message: body.message, plan: limits.plan?.name ?? null, priority }))
-        .catch(deps.onError);
+      await deps.emails.enqueue(root, {
+        template: "support_request", key: request!.id, accountId: c.var.accountId, to: supportEmail,
+        vars: { from: email, subject: body.subject, message: body.message, plan: limits.plan?.name ?? null, priority },
+      }).catch(deps.onError);
     }
     return c.json({ id: request!.id, priority }, 201);
   });

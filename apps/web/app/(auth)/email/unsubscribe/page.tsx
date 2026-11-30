@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { AuthLayout } from "@/components/auth/layout";
 import { UnsubscribeForm } from "@/components/insights/unsubscribe";
 
-export const metadata: Metadata = { title: "Se désinscrire du récap · Dexlane", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Se désabonner · Dexlane", robots: { index: false, follow: false } };
 
 export default function UnsubscribePage() {
   return (

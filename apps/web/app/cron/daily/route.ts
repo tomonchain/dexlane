@@ -9,8 +9,8 @@ export const maxDuration = 300;
 /**
  * Tâche quotidienne (Vercel Cron, voir vercel.json), pour chaque compte actif : relève les cotations des cartes en stock,
  * publie les annonces planifiées pour aujourd'hui, synchronise les canaux de vente, suit les colis en route et rappelle
- * les avis à demander, recalcule la progression (ventes confirmées, niveau, succès) et génère les récaps dus, puis envoie
- * le résumé du matin sur les téléphones abonnés. Enfin, une fois pour l'installation, le rapport anonyme du jour (#131,
+ * les avis à demander, recalcule la progression (ventes confirmées, niveau, succès) et génère les récaps dus, met en file
+ * les e-mails du jour, puis envoie le résumé du matin sur les téléphones abonnés. Enfin, une fois pour l'installation, le rapport anonyme du jour (#131,
  * coupé par `DEXLANE_TELEMETRY=off`). Vercel présente `CRON_SECRET` en jeton porteur ; sans lui, rien ne s'exécute.
  */
 export async function GET(req: NextRequest): Promise<Response> {
@@ -52,15 +52,18 @@ export async function GET(req: NextRequest): Promise<Response> {
     const progression = await run("/api/insights/daily", accountId);
     // Ce que l'édition ajoute (facturation de l'édition hébergée, #118) ; rien pour une installation.
     const edition = await run("/api/edition/daily", accountId);
+    // E-mails du jour (#156) : connexion eBay qui expire, relances de démarrage, commandes à préparer à 8 h. La file
+    // (/cron/emails, chaque minute) les envoie.
+    const emails = await run("/api/emails/daily", accountId);
     // En dernier : le résumé envoyé sur le téléphone compte ce que les étapes précédentes viennent de faire.
     const notifications = await run("/api/notifications/digest", accountId);
-    accounts.push({ accountId, prices, publications, channels, tracking, reviews, progression, edition, notifications });
+    accounts.push({ accountId, prices, publications, channels, tracking, reviews, progression, edition, emails, notifications });
   }
   // Le rapport anonyme de l'installation : son échec ne fait pas échouer la tâche.
   const telemetry = await run("/api/system/telemetry/send");
-  const ok = accounts.every((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.notifications].every((r) => r.status === 200));
+  const ok = accounts.every((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.emails, a.notifications].every((r) => r.status === 200));
   // Le passage, pour la surveillance : combien de comptes, et lesquels ont eu une étape en erreur (sans autre détail).
-  const failed = accounts.filter((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.notifications].some((r) => r.status !== 200));
+  const failed = accounts.filter((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.emails, a.notifications].some((r) => r.status !== 200));
   const telemetryOutcome = (telemetry.body as { outcome?: string } | null)?.outcome ?? `HTTP ${telemetry.status}`;
   await recordCronRun("daily", startedAt, ok, { accounts: accounts.length, failedAccounts: failed.length, telemetry: telemetryOutcome });
   return Response.json({ accounts, telemetry: telemetry.body }, { status: ok ? 200 : 502 });

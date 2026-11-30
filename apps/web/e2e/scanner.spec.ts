@@ -1322,27 +1322,33 @@ test("inscription : compte créé depuis /signup, adresse vérifiée par le lien
   await expect(page.getByRole("heading", { name: "Aujourd'hui" })).toBeVisible();
   expect(((await (await page.request.get("/api/stock")).json()) as { items: unknown[] }).items).toEqual([]);
 
-  // Ses données : un fichier JSON à télécharger, puis la suppression du compte, mot de passe et « SUPPRIMER » exigés.
+  // Ses données : un export JSON préparé en arrière-plan (#156), puis la suppression du compte, mot de passe et
+  // « SUPPRIMER » exigés, prévue dans 7 jours et annulable d'ici là.
   await page.goto("/account");
   const data = page.getByTestId("your-data");
-  await expect(data.getByTestId("export-data")).toHaveAttribute("href", "/api/account/export");
-  const exported = await page.request.get("/api/account/export");
+  await data.getByTestId("export-data").click();
+  await expect(data.getByTestId("export-data")).toHaveText(/Export en préparation/);
+  // La file des e-mails prépare l'export (chaque minute en production).
+  expect((await page.request.post(`http://127.0.0.1:${E2E_API_PORT}/__test/emails`)).ok()).toBe(true);
+  await page.reload();
+  const download = page.getByTestId("your-data").getByTestId("download-export");
+  await expect(download).toHaveAttribute("href", /^\/api\/account\/exports\/[0-9a-f-]{36}$/);
+  const exported = await page.request.get((await download.getAttribute("href"))!);
   expect(exported.headers()["content-disposition"]).toMatch(/^attachment; filename="dexlane-donnees-/);
   expect(((await exported.json()) as { data: { locations: { code: string }[] } }).data.locations.map((l) => l.code)).toEqual(["BOITE-01"]);
   await data.getByTestId("delete-account").click();
   const form = page.getByTestId("delete-account-form");
   await form.getByLabel("Mot de passe", { exact: true }).fill("nouveau-mot-de-passe-vendeur");
   await form.getByTestId("delete-confirm").fill("supprimer");
-  await expect(form.getByRole("button", { name: "Supprimer définitivement" })).toBeDisabled();
+  await expect(form.getByRole("button", { name: "Supprimer le compte dans 7 jours" })).toBeDisabled();
   await form.getByTestId("delete-confirm").fill("SUPPRIMER");
-  await form.getByRole("button", { name: "Supprimer définitivement" }).click();
-  await page.waitForURL(signedOutHome);
-  // Le compte n'existe plus : la connexion est refusée.
-  await page.goto("/login");
-  await page.getByLabel("Adresse e-mail").fill(email);
-  await page.getByLabel("Mot de passe", { exact: true }).fill("nouveau-mot-de-passe-vendeur");
-  await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(errorBanner(page)).toBeVisible();
+  await form.getByRole("button", { name: "Supprimer le compte dans 7 jours" }).click();
+  await expect(data.getByTestId("deletion-scheduled")).toContainText("Ton compte sera supprimé le");
+  await expect(data.getByTestId("delete-account")).toBeDisabled();
+  // D'ici là, le compte reste ouvert et la suppression s'annule.
+  await data.getByTestId("cancel-deletion").click();
+  await expect(data.getByTestId("deletion-scheduled")).toBeHidden();
+  await expect(data.getByTestId("delete-account")).toBeEnabled();
 });
 
 test("page d'accueil : sans session, la connexion, puis « Aujourd'hui » avec ce qui attend une fois connecté", async ({ page }) => {
