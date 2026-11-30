@@ -4,6 +4,7 @@ import { OWNER_ACCOUNT_ID } from "@dexlane/db";
 import { useTestDb } from "@dexlane/db/testing";
 import { ebayPublicKeys, toPem } from "@dexlane/listings";
 import { createApp } from "../src/app";
+import { refreshSecrets } from "../src/secrets";
 
 /* Notifications de suppression de compte d'eBay (#120). */
 
@@ -39,6 +40,30 @@ const post = (body: string, signature: string) =>
   app.request("/api/public/ebay/account-deletion", { method: "POST", headers: { ...headers, "Content-Type": "application/json", "X-EBAY-SIGNATURE": signature }, body });
 
 describe("eBay account deletion notifications", () => {
+  it("uses eBay keys entered in the application after start-up (#154)", async () => {
+    const bare = createApp({ sql, token: TOKEN, recognizer: () => { throw new Error("no scan here"); }, baseUrl: "https://dexlane.test", onError: () => undefined });
+    const body = deletion("personne");
+    const send = () => bare.request("/api/public/ebay/account-deletion", { method: "POST", headers: { ...headers, "Content-Type": "application/json", "X-EBAY-SIGNATURE": signed(body) }, body });
+    // Sans identifiants eBay : la route n'est pas branchée.
+    expect((await send()).status).toBe(503);
+
+    // Les clés saisies dans Réglages › Clés d'API suffisent, sans redémarrer.
+    for (const [name, value] of [["EBAY_CLIENT_ID", "app-id"], ["EBAY_CLIENT_SECRET", "cert-id"], ["EBAY_RU_NAME", "ru-name"]] as const) {
+      const res = await bare.request(`/api/instance/secrets/${name}`, { method: "PUT", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ value }) });
+      expect(res.status).toBe(200);
+    }
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request) =>
+      String(input).includes("/oauth2/token") ? Response.json({ access_token: "app-token", expires_in: 7200 }) : Response.json({ key: PUBLIC_PEM.replace(/\n/g, "") })) as typeof fetch;
+    try {
+      expect((await send()).status).toBe(204);
+    } finally {
+      globalThis.fetch = realFetch;
+      await sql`delete from instance_secrets`;
+      await refreshSecrets(sql, true);
+    }
+  });
+
   it("answers eBay's challenge with SHA-256(code + verification token + endpoint)", async () => {
     const res = await app.request("/api/public/ebay/account-deletion?challenge_code=abc123", { headers });
     expect(await res.json()).toEqual({ challengeResponse: createHash("sha256").update(`abc123${VERIFICATION}${ENDPOINT}`).digest("hex") });

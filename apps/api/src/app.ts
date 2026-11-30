@@ -128,6 +128,8 @@ export function createApp(deps: AppDeps) {
   let live: ChannelAdapters = {};
   let dealSource: ((marketplaceId: EbayMarketplaceId, categoryId: string) => DealSource) | null = null;
   let carriers: TrackingAdapters = {};
+  // Clés publiques d'eBay pour vérifier ses notifications de suppression de compte (#120, #154).
+  let ebayDeletionKeys: ((kid: string) => Promise<string>) | null = null;
   let builtFor = -1;
   const buildFromEnv = () => {
     if (builtFor === secretsVersion()) return;
@@ -138,6 +140,8 @@ export function createApp(deps: AppDeps) {
     dealSource = deps.dealSource !== undefined ? deps.dealSource
       : browseConfig ? (marketplaceId: EbayMarketplaceId, categoryId: string) => new EbayBrowse(browseConfig, marketplaceId, categoryId) : null;
     carriers = deps.tracking ?? trackingFromEnv(process.env);
+    const ebayConfig = ebayConfigFromEnv(process.env);
+    ebayDeletionKeys = deps.ebayPublicKey ?? (ebayConfig ? ebayPublicKeys(ebayConfig) : null);
   };
   buildFromEnv();
 
@@ -329,13 +333,15 @@ export function createApp(deps: AppDeps) {
     report: () => buildTelemetryReport(root, { version: rootPackage.version, signup: signupMode, plans: false }),
   });
 
-  // Notifications de suppression de compte d'eBay (ebay-deletion.ts, #120).
-  const ebayConfig = ebayConfigFromEnv(process.env);
+  // Notifications de suppression de compte d'eBay (ebay-deletion.ts, #120) : les clés d'eBay du moment (#154).
   registerEbayDeletionRoutes(app, {
     root,
     verificationToken: () => process.env.EBAY_DELETION_TOKEN?.trim() || null,
     endpoint: () => process.env.EBAY_DELETION_ENDPOINT?.trim() || new URL("/ebay/account-deletion", deps.baseUrl ?? publicBaseUrl()).toString(),
-    publicKey: deps.ebayPublicKey ?? (ebayConfig ? ebayPublicKeys(ebayConfig) : null),
+    publicKey: () => {
+      buildFromEnv();
+      return ebayDeletionKeys;
+    },
     onError: deps.onError ?? console.error,
   });
 

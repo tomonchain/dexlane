@@ -22,6 +22,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+### Corrigé
+- Notifications de suppression de compte eBay : les clés eBay saisies dans Réglages › Clés d'API servent aussi à les
+  vérifier ; elles recevaient 503 et eBay désactivait le jeu de clés de production (#154).
+
 ## [0.10.0] — 2026-11-29
 
 Une installation sert une boutique : le site public, les forfaits et la liste d'attente partent dans l'édition
