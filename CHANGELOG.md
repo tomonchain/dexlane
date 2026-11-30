@@ -25,6 +25,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ### Corrigé
 - Notifications de suppression de compte eBay : les clés eBay saisies dans Réglages › Clés d'API servent aussi à les
   vérifier ; elles recevaient 503 et eBay désactivait le jeu de clés de production (#154).
+- Notifications de suppression de compte eBay : l'App ID et le Cert ID suffisent pour les vérifier, sans RuName, et
+  chaque refus est noté dans les journaux du serveur avec sa raison (#157).
 
 ## [0.10.0] — 2026-11-29
 
