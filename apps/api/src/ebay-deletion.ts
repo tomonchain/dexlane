@@ -27,13 +27,19 @@ export interface EbayDeletionDeps {
   onError: (err: unknown) => void;
 }
 
+/** Un refus fait à eBay, noté dans les journaux avec sa raison : sans lui, on ne voit pas pourquoi eBay échoue (#157). */
+function refuse(status: 400 | 412 | 503, code: string, message: string): never {
+  console.warn(`[ebay-deletion] ${status} ${code} : ${message}`);
+  throw new HttpError(status, code, message);
+}
+
 export function registerEbayDeletionRoutes(app: Hono<Env>, deps: EbayDeletionDeps): void {
   /** Test de la route par eBay : la réponse prouve qu'on connaît le jeton de vérification. */
   app.get("/api/public/ebay/account-deletion", (c) => {
     const token = deps.verificationToken();
-    if (!token) throw new HttpError(503, "NOT_CONFIGURED", "EBAY_DELETION_TOKEN is not set");
+    if (!token) refuse(503, "NOT_CONFIGURED", "EBAY_DELETION_TOKEN is not set");
     const code = c.req.query("challenge_code");
-    if (!code) throw new HttpError(400, "CHALLENGE_REQUIRED", "challenge_code is required");
+    if (!code) refuse(400, "CHALLENGE_REQUIRED", "challenge_code is required");
     return c.json({ challengeResponse: challengeResponse(code, token, deps.endpoint()) });
   });
 
@@ -43,11 +49,16 @@ export function registerEbayDeletionRoutes(app: Hono<Env>, deps: EbayDeletionDep
    */
   app.post("/api/public/ebay/account-deletion", async (c) => {
     const publicKey = deps.publicKey();
-    if (!deps.verificationToken() || !publicKey) throw new HttpError(503, "NOT_CONFIGURED", "eBay account deletion is not configured");
+    if (!deps.verificationToken()) refuse(503, "NOT_CONFIGURED", "EBAY_DELETION_TOKEN is not set");
+    if (!publicKey) refuse(503, "NOT_CONFIGURED", "EBAY_CLIENT_ID and EBAY_CLIENT_SECRET are needed to read eBay's public key");
     const body = await c.req.text();
     const signature = parseSignature(c.req.header("X-EBAY-SIGNATURE") ?? "");
-    if (!signature) throw new HttpError(412, "BAD_SIGNATURE", "missing or unreadable X-EBAY-SIGNATURE");
-    if (!verifyNotification(body, signature, await publicKey(signature.kid))) throw new HttpError(412, "BAD_SIGNATURE", "invalid eBay signature");
+    if (!signature) refuse(412, "BAD_SIGNATURE", "missing or unreadable X-EBAY-SIGNATURE");
+    const key = await publicKey(signature.kid).catch((e: unknown) => {
+      console.error(`[ebay-deletion] clé publique d'eBay illisible (${(e as Error).message})`);
+      throw e;
+    });
+    if (!verifyNotification(body, signature, key)) refuse(412, "BAD_SIGNATURE", "invalid eBay signature");
     const notification = JSON.parse(body) as { metadata?: { topic?: string }; notification?: { notificationId?: string; data?: { username?: string } } };
     if (notification.metadata?.topic === "MARKETPLACE_ACCOUNT_DELETION") {
       const username = notification.notification?.data?.username ?? null;

@@ -45,7 +45,8 @@ export function verifyNotification(body: string, signature: { signature: string;
  * Les clés publiques d'eBay (Notification API), demandées avec un jeton d'application et gardées en mémoire : eBay en
  * change rarement, et demande de ne pas l'appeler à chaque notification.
  */
-export function ebayPublicKeys(config: EbayConfig, fetcher: typeof fetch = fetch): (kid: string) => Promise<string> {
+/** Le jeton d'application suffit : l'App ID et le Cert ID, sans RuName (#157). */
+export function ebayPublicKeys(config: Pick<EbayConfig, "environment" | "clientId" | "clientSecret">, fetcher: typeof fetch = fetch): (kid: string) => Promise<string> {
   const hosts = EBAY_HOSTS[config.environment];
   const keys = new Map<string, string>();
   let token: { value: string; expiresAt: number } | null = null;

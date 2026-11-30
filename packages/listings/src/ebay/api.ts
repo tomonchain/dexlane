@@ -21,6 +21,17 @@ export interface EbayConfig {
   ruName: string;
 }
 
+/**
+ * Le jeton d'application seul (App ID, Cert ID, environnement) : ce qu'il faut pour lire les clés publiques d'eBay et
+ * vérifier ses notifications, sans RuName (#157). null sans App ID ou sans Cert ID.
+ */
+export function ebayAppKeysFromEnv(env: Record<string, string | undefined>): Pick<EbayConfig, "environment" | "clientId" | "clientSecret"> | null {
+  const clientId = env.EBAY_CLIENT_ID?.trim();
+  const clientSecret = env.EBAY_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) return null;
+  return { environment: env.EBAY_ENV?.trim().toLowerCase() === "production" ? "production" : "sandbox", clientId, clientSecret };
+}
+
 /** Configuration d'après l'environnement ; null tant que les trois identifiants ne sont pas tous fournis. */
 export function ebayConfigFromEnv(env: Record<string, string | undefined>): EbayConfig | null {
   const clientId = env.EBAY_CLIENT_ID?.trim();

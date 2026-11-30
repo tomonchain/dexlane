@@ -48,7 +48,7 @@ import {
   cancelPublications, getPublicationCalendar, getPublicationDay, reschedulePublication, endListing, getActivity, getCardDetail, getListingSettings, getSchedule, getStockDetail, listChannels, listStock, stockFacets, planPublications, queuePublications, runDuePublications, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder,
   syncChannels, syncPrices, syncQuantities, stockSuggestions, hasFeature, requireFeature, useEntitlements, type EntitlementsSource, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
   EBAY_MARKETPLACES, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbaySettings, missingEbaySettings,
-  saveEbaySettings, ebayConfigFromEnv, ebayPublicKeys, type EbayClient, EbayBrowse, browseConfigFromEnv, type EbayMarketplaceId,
+  saveEbaySettings, ebayAppKeysFromEnv, ebayPublicKeys, type EbayClient, EbayBrowse, browseConfigFromEnv, type EbayMarketplaceId,
 } from "@dexlane/listings";
 import type { Env } from "./env";
 import { readPhoto, type PhotoStore } from "./photos";
@@ -175,8 +175,8 @@ export function createApp(deps: AppDeps) {
     dealSource = deps.dealSource !== undefined ? deps.dealSource
       : browseConfig ? (marketplaceId: EbayMarketplaceId, categoryId: string) => new EbayBrowse(browseConfig, marketplaceId, categoryId) : null;
     carriers = deps.tracking ?? trackingFromEnv(process.env);
-    const ebayConfig = ebayConfigFromEnv(process.env);
-    ebayDeletionKeys = deps.ebayPublicKey ?? (ebayConfig ? ebayPublicKeys(ebayConfig) : null);
+    const ebayAppKeys = ebayAppKeysFromEnv(process.env);
+    ebayDeletionKeys = deps.ebayPublicKey ?? (ebayAppKeys ? ebayPublicKeys(ebayAppKeys) : null);
   };
   buildFromEnv();
 

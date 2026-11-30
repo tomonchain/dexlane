@@ -47,8 +47,8 @@ describe("eBay account deletion notifications", () => {
     // Sans identifiants eBay : la route n'est pas branchée.
     expect((await send()).status).toBe(503);
 
-    // Les clés saisies dans Réglages › Clés d'API suffisent, sans redémarrer.
-    for (const [name, value] of [["EBAY_CLIENT_ID", "app-id"], ["EBAY_CLIENT_SECRET", "cert-id"], ["EBAY_RU_NAME", "ru-name"]] as const) {
+    // Les clés saisies dans Réglages › Clés d'API suffisent, sans redémarrer ; l'App ID et le Cert ID, sans RuName (#157).
+    for (const [name, value] of [["EBAY_CLIENT_ID", "app-id"], ["EBAY_CLIENT_SECRET", "cert-id"]] as const) {
       const res = await bare.request(`/api/instance/secrets/${name}`, { method: "PUT", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ value }) });
       expect(res.status).toBe(200);
     }
@@ -109,7 +109,7 @@ describe("eBay account deletion notifications", () => {
       const body = url.includes("/oauth2/token") ? { access_token: "app-token", expires_in: 7200 } : { key: PUBLIC_PEM, algorithm: "ECDSA", digest: "SHA1" };
       return new Response(JSON.stringify(body), { status: 200 });
     }) as unknown as typeof fetch;
-    const keys = ebayPublicKeys({ environment: "production", clientId: "id", clientSecret: "secret", ruName: "ru" }, fetcher);
+    const keys = ebayPublicKeys({ environment: "production", clientId: "id", clientSecret: "secret" }, fetcher);
     expect(await keys("kid-1")).toBe(PUBLIC_PEM);
     expect(await keys("kid-1")).toBe(PUBLIC_PEM);
     expect(calls).toEqual(["/identity/v1/oauth2/token", "/commerce/notification/v1/public_key/kid-1"]);
