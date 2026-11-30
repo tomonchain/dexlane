@@ -11,6 +11,26 @@ import { api } from "@/lib/api";
 import { t } from "@/lib/i18n";
 
 /**
+ * Pourquoi eBay est revenu sans code (#159) : consentement refusé, RuName réglé en Auth'n'Auth au lieu d'OAuth, ou une
+ * erreur d'OAuth, dont le code et la description d'eBay sont montrés tels quels.
+ */
+function returnError(params: URLSearchParams): string {
+  const error = params.get("error");
+  if (params.has("ebaytkn") || params.has("isAuthSuccessful") || params.has("tknexp")) {
+    return t("eBay a répondu en Auth'n'Auth : le RuName de l'application doit être réglé en OAuth (developer.ebay.com › User Tokens), avec cette page comme adresse d'acceptation et de refus.");
+  }
+  if (error === "access_denied") return t("L'autorisation a été refusée sur eBay : le compte n'est pas connecté.");
+  if (error) {
+    const description = params.get("error_description");
+    return t("eBay a refusé la connexion ({error}{description}) : vérifie les clés eBay (App ID, Cert ID, RuName et environnement) dans les clés d'API.", {
+      error, description: description ? ` : ${description}` : "",
+    });
+  }
+  if (params.get("code")) return t("Retour d'eBay incomplet : recommence la connexion.");
+  return t("eBay est revenu sans autorisation : le consentement a été refusé ou annulé, ou le RuName n'est pas réglé en OAuth. Recommence la connexion.");
+}
+
+/**
  * Retour de l'autorisation eBay (adresse d'acceptation et de refus du RuName) : eBay renvoie ici avec un code à usage
  * unique, valable cinq minutes, qu'on échange aussitôt contre les jetons du compte.
  */
@@ -26,9 +46,7 @@ export default function EbayConsentReturnPage() {
     const code = params.get("code");
     const state = params.get("state");
     if (!code || !state) {
-      setError(params.get("error") === "access_denied" || !code
-        ? t("L'autorisation a été refusée sur eBay : le compte n'est pas connecté.")
-        : t("Retour d'eBay incomplet : recommence la connexion."));
+      setError(returnError(params));
       return;
     }
     api.ebayCompleteConsent({ state, code })
