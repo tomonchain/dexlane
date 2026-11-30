@@ -81,7 +81,8 @@ describe("pricing an offer", () => {
     await receiveCard(sql, { variantId: v, condition: "NM", quantity: 3, location: { code: "BOX-01" }, unitCostCents: 2500, actor: ACTOR });
     await refreshOfferPricing(sql, id);
     expect(await offer(id)).toMatchObject({
-      onHand: 4, averageCostCents: 2000, targetPriceCents: 2100, floorPriceCents: 2050, category: "SINGLE", reasons: ["HELD_AT_COST"], priceSource: "AUTO",
+      // Frais d'un professionnel compris (#162) : 20 € + 0,42 € + 0,50 € de marge, sur 88,78 % du prix → 23,57 €.
+      onHand: 4, averageCostCents: 2000, targetPriceCents: 2400, floorPriceCents: 2357, category: "SINGLE", reasons: ["HELD_AT_COST"], priceSource: "AUTO",
     });
 
     const manual = await variant(2000);
@@ -89,7 +90,7 @@ describe("pricing an offer", () => {
     await setOfferPrice(sql, { offerId: manualId, targetPriceCents: 1800, actor: ACTOR });
     await receiveCard(sql, { variantId: manual, condition: "NM", quantity: 3, location: { code: "BOX-01" }, unitCostCents: 2500, actor: ACTOR });
     await refreshOfferPricing(sql, manualId);
-    expect(await offer(manualId)).toMatchObject({ targetPriceCents: 1800, priceSource: "MANUAL", reasons: ["BELOW_COST"] });
+    expect(await offer(manualId)).toMatchObject({ targetPriceCents: 1800, priceSource: "MANUAL", reasons: ["BELOW_COST", "DRIFT"] });
   });
 });
 

@@ -940,10 +940,12 @@ test("mise en ligne planifiée : image de fin d'annonce, sélection de cartes, r
   const normal = candidates[0]!.variants.find((v) => v.finish === "normal")!.id;
   for (const condition of ["LP", "PL"]) {
     const scanned = (await (await page.request.post("/api/scans?language=fr", { data: png(CLEAR), headers: { "Content-Type": "image/png" } })).json()) as { photo: { id: string } };
-    await page.request.post("/api/inventory/receive", {
+    const received = (await (await page.request.post("/api/inventory/receive", {
       data: { variantId: normal, condition, quantity: 1, locationCode: "BOX-PL", unitCostCents: 1, photoIds: [scanned.photo.id] },
       headers: { "Idempotency-Key": `e2e-plan-${condition}-${Date.now()}` },
-    });
+    })).json()) as { offer: { id: string } };
+    // Une Fouinar abîmée vaut quelques centimes : trop peu pour une vente seule, frais compris (#162). Prix décidé à la main.
+    await page.request.post(`/api/pricing/offers/${received.offer.id}/price`, { data: { targetPriceCents: 500 } });
   }
 
   // Image de fin d'annonce, réglée une fois.
@@ -1154,6 +1156,11 @@ test("lot sans temps mort : variante appliquée en masse, corrections enchaîné
   await page.getByTestId("batch-save").click();
   const done = page.getByTestId("batch-done");
   await expect(done).toContainText("4 cartes en stock");
+  // Des cartes à quelques centimes : prix décidés à la main, sinon elles attendraient un lot (#162).
+  const received = (await (await page.request.get(`/api/scan-batches/${batch.id}`)).json()) as { items: { offerId: string | null }[] };
+  for (const offerId of new Set(received.items.map((i) => i.offerId).filter(Boolean))) {
+    await page.request.post(`/api/pricing/offers/${offerId}/price`, { data: { targetPriceCents: 500 } });
+  }
   await done.getByRole("button", { name: "Planifier la mise en ligne" }).click();
   const dialog = page.getByRole("dialog", { name: "Planifier la mise en ligne" });
   await expect(dialog).toContainText("Les cartes de ce lot (2 annonces)");

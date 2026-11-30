@@ -653,6 +653,22 @@ describe("catalog synchronisation", () => {
 });
 
 describe("pricing", () => {
+  it("counts eBay fees and a sale's supplies in the minimum price of a single card (#162)", async () => {
+    const settings = (await call("GET", "/api/pricing/settings")).json;
+    expect(settings).toMatchObject({ sellerStatus: "PROFESSIONAL", feeBasisPoints: 1122, feePerSaleCents: 42, feePerListingCents: 0 });
+    // Fournitures d'une vente : sleeve, top-loader et enveloppe d'une lettre.
+    expect((await call("GET", "/api/pricing/sale-cost")).json).toEqual({ saleCostCents: 0 });
+    await call("PUT", "/api/shipping-costs", { body: { postage: { LETTER_UNTRACKED: 100, LETTER_TRACKED: null, PARCEL_TRACKED: null }, supplies: { sleeveCents: 5, toploaderCents: 15, envelopeCents: 20 } } });
+    expect((await call("GET", "/api/pricing/sale-cost")).json).toEqual({ saleCostCents: 40 });
+    // Particulier : sans frais ; des frais impossibles sont refusés.
+    const saved = await call("PUT", "/api/pricing/settings", { body: { ...settings, sellerStatus: "PRIVATE", feeBasisPoints: 0, feePerSaleCents: 0 } });
+    expect(saved.json.settings).toMatchObject({ sellerStatus: "PRIVATE", feeBasisPoints: 0, feePerSaleCents: 0 });
+    expect((await call("PUT", "/api/pricing/settings", { body: { ...settings, feeBasisPoints: 9000 } })).status).toBe(400);
+    // Un client qui n'envoie pas les frais garde ceux d'un professionnel.
+    const { sellerStatus: _s, feeBasisPoints: _f, feePerSaleCents: _p, feePerListingCents: _l, ...older } = settings;
+    expect((await call("PUT", "/api/pricing/settings", { body: older })).json.settings).toMatchObject({ sellerStatus: "PROFESSIONAL", feeBasisPoints: 1122 });
+  });
+
   it("prices a card at intake from the imported quote, lists it, and records a manual decision", async () => {
     tcgdex = fakeClient(["sv03.5-151"].map(card));
     await call("POST", "/api/catalog/sets/sv03.5/sync", { body: {}, key: null });
@@ -954,6 +970,10 @@ describe("scheduled publications", () => {
     expect((await call("PUT", "/api/listings/settings", { body: { ...settings, promoPhotoId: promo.json.id } })).json.promoPhotoId).toBe(promo.json.id);
     expect((await call("PUT", "/api/listings/settings", { body: { ...settings, promoPhotoId: scanned.json.photo.id } })).status).toBe(422);
 
+    // La carte de test vaut 0,35 € : trop peu pour une vente seule, frais compris, la mise en ligne planifiée la laisse
+    // de côté (#162). Un prix décidé à la main la remet dans le plan.
+    expect((await call("POST", "/api/publications/plan", { body: { channel: "ebay", startOn: today, perDay: 10 } })).json).toMatchObject({ planned: 0 });
+    await call("POST", `/api/pricing/offers/${received.json.offer.id}/price`, { body: { targetPriceCents: 1000 }, key: null });
     const plan = await call("POST", "/api/publications/plan", { body: { channel: "ebay", startOn: today, perDay: 10 } });
     expect(plan.json).toMatchObject({ planned: 1, days: 1, firstDay: today });
     expect((await call("GET", "/api/publications")).json).toMatchObject({ pending: 1, days: [{ plannedOn: today, count: 1, cardNames: ["Fouinar"] }] });
@@ -979,6 +999,8 @@ describe("publication calendar", () => {
     await call("PUT", "/api/channels/ebay", { body: { mode: "SIMULATION" } });
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
     const plus = (n: number) => { const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    // Prix décidés à la main : la carte de test, à 0,35 €, ne se publierait pas seule (#162).
+    for (const id of offers) await call("POST", `/api/pricing/offers/${id}/price`, { body: { targetPriceCents: 1000 }, key: null });
     expect((await call("POST", "/api/publications/plan", { body: { channel: "ebay", startOn: today, perDay: 1 } })).json).toMatchObject({ planned: 2, days: 2 });
 
     const calendar = async () => (await call("GET", `/api/publications/calendar?from=${today}&to=${plus(7)}`)).json.days;

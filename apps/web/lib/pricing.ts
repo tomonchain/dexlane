@@ -21,6 +21,7 @@ export const REASON_LABEL: Record<string, string> = {
   HELD_AT_COST: "Marché sous le prix d'achat : prix tenu au coût, vente plus lente",
   PREMIUM_NOT_UNIQUE: "Valeur premium : à vendre en exemplaire unique",
   DRIFT: "Le marché a bougé depuis ton prix",
+  SELL_IN_LOT: "Trop peu chère pour être vendue seule, frais compris : à mettre en lot",
 };
 /** Motif traduit dans la langue de l'interface (à appeler au rendu). */
 export const reasonLabel = (code: string) => (REASON_LABEL[code] ? t(REASON_LABEL[code]!) : code);
@@ -47,6 +48,18 @@ export function tierOf(priceCents: number, s: PricingSettings): Exclude<Category
   if (priceCents < s.lotBelowCents) return "LOT";
   if (priceCents < s.premiumFromCents) return "SINGLE";
   return "PREMIUM";
+}
+
+/** Frais d'eBay.fr par statut du vendeur (même valeurs que le serveur, packages/pricing/src/rules.ts, #162). */
+export const FEE_PRESETS: Record<PricingSettings["sellerStatus"], Pick<PricingSettings, "feeBasisPoints" | "feePerSaleCents" | "feePerListingCents">> = {
+  PROFESSIONAL: { feeBasisPoints: 1122, feePerSaleCents: 42, feePerListingCents: 0 },
+  PRIVATE: { feeBasisPoints: 0, feePerSaleCents: 0, feePerListingCents: 0 },
+};
+
+/** Prix minimum rentable d'une vente à l'unité : coût, fournitures, frais et marge minimale (même règle que le serveur). */
+export function minimumSingleCents(averageCostCents: number, saleCostCents: number, s: PricingSettings): number {
+  const fixed = averageCostCents + saleCostCents + s.feePerSaleCents + s.feePerListingCents + s.minMarginCents;
+  return Math.ceil((fixed * 10_000) / (10_000 - s.feeBasisPoints));
 }
 
 /** Arrondi des prix calculés (même règle que le serveur) : au pas configuré à partir du seuil. */

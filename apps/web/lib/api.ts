@@ -278,6 +278,8 @@ export const api = {
   refundOrder: (orderId: string, reason: string) => request<OrderDetail>("POST", `/orders/${orderId}/refund`, { json: { reason } }),
 
   pricingSettings: () => request<PricingSettings>("GET", "/pricing/settings"),
+  /** Fournitures d'une vente à l'unité (sleeve, top-loader, enveloppe), comptées dans le prix minimum rentable. */
+  saleCost: () => request<{ saleCostCents: number }>("GET", "/pricing/sale-cost"),
   savePricingSettings: (settings: PricingSettings) =>
     request<{ settings: PricingSettings; repriced: number }>("PUT", "/pricing/settings", { json: settings }),
   variantQuote: (variantId: string, condition: CardCondition, unique: boolean) =>

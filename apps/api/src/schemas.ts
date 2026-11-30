@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CARD_CONDITIONS, CARRIERS, SHIPPING_MODES, SUPPLY_USAGES, type LocationRef } from "@dexlane/inventory";
+import { FEE_PRESETS } from "@dexlane/pricing";
 
 const cents = z.number().int().min(0).max(2_000_000_000);
 const location = {
@@ -131,6 +132,11 @@ export const setupOwnerBody = z.strictObject({ email, password });
 const percent = z.number().int().min(0).max(200);
 export const pricingSettingsBody = z.strictObject({
   strategy: z.enum(["FAST", "BALANCED", "MARGIN"]).default("BALANCED"),
+  // Frais de la marketplace (#162) : par défaut ceux d'un professionnel sur eBay.fr, pour un client qui ne les envoie pas.
+  sellerStatus: z.enum(["PRIVATE", "PROFESSIONAL"]).default("PROFESSIONAL"),
+  feeBasisPoints: z.number().int().min(0).max(5000).default(FEE_PRESETS.PROFESSIONAL.feeBasisPoints),
+  feePerSaleCents: z.number().int().min(0).max(10_000).default(FEE_PRESETS.PROFESSIONAL.feePerSaleCents),
+  feePerListingCents: z.number().int().min(0).max(10_000).default(FEE_PRESETS.PROFESSIONAL.feePerListingCents),
   maxAgeDays: z.number().int().min(1).max(365),
   conditionPercent: z.strictObject({ MT: percent, NM: percent, EX: percent, GD: percent, LP: percent, PL: percent, PO: percent }),
   bulkBelowCents: cents,

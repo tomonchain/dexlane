@@ -219,6 +219,8 @@ export const STOCK: Record<string, string> = {
   "Planifier": "Schedule",
   "Aucune carte à planifier : elles sont déjà en ligne, sans prix ou sans stock.": "No cards to schedule: they're already listed, or have no price or stock.",
   "{n} carte planifiée": "{n} card scheduled",
+  "{n} carte trop peu chère pour être vendue seule : à mettre en lot.": "{n} card too cheap to sell on its own: put it in a lot.",
+  "{n} cartes trop peu chères pour être vendues seules : à mettre en lot.": "{n} cards too cheap to sell on their own: put them in a lot.",
   "{n} cartes planifiées": "{n} cards scheduled",
   ", {n} laissée de côté": ", {n} skipped",
   ", {n} laissées de côté": ", {n} skipped",

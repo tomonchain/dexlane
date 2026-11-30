@@ -63,10 +63,13 @@ describe("scheduling publications", () => {
     await setChannelMode(sql, {}, "ebay", "SIMULATION", ACTOR);
     const ids = [await ready("A"), await ready("B"), await ready("C"), await ready("D"), await ready("E")];
     await ready("Sans prix", { price: null });
+    // Trop peu chère pour être vendue seule, frais compris : elle attend un lot (#162).
+    const cheap = await ready("Vrac", { price: 9 });
+    await sql`update offers set price_reasons = '["SELL_IN_LOT"]', category = 'BULK' where id = ${cheap}`;
     await publishListing(sql, {}, { offerId: ids[4]!, channel: "ebay", actor: ACTOR }); // déjà en ligne
 
     const plan = await planPublications(sql, { channel: "ebay", startOn: day(1), perDay: 2, actor: ACTOR });
-    expect(plan).toEqual({ planned: 4, days: 2, firstDay: day(1), lastDay: day(2), skipped: 0 });
+    expect(plan).toEqual({ planned: 4, days: 2, firstDay: day(1), lastDay: day(2), skipped: 0, inLot: 1 });
     expect((await getSchedule(sql)).days).toEqual([
       { plannedOn: day(1), channel: "ebay", count: 2, cardNames: ["A", "B"] },
       { plannedOn: day(2), channel: "ebay", count: 2, cardNames: ["C", "D"] },

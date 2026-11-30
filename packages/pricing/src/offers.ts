@@ -1,5 +1,5 @@
 import { withTx, type Db } from "@dexlane/db";
-import type { CardCondition } from "@dexlane/inventory";
+import { getShippingCosts, stockSupplyCosts, stockSuppliesFor, suppliesFor, type CardCondition } from "@dexlane/inventory";
 import { DomainError } from "@dexlane/shared";
 import {
   BLOCKING_REASONS, DEFAULT_SETTINGS, QUOTE_TYPES, computePricing, floorFor, pickReference, salesEstimate, tierOf, validateSettings,
@@ -19,6 +19,21 @@ export async function getPricingSettings(sql: Db): Promise<PricingSettings> {
     ...saved,
     conditionPercent: { ...DEFAULT_SETTINGS.conditionPercent, ...saved.conditionPercent },
   };
+}
+
+/**
+ * Fournitures d'une vente à l'unité : sleeve, top-loader et enveloppe d'une lettre (#162). D'après les fournitures du
+ * stock quand elles ont un prix, sinon d'après les frais d'envoi.
+ */
+export async function saleCostCents(sql: Db): Promise<number> {
+  const stock = await stockSupplyCosts(sql);
+  return stock ? stockSuppliesFor(stock, "LETTER_UNTRACKED", 1) : suppliesFor(await getShippingCosts(sql), "LETTER_UNTRACKED", 1);
+}
+
+/** Les règles et les fournitures d'une vente : tout ce que le calcul d'un prix demande à la base. */
+async function pricingContext(sql: Db): Promise<{ settings: PricingSettings; saleCost: number }> {
+  const [settings, saleCost] = await Promise.all([getPricingSettings(sql), saleCostCents(sql)]);
+  return { settings, saleCost };
 }
 
 /** Enregistre les règles et recalcule toutes les offres : un seuil modifié s'applique tout de suite, de façon tracée. */
@@ -62,9 +77,10 @@ export async function quoteVariant(sql: Db, variantId: string, condition: CardCo
   const [variant] = await sql<{ incomplete: boolean }[]>`select incomplete from card_variants where id = ${variantId}`;
   if (!variant) throw new DomainError("VARIANT_NOT_FOUND", `card variant ${variantId} does not exist`);
   const quotes = (await latestQuotes(sql, [variantId])).get(variantId) ?? [];
+  const { settings, saleCost } = await pricingContext(sql);
   const result = computePricing(
-    { condition, isUnique, variantIncomplete: variant.incomplete, averageCostCents: 0, quotes, current: { priceSource: "NONE", targetPriceCents: null }, now: new Date() },
-    await getPricingSettings(sql),
+    { condition, isUnique, variantIncomplete: variant.incomplete, averageCostCents: 0, quotes, current: { priceSource: "NONE", targetPriceCents: null }, now: new Date(), saleCostCents: saleCost },
+    settings,
   );
   return { ...result, quotes };
 }
@@ -135,12 +151,13 @@ interface OfferState {
   averageCostCents: number;
 }
 
-async function applyPricing(tx: Db, initial: OfferState, quotes: Quote[], settings: PricingSettings): Promise<PricingResult> {
+async function applyPricing(tx: Db, initial: OfferState, quotes: Quote[], { settings, saleCost }: { settings: PricingSettings; saleCost: number }): Promise<PricingResult> {
   let offer = initial;
   const compute = (current: OfferState) => computePricing(
     {
       condition: current.condition, isUnique: current.isUnique, variantIncomplete: current.variantIncomplete,
       averageCostCents: current.averageCostCents, quotes, current: { priceSource: current.priceSource, targetPriceCents: current.targetPriceCents }, now: new Date(),
+      saleCostCents: saleCost,
     },
     settings,
   );
@@ -198,7 +215,7 @@ export function refreshOfferPricing(sql: Db, offerId: string): Promise<PricingRe
     const [offer] = await offerState(tx, tx`o.id = ${offerId}`);
     if (!offer) throw new DomainError("OFFER_NOT_FOUND", "offer not found");
     const quotes = (await latestQuotes(tx, [offer.variantId])).get(offer.variantId) ?? [];
-    return applyPricing(tx, offer, quotes, await getPricingSettings(tx));
+    return applyPricing(tx, offer, quotes, await pricingContext(tx));
   });
 }
 
@@ -210,8 +227,8 @@ export function refreshPricing(sql: Db, scope: { setId?: string; language?: stri
       scope.setId ? tx`c.set_id = ${scope.setId} and c.language = ${scope.language ?? "fr"}` : tx`true`,
     );
     const quotes = await latestQuotes(tx, [...new Set(offers.map((o) => o.variantId))]);
-    const settings = await getPricingSettings(tx);
-    for (const offer of offers) await applyPricing(tx, offer, quotes.get(offer.variantId) ?? [], settings);
+    const context = await pricingContext(tx);
+    for (const offer of offers) await applyPricing(tx, offer, quotes.get(offer.variantId) ?? [], context);
     return offers.length;
   });
 }
@@ -234,9 +251,10 @@ export async function setOfferPrice(sql: Db, input: SetOfferPriceInput): Promise
   return withTx(sql, async (tx) => {
     const [offer] = await offerState(tx, tx`o.id = ${input.offerId}`);
     if (!offer) throw new DomainError("OFFER_NOT_FOUND", "offer not found");
-    const settings = await getPricingSettings(tx);
+    const context = await pricingContext(tx);
+    const { settings } = context;
     const category = input.category ?? tierOf(input.targetPriceCents, settings);
-    const floor = input.floorPriceCents ?? Math.min(floorFor(input.targetPriceCents, offer.averageCostCents, settings, category), input.targetPriceCents);
+    const floor = input.floorPriceCents ?? Math.min(floorFor(input.targetPriceCents, offer.averageCostCents, settings, category, context.saleCost), input.targetPriceCents);
     if (floor > input.targetPriceCents) throw new DomainError("FLOOR_ABOVE_TARGET", "the floor price cannot exceed the target price");
 
     const [before] = await tx`select target_price_cents, floor_price_cents, category, price_source from offers where id = ${offer.id}`;
@@ -249,7 +267,7 @@ export async function setOfferPrice(sql: Db, input: SetOfferPriceInput): Promise
       values (${input.actor}, 'offer_price_set', 'offer', ${offer.id}, ${tx.json(before as never)},
               ${tx.json({ targetPriceCents: input.targetPriceCents, floorPriceCents: floor, category })})`;
     const quotes = (await latestQuotes(tx, [offer.variantId])).get(offer.variantId) ?? [];
-    await applyPricing(tx, { ...offer, priceSource: "MANUAL", targetPriceCents: input.targetPriceCents }, quotes, settings);
+    await applyPricing(tx, { ...offer, priceSource: "MANUAL", targetPriceCents: input.targetPriceCents }, quotes, context);
     return (await listOfferPricing(tx, { offerId: offer.id, status: "ALL", includeEmpty: true })).items[0]!;
   });
 }
