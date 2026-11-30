@@ -83,13 +83,14 @@ export function ebayPublicKeys(config: Pick<EbayConfig, "environment" | "clientI
  * commandes où il était l'acheteur (le reste de la vente, sans personne, demeure), et la connexion d'un compte vendeur
  * relié à ce compte eBay. Rien n'est gardé du pseudo.
  */
-export async function eraseEbayMember(root: Db, member: { username: string | null }): Promise<{ orders: number; connections: number }> {
+export async function eraseEbayMember(root: Db, member: { username: string | null }): Promise<{ orders: number; connections: number; accountIds: string[] }> {
   const username = member.username?.trim();
-  if (!username) return { orders: 0, connections: 0 };
+  if (!username) return { orders: 0, connections: 0, accountIds: [] };
   const orders = await root`
     update orders set shipping_address = null, updated_at = now()
      where channel = 'ebay' and shipping_address is not null
        and (shipping_address ->> 'buyer' = ${username} or shipping_address ->> 'name' = ${username})`;
-  const connections = await root`delete from channel_accounts where channel = 'ebay' and username = ${username}`;
-  return { orders: orders.count, connections: connections.count };
+  // Les comptes Dexlane qui avaient connecté ce compte eBay : prévenus par e-mail (#156).
+  const connections = await root<{ accountId: string }[]>`delete from channel_accounts where channel = 'ebay' and username = ${username} returning account_id`;
+  return { orders: orders.count, connections: connections.length, accountIds: connections.map((c) => c.accountId) };
 }

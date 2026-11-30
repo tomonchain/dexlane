@@ -18,8 +18,9 @@ const dayOf = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
 const endOfDay = (day: string) => (day ? new Date(`${day}T23:59:59`).toISOString() : null);
 
 /**
- * Réglages › Installation (#132), pour l'administrateur : le bandeau d'annonce affiché à tous les utilisateurs, et
- * l'accès anticipé aux fonctionnalités en test pour toute l'installation.
+ * Réglages › Installation (#132), pour l'administrateur : le bandeau d'annonce affiché à tous les utilisateurs,
+ * l'accès anticipé aux fonctionnalités en test pour toute l'installation, et l'e-mail qui annonce une évolution des
+ * conditions (#156).
  */
 export default function InstallationPage() {
   const [settings, setSettings] = useState<InstanceSettings | null>(null);
@@ -115,8 +116,74 @@ export default function InstallationPage() {
               />
             </CardContent>
           </Card>
+          <TermsChange />
         </>
       )}
     </Page>
+  );
+}
+
+/** Préavis minimal d'une évolution des conditions ou des prix (packages/email/src/config.ts, à valider par un juriste). */
+const NOTICE_DAYS = 30;
+
+/**
+ * Évolution des conditions d'utilisation ou des prix (#156) : un e-mail à chaque utilisateur, avec ce qui change, la
+ * date d'effet (au moins 30 jours plus tard) et le droit de résilier sans frais d'ici là.
+ */
+function TermsChange() {
+  const earliest = new Date(Date.now() + NOTICE_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const [kind, setKind] = useState<"terms" | "prices">("terms");
+  const [changes, setChanges] = useState("");
+  const [effectiveDate, setEffectiveDate] = useState(earliest);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!window.confirm(t("Envoyer cet e-mail à tous les utilisateurs ? Il ne se rattrape pas."))) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.announceTermsChange({ kind, changes, effectiveDate });
+      toast.success(t("E-mail mis en file pour {n} utilisateurs.", { n: r.recipients }));
+      setChanges("");
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card data-testid="terms-change">
+      <CardContent>
+        <form className="grid gap-4" onSubmit={submit}>
+          <div className="grid gap-1">
+            <CardTitle>{t("Prévenir d'une évolution des conditions")}</CardTitle>
+            <CardDescription>
+              {t("Un e-mail à chaque utilisateur, qu'il ne peut pas désactiver : ce qui change, la date d'effet, et la phrase « Si tu n'es pas d'accord, tu peux résilier sans frais avant cette date. » La date d'effet est au moins {n} jours plus tard.", { n: NOTICE_DAYS })}
+            </CardDescription>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t("Ce qui évolue")}>
+              <Select value={kind} onChange={(e) => setKind(e.target.value as "terms" | "prices")}>
+                <option value="terms">{t("Les conditions d'utilisation")}</option>
+                <option value="prices">{t("Les tarifs")}</option>
+              </Select>
+            </Field>
+            <Field label={t("Date d'effet")}>
+              <Input type="date" min={earliest} value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} required />
+            </Field>
+          </div>
+          <Field label={t("Ce qui change")} hint={t("En quelques lignes simples ; un retour à la ligne reste un retour à la ligne.")}>
+            <Textarea value={changes} onChange={(e) => setChanges(e.target.value)} rows={4} maxLength={4000} required />
+          </Field>
+          {error && <Alert variant="destructive">{error}</Alert>}
+          <Button type="submit" variant="outline" disabled={busy || changes.trim().length < 10 || !effectiveDate} className="justify-self-start">
+            {busy ? <Spinner /> : <Megaphone />} {t("Envoyer à tous les utilisateurs")}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

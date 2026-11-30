@@ -21,12 +21,15 @@ import {
   MAX_IMAGE_BYTES, RecognitionError, assertSupportedImage, identifyCard, type CardImage, type CardRecognizer, type ImageMediaType, addItem, createBatch, findItem, getBatch, listBatches, listItems, receiveBatch, receiveReady, setItemBack, updateBatch, updateItem,
 } from "@dexlane/scan";
 import { DomainError } from "@dexlane/shared";
-import { randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { categoryAvailable, openEditionCategories, registerTemplates, setEmailPreferences } from "@dexlane/email";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { AGENT_TOKEN_PREFIX, createAgentToken, listAgentTokens, revokeAgentToken, verifyAgentToken } from "./agents";
 import { activeAccountIds, createAuth, ownerExists, publicBaseUrl, setupOwner, type Auth } from "./better-auth";
-import { mailerFromEnv, type Mailer } from "./mailer";
-import { registerAccountRoutes } from "./account";
+import { createEmails, mailerFromEnv, type Mailer } from "./mailer";
+import { eraseAccountWithPhotos, registerAccountRoutes } from "./account";
+import { describeUserAgent, enqueueQuotaEmail, registerEmailRoutes } from "./emails";
+import { exportAccount } from "./erasure";
 import { evaluateAfterChange, registerInsightsRoutes } from "./insights";
 import { registerEbayDeletionRoutes } from "./ebay-deletion";
 import { registerHealthRoutes } from "./health";
@@ -35,7 +38,7 @@ import { refreshSecrets, registerSecretRoutes, secretsVersion, useInstallationTo
 import { buildTelemetryReport, registerTelemetryRoutes, telemetryConfigFromEnv, type TelemetryConfig } from "./telemetry";
 import { apiEdition } from "./edition";
 import { guardSignup, registerSignupRoutes, signupModeFromEnv, type SignupMode } from "./signup";
-import { runForAccount, scopedDb } from "./scope";
+import { currentAccountId, runForAccount, scopedDb } from "./scope";
 import { createMcpServer, type InternalCall } from "./mcp";
 import { trackingFromEnv, type TrackingAdapters } from "./tracking";
 // Version de l'application : celle du package.json racine (CHANGELOG.md), que l'API soit embarquée ou lancée seule.
@@ -80,7 +83,10 @@ export interface AppDeps {
   /** Connexion à la base pour BetterAuth (`DATABASE_URL` par défaut) et adresse publique du site (liens des e-mails). */
   databaseUrl?: string;
   baseUrl?: string;
-  /** Envoi des e-mails (Resend d'après l'environnement par défaut) ; `null` : aucun envoi possible. Remplaçable dans les tests. */
+  /**
+   * Service d'envoi des e-mails ; par défaut d'après l'environnement : Resend, SMTP, sinon les journaux du serveur.
+   * Remplaçable dans les tests.
+   */
   mailer?: Mailer | null;
   /** Limites des comptes (#140) ; par défaut, celles de l'édition (aucune dans le cœur). Remplaçable dans les tests. */
   entitlements?: EntitlementsSource;
@@ -99,6 +105,8 @@ export interface AppDeps {
   telemetry?: { config?: TelemetryConfig; fetcher?: typeof fetch };
   /** Inscriptions ouvertes, ou sur invitation ; par défaut `DEXLANE_SIGNUP` (sur invitation sauf `open`). */
   signup?: SignupMode;
+  /** L'heure de la tâche de la file des e-mails (plages d'envoi, plafond du jour) ; remplaçable dans les tests. */
+  now?: () => Date;
   onError?: (err: unknown) => void;
 }
 
@@ -121,6 +129,23 @@ export function createApp(deps: AppDeps) {
   const limitsSource = deps.entitlements ?? apiEdition.entitlements;
   const signupMode = deps.signup ?? signupModeFromEnv();
   useInstallationToken(deps.token);
+  const baseUrl = () => deps.baseUrl ?? publicBaseUrl();
+
+  // E-mails (#156) : la file, l'envoi immédiat et les modèles, ceux de l'édition compris (facturation, lettre).
+  openEditionCategories(apiEdition.emails.categories);
+  registerTemplates(apiEdition.emails.templates);
+  const emailLinkSecret = createHmac("sha256", deps.token).update("dexlane-email-links-v1").digest("base64url");
+  const currentMailer = () => (deps.mailer ? { mailer: deps.mailer, kind: "custom" as const } : mailerFromEnv());
+  const emails = createEmails({
+    root,
+    mailer: currentMailer,
+    settings: () => ({
+      baseUrl: baseUrl(),
+      secret: emailLinkSecret,
+      productSignature: apiEdition.emails.productSignature ?? (process.env.EMAIL_PRODUCT_SIGNATURE?.trim() || null),
+      publisher: apiEdition.emails.publisher ?? (process.env.EMAIL_PUBLISHER?.trim() || null),
+    }),
+  });
 
   // Ce qui dépend des clés d'API : construit d'après l'environnement, et reconstruit quand une clé saisie dans
   // l'application change (#137, secretsVersion). Ce que les tests injectent reste tel quel.
@@ -135,6 +160,16 @@ export function createApp(deps: AppDeps) {
     if (builtFor === secretsVersion()) return;
     builtFor = secretsVersion();
     ebay = deps.ebay !== undefined ? deps.ebay : ebayClientFromEnv(sql, process.env);
+    // Renouvellement refusé : la connexion eBay est notée perdue, dans sa propre transaction (celle de la requête
+    // échoue), pour prévenir le vendeur par e-mail (#156).
+    if (ebay) {
+      ebay.onConnectionLost = async (cause) => {
+        const accountId = currentAccountId();
+        if (!accountId) return;
+        await withAccount(root, accountId, (tx) => tx`
+          update channel_accounts set broken_at = coalesce(broken_at, now()), broken_cause = coalesce(broken_cause, ${cause}) where channel = 'ebay'`);
+      };
+    }
     live = deps.channels ?? (ebay ? { ebay: ebayAdapter(sql, ebay) } : {});
     const browseConfig = browseConfigFromEnv(process.env);
     dealSource = deps.dealSource !== undefined ? deps.dealSource
@@ -173,21 +208,125 @@ export function createApp(deps: AppDeps) {
   /** Routes qui travaillent hors de tout compte : installation, liste des comptes, import du catalogue commun (long). */
   const unscoped = (path: string) =>
     path.startsWith("/api/setup/") || path === "/api/accounts/active" || path.startsWith("/api/catalog/import") || path.startsWith("/api/public/") ||
-    // L'effacement d'un compte se fait hors de sa transaction cloisonnée : il supprime le compte lui-même.
-    path === "/api/account/delete" || apiEdition.unscoped(path);
+    // L'effacement d'un compte se fait hors de sa transaction cloisonnée : il supprime le compte lui-même. La file des
+    // e-mails est commune à l'installation.
+    path === "/api/account/delete" || path === "/api/emails/process" || apiEdition.unscoped(path);
 
-  const mailer = (): Mailer => {
-    const configured = deps.mailer === undefined ? mailerFromEnv() : deps.mailer;
-    if (!configured) throw new HttpError(503, "EMAIL_NOT_CONFIGURED", "email sending is not configured (RESEND_API_KEY, EMAIL_FROM)");
-    return configured;
-  };
   // Comptes et sessions : BetterAuth, créé à la première requête qui en a besoin.
   let authInstance: Auth | undefined;
   const auth = (): Auth => {
     const databaseUrl = deps.databaseUrl ?? process.env.DATABASE_URL;
     if (!databaseUrl) throw new HttpError(500, "SERVER_MISCONFIGURED", "DATABASE_URL is not set");
-    return (authInstance ??= createAuth({ sql: root, databaseUrl, baseUrl: deps.baseUrl ?? publicBaseUrl(), token: deps.token, mailer }));
+    return (authInstance ??= createAuth({ sql: root, databaseUrl, baseUrl: baseUrl(), token: deps.token, emails }));
   };
+
+  /**
+   * Les routes de BetterAuth, avec ce que les e-mails de sécurité demandent (#156) : une session du support est en
+   * lecture seule et exige une référence de demande ; un nouveau navigateur est signalé ; un mot de passe changé aussi.
+   */
+  async function authRoute(raw: Request, path: string): Promise<Response> {
+    const route = path.slice("/api/auth".length);
+    const hasCookie = (raw.headers.get("cookie") ?? "").includes("session_token");
+    let request = raw;
+    // Une session ouverte par le support (« se connecter en tant que ») ne modifie rien : elle peut seulement se fermer.
+    if (raw.method === "POST" && hasCookie && !["/sign-out", "/admin/stop-impersonating"].includes(route)) {
+      const session = await auth().api.getSession({ headers: raw.headers });
+      if ((session?.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy) {
+        throw new HttpError(403, "READ_ONLY_SESSION", "une session du support est en lecture seule");
+      }
+    }
+    let impersonation: { reference: string; admin: { id: string; name: string } } | null = null;
+    let consent = false;
+    // Le corps est lu avant BetterAuth, qui le consomme.
+    const body = raw.method === "POST" && ["/admin/impersonate-user", "/sign-up/email"].includes(route)
+      ? ((await raw.clone().json().catch(() => null)) as Record<string, unknown> | null)
+      : null;
+    if (body) {
+      if (route === "/admin/impersonate-user") {
+        const reference = typeof body?.reference === "string" ? body.reference.trim() : "";
+        if (!/^[\p{L}\p{N} #°._-]{3,60}$/u.test(reference)) {
+          throw new HttpError(422, "SUPPORT_REFERENCE_REQUIRED", "ouvrir une session sur un compte demande la référence de la demande du client");
+        }
+        const session = await auth().api.getSession({ headers: raw.headers });
+        if (session) impersonation = { reference, admin: { id: session.user.id, name: session.user.name } };
+      }
+      // Case de la lettre d'information (édition) : retirée de ce que reçoit BetterAuth, gardée comme consentement.
+      if (route === "/sign-up/email" && body && "marketingConsent" in body) {
+        consent = body.marketingConsent === true && categoryAvailable("marketing");
+        const { marketingConsent: _omit, ...rest } = body;
+        request = new Request(raw.url, { method: raw.method, headers: raw.headers, body: JSON.stringify(rest) });
+      }
+    }
+
+    const res = await auth().handler(request);
+    if (!res.ok) return res;
+    const now = new Date();
+    const json = async () => (await res.clone().json().catch(() => null)) as { user?: { id?: string } } | null;
+    const userOf = async (id: string | undefined) =>
+      id ? (await root<{ id: string; email: string; accountId: string | null }[]>`select id, email, "accountId" as account_id from auth_users where id = ${id}`)[0] ?? null : null;
+    try {
+      if (route === "/change-password") {
+        const user = await userOf((await json())?.user?.id);
+        if (user) await emails.enqueue(root, { template: "password_changed", key: randomUUID(), accountId: user.accountId, userId: user.id, vars: { at: now.toISOString() } });
+      }
+      if (route === "/admin/impersonate-user" && impersonation) {
+        const target = await userOf(typeof body?.userId === "string" ? body.userId : undefined);
+        if (target) {
+          const sessionId = randomUUID();
+          await emails.enqueue(root, {
+            template: "support_access", key: sessionId, accountId: target.accountId, userId: target.id,
+            vars: { at: now.toISOString(), agentName: impersonation.admin.name.split(/\s+/)[0] || "Le support", reference: impersonation.reference },
+          });
+          await root`
+            insert into audit_events (account_id, actor, action, entity, entity_id, after)
+            values (${target.accountId ?? OWNER_ACCOUNT_ID}, ${`admin:${impersonation.admin.id}`}, 'support_session_opened', 'user', ${target.id},
+                    ${root.json({ reference: impersonation.reference })})`;
+        }
+      }
+      if (route === "/sign-up/email" && consent) {
+        const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : undefined;
+        const [user] = email ? await root<{ id: string; accountId: string }[]>`
+          select id, "accountId" as account_id from auth_users where lower(email) = ${email} and "createdAt" > now() - interval '5 minutes'` : [];
+        if (user) await setEmailPreferences(root, { accountId: user.accountId, userId: user.id, change: { marketing: true }, source: "signup" });
+      }
+      if (route === "/sign-in/email") {
+        const user = await userOf((await json())?.user?.id);
+        if (user?.accountId) return await rememberDevice(raw, res, { id: user.id, accountId: user.accountId }, now);
+      }
+    } catch (e) {
+      // Un e-mail qui ne part pas ne fait pas échouer la connexion.
+      (deps.onError ?? console.error)(e);
+    }
+    return res;
+  }
+
+  /**
+   * Cookie d'appareil : un navigateur jamais vu sur ce compte déclenche « Nouvelle connexion ». La toute première
+   * connexion d'un utilisateur ne prévient pas (c'est son premier navigateur).
+   */
+  const DEVICE_COOKIE = "dexlane.device";
+  async function rememberDevice(req: Request, res: Response, user: { id: string; accountId: string }, now: Date): Promise<Response> {
+    const presented = /(?:^|;\s*)dexlane\.device=([A-Za-z0-9_-]{20,64})/.exec(req.headers.get("cookie") ?? "")?.[1];
+    const deviceId = presented ?? randomBytes(24).toString("base64url");
+    const hash = createHash("sha256").update(deviceId).digest("hex");
+    const known = await root<{ deviceHash: string }[]>`select device_hash from known_devices where account_id = ${user.accountId} and user_id = ${user.id}`;
+    await root`
+      insert into known_devices (account_id, user_id, device_hash) values (${user.accountId}, ${user.id}, ${hash})
+      on conflict (account_id, user_id, device_hash) do update set last_seen_at = now()`;
+    if (known.length > 0 && !known.some((k) => k.deviceHash === hash)) {
+      const { browser, system } = describeUserAgent(req.headers.get("user-agent"));
+      const country = req.headers.get("x-vercel-ip-country")?.toUpperCase().slice(0, 2) || null;
+      await emails.enqueue(root, {
+        template: "new_device_login", key: `${user.id}:${hash.slice(0, 32)}`, accountId: user.accountId, userId: user.id,
+        vars: { at: now.toISOString(), browser, system, country },
+      });
+    }
+    if (presented) return res;
+    const out = new Response(res.body, res);
+    const secure = baseUrl().startsWith("https:") ? "; Secure" : "";
+    out.headers.append("Set-Cookie", `${DEVICE_COOKIE}=${deviceId}; Path=/; Max-Age=${400 * 24 * 3600}; HttpOnly; SameSite=Lax${secure}`);
+    return out;
+  }
 
   app.use("/api/*", async (c, next) => {
     const header = c.req.header("Authorization") ?? "";
@@ -207,7 +346,7 @@ export function createApp(deps: AppDeps) {
     if (c.req.path.startsWith("/api/auth/")) {
       // Inscriptions sur invitation : pas de nouveau compte, sauf pour une adresse invitée (équipe, ou édition).
       if (c.req.method === "POST" && c.req.path === "/api/auth/sign-up/email") await guardSignup(root, signupMode, c.req.raw, (email) => apiEdition.allowSignup(root, email));
-      return auth().handler(c.req.raw);
+      return authRoute(c.req.raw, c.req.path);
     }
 
     let accountId: string;
@@ -220,6 +359,10 @@ export function createApp(deps: AppDeps) {
         throw new HttpError(401, "SESSION_EXPIRED", "this session is no longer valid; sign in again");
       }
       accountId = user.accountId;
+      // Session ouverte par le support : lecture seule (#156).
+      if ((session?.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy && c.req.method !== "GET") {
+        throw new HttpError(403, "READ_ONLY_SESSION", "une session du support est en lecture seule");
+      }
       c.set("user", { id: user.id, name: user.name, email: user.email, role: user.role ?? "user", plan: user.plan ?? null });
     } else {
       // Scripts, tâches planifiées et outils internes désignent le compte ; sans lui, c'est le compte d'installation.
@@ -234,8 +377,14 @@ export function createApp(deps: AppDeps) {
     if (unscoped(c.req.path) || c.req.path === "/api/mcp") return next();
 
     // Tout le reste s'exécute pour ce compte, dans une transaction où Postgres cloisonne ses données.
+    const startedAt = new Date();
     await runForAccount(root, accountId, async () => {
       await next();
+      // Publication suivie à l'écran : ses échecs s'y affichent, ils ne partent pas par e-mail (#156).
+      if (c.req.method === "POST" && c.res.ok && c.req.path === "/api/publications/run" && c.req.header("X-Dexlane-Browser") === "1") {
+        await sql`update scheduled_publications set failure_notified_at = now() where status = 'FAILED' and failure_notified_at is null and done_at >= ${startedAt}`
+          .catch(deps.onError ?? console.error);
+      }
       // Après tout changement de stock ou de vente, les quantités annoncées sur les canaux sont réalignées :
       // c'est le garde-fou contre la double vente d'une carte entre deux canaux.
       if (c.req.method !== "GET" && c.res.ok && /^\/api\/(orders|inventory)(\/|$)/.test(c.req.path)) {
@@ -249,7 +398,10 @@ export function createApp(deps: AppDeps) {
       if (c.req.method === "POST" && c.res.ok && /^\/api\/(listings\/offers\/[^/]+\/publish|publications\/run|scan-batches\/[^/]+\/autopilot)$/.test(c.req.path)) {
         await withTx(sql, async () => {
           const alert = await takeQuotaAlert(sql);
-          if (alert && alert.state.limit !== null) await broadcast(sql, push, (locale) => quotaMessage(alert.level, alert.state.used, alert.state.limit!, locale));
+          if (alert && alert.state.limit !== null) {
+            await broadcast(sql, push, (locale) => quotaMessage(alert.level, alert.state.used, alert.state.limit!, locale));
+            await enqueueQuotaEmail(emails, root, sql, c.var.accountId, alert);
+          }
         }).catch(deps.onError ?? console.error);
       }
       // Une publication, une vente ou un rangement peut débloquer un succès : la progression est réévaluée aussitôt
@@ -291,7 +443,7 @@ export function createApp(deps: AppDeps) {
   /** Ce que l'édition fait chaque jour pour le compte désigné (tâche quotidienne, #118) ; rien ici. */
   app.post("/api/edition/daily", async (c) => {
     if (c.req.header("X-Dexlane-Browser") === "1") throw new HttpError(403, "FORBIDDEN", "reserved to the server");
-    return c.json(await apiEdition.daily({ root, sql, accountId: c.var.accountId, actor: c.var.actor, baseUrl: () => deps.baseUrl ?? publicBaseUrl() }));
+    return c.json(await apiEdition.daily({ root, sql, accountId: c.var.accountId, actor: c.var.actor, baseUrl, emails }));
   });
 
   /** Les comptes pour lesquels les tâches planifiées tournent. */
@@ -308,17 +460,36 @@ export function createApp(deps: AppDeps) {
   });
 
   // Forfait, quota, équipe et support (account.ts).
+  const verifyPassword = async (userId: string, password: string) => {
+    const [credential] = await root<{ password: string | null }[]>`
+      select password from auth_credentials where "userId" = ${userId} and "providerId" = 'credential'`;
+    if (!credential?.password) return false;
+    const ctx = await auth().$context;
+    return ctx.password.verify({ hash: credential.password, password });
+  };
+  const removePhoto = deps.photos ? (url: string) => deps.photos!.remove(url) : null;
   registerAccountRoutes(app, {
-    root, sql, mailer, baseUrl: () => deps.baseUrl ?? publicBaseUrl(), supportEmail: () => process.env.SUPPORT_EMAIL?.trim() || null,
-    onError: deps.onError ?? console.error,
-    verifyPassword: async (userId, password) => {
-      const [credential] = await root<{ password: string | null }[]>`
-        select password from auth_credentials where "userId" = ${userId} and "providerId" = 'credential'`;
-      if (!credential?.password) return false;
-      const ctx = await auth().$context;
-      return ctx.password.verify({ hash: credential.password, password });
+    root, sql, emails, baseUrl, supportEmail: () => process.env.SUPPORT_EMAIL?.trim() || null,
+    onError: deps.onError ?? console.error, verifyPassword, removePhoto,
+  });
+
+  // E-mails : file, tâches, préférences, désinscription, webhook, changement d'adresse, exports (emails.ts, #156).
+  registerEmailRoutes(app, {
+    root, sql, emails, baseUrl, token: deps.token, verifyPassword, onError: deps.onError ?? console.error, now: deps.now ?? (() => new Date()),
+    ebayConfigured: () => {
+      buildFromEnv();
+      return ebay !== null;
     },
-    removePhoto: deps.photos ? (url) => deps.photos!.remove(url) : null,
+    exportAccount: (accountId, tx) => exportAccount(root, tx, accountId),
+    eraseAccount: (accountId) => eraseAccountWithPhotos({ root, removePhoto, onError: deps.onError ?? console.error }, accountId),
+    // « Ce n'est pas moi » : sessions fermées, mot de passe inutilisable, lien de réinitialisation à l'adresse rétablie.
+    lockAndReset: async (userId, email) => {
+      const ctx = await auth().$context;
+      const unusable = await ctx.password.hash(randomBytes(32).toString("base64url"));
+      await root`delete from auth_sessions where "userId" = ${userId}`;
+      await root`update auth_credentials set password = ${unusable}, "updatedAt" = now() where "userId" = ${userId} and "providerId" = 'credential'`;
+      await auth().api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } });
+    },
   });
 
   // Surveillance : passages des tâches planifiées, /health et /health/tasks (health.ts, #54).
@@ -335,7 +506,7 @@ export function createApp(deps: AppDeps) {
 
   // Notifications de suppression de compte d'eBay (ebay-deletion.ts, #120) : les clés d'eBay du moment (#154).
   registerEbayDeletionRoutes(app, {
-    root,
+    root, emails,
     verificationToken: () => process.env.EBAY_DELETION_TOKEN?.trim() || null,
     endpoint: () => process.env.EBAY_DELETION_ENDPOINT?.trim() || new URL("/ebay/account-deletion", deps.baseUrl ?? publicBaseUrl()).toString(),
     publicKey: () => {
@@ -349,7 +520,7 @@ export function createApp(deps: AppDeps) {
   // sa liste d'attente et son administration).
   registerSignupRoutes(app, { mode: signupMode });
   apiEdition.routes(app, {
-    root, sql, mailer, baseUrl: () => deps.baseUrl ?? publicBaseUrl(), signup: signupMode, onError: deps.onError ?? console.error,
+    root, sql, mailer: () => currentMailer().mailer, emails, baseUrl, signup: signupMode, onError: deps.onError ?? console.error,
     sendVerificationEmail: async (email) => {
       await auth().api.sendVerificationEmail({ body: { email, callbackURL: "/signup/verify" } });
     },
@@ -357,8 +528,7 @@ export function createApp(deps: AppDeps) {
 
   // Statistiques, démarrage, récaps, niveau et succès (insights.ts).
   registerInsightsRoutes(app, {
-    root, sql, live, token: deps.token, perkHooks, recapEmails: deps.recapEmails ?? progressionConfig.recapEmailEnabled, baseUrl: () => deps.baseUrl ?? publicBaseUrl(),
-    mailer: () => (deps.mailer === undefined ? mailerFromEnv() : deps.mailer),
+    root, sql, live, perkHooks, recapEmails: deps.recapEmails ?? progressionConfig.recapEmailEnabled, emails,
     onError: deps.onError ?? console.error,
   });
 

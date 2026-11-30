@@ -3,7 +3,8 @@ import type { Db } from "@dexlane/db";
 import type { PerkHooks } from "@dexlane/insights";
 import { UNLIMITED_SOURCE, type EntitlementsSource } from "@dexlane/listings";
 import type { Env } from "./env";
-import type { Mailer } from "./mailer";
+import type { CategoryId, EmailTemplate } from "@dexlane/email";
+import type { Emails, Mailer } from "./mailer";
 import type { SignupMode } from "./signup";
 
 /*
@@ -18,8 +19,10 @@ export interface EditionContext {
   root: Db;
   /** Base cloisonnée au compte de la requête en cours. */
   sql: Db;
-  /** Envoi des e-mails ; lève `EMAIL_NOT_CONFIGURED` s'il n'est pas configuré. */
+  /** Le service d'envoi (Resend, SMTP, ou les journaux du serveur sans service configuré). */
   mailer: () => Mailer;
+  /** La file des e-mails (#156) : mise en file, envoi immédiat d'un e-mail qui bloque un parcours. */
+  emails: Emails;
   /** Adresse publique du site (liens des e-mails). */
   baseUrl: () => string;
   /** Inscriptions ouvertes, ou sur invitation. */
@@ -43,6 +46,20 @@ export interface EditionAccountContext {
   actor: string;
   /** Adresse publique du site (retours de paiement, liens). */
   baseUrl: () => string;
+  /** La file des e-mails (#156) : paiement reçu, paiement en échec, résiliation… */
+  emails: Emails;
+}
+
+/** Ce que l'édition ajoute aux e-mails (#156). */
+export interface EditionEmails {
+  /** Catégories que l'édition ouvre : `billing` (facturation), `marketing` (lettre d'information, avec consentement). */
+  categories: CategoryId[];
+  /** Ses modèles (paiement, résiliation, renouvellement, parrainage, lettre d'information). */
+  templates: EmailTemplate<any>[];
+  /** Signature des e-mails produit (démarrage, récaps) ; null : « L'équipe Dexlane ». */
+  productSignature: string | null;
+  /** Ligne de l'éditeur sous chaque e-mail (raison sociale, adresse) ; null : `EMAIL_PUBLISHER`, sinon aucune. */
+  publisher: string | null;
 }
 
 /** L'abonnement payant d'un compte, tel que l'édition le connaît, pour Réglages › Forfait. */
@@ -103,6 +120,8 @@ export interface ApiEdition {
   accountCreated(ctx: { root: Db; accountId: string }): Promise<void>;
   /** Clés propres à l'édition que l'administrateur peut saisir dans l'application, en plus de celles du cœur (#137). */
   secrets: SecretDefinition[];
+  /** E-mails de l'édition : ses catégories, ses modèles, sa signature, sa ligne d'éditeur (#156). */
+  emails: EditionEmails;
 }
 
 export const apiEdition: ApiEdition = {
@@ -116,4 +135,6 @@ export const apiEdition: ApiEdition = {
   daily: async () => ({}),
   accountCreated: async () => undefined,
   secrets: [],
+  // Une installation n'a ni facturation ni lettre d'information.
+  emails: { categories: [], templates: [], productSignature: null, publisher: null },
 };

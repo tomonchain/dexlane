@@ -2,7 +2,7 @@ import type {
   AcquisitionLot, Activity, CardPage, CatalogHit, Deal, DealList, EbayDeals, TelemetryInfo, InstanceNotice, InstanceSettings, InstanceSecrets, TopCard, WatchedCard, AlertSettings, AppSettings, Candidate, CardCondition, CatalogSet, ChannelId, Dashboard, SalesInsights, PriceMoves, ChannelMode, ChannelState, EbayAccountOptions, EbayConnection, EbayDefaultsInput, EbaySettings, EbayShippingService, ListingState, CatalogSetDetail, InventoryPage, InventorySummary, ListingOffer, ListingSettings,
   Location, Photo, PositionDetail, Received,
   OfferPricing, OrderDetail, PriceHistory, OrderList, OrderStage, PricingSettings, ShippingCosts, ShippingRun, ReceivedBulkLot, ScanResult, SellableOffer, SetSyncReport,
-  AccountSummary, Grading, SaleLot, StockSuggestions, SupportRequest, TeamView,
+  AccountSummary, DataExport, EmailPreferences, Grading, SaleLot, StockSuggestions, SupportRequest, TeamView,
   PlanResult, ScanBatch, ScanItem, Schedule, ShippingMode, StockDetail, StockFacets, StockPage, StockStatus, StoredPhoto, VariantQuote, SupplyDetail, SupplyInput, SupplyList, ShippingCostsView, CatalogImportStatus, PublicationCalendar, PublicationDay, AgentToken, Carrier, MovementPage, MovementKind, MovementCategory,
 } from "./types";
 import { clearCache } from "./cache";
@@ -337,8 +337,22 @@ export const api = {
   changePassword: (currentPassword: string, newPassword: string) => betterAuth("change-password", { currentPassword, newPassword, revokeOtherSessions: true }),
   /** L'utilisateur de la session : adresse, rôle (admin pour le propriétaire de l'installation), forfait choisi. */
   account: () => request<AccountSummary>("GET", "/account"),
+  /** Le propriétaire : suppression prévue après le délai de grâce (#156) ; un membre : son accès, tout de suite. */
   deleteAccount: (password: string) =>
-    request<{ ok: true; deleted: "account" | "user" }>("POST", "/account/delete", { json: { password, confirm: "SUPPRIMER" }, idempotencyKey: crypto.randomUUID() }),
+    request<{ ok: true; deleted: "scheduled" | "user"; scheduledFor?: string }>("POST", "/account/delete", { json: { password, confirm: "SUPPRIMER" }, idempotencyKey: crypto.randomUUID() }),
+  cancelAccountDeletion: () => request<{ ok: true; cancelled: boolean }>("POST", "/account/delete/cancel", { json: {}, idempotencyKey: crypto.randomUUID() }),
+  /** Export des données : préparé en arrière-plan, annoncé par e-mail, téléchargeable 7 jours (#156). */
+  dataExports: () => request<{ exports: DataExport[] }>("GET", "/account/exports"),
+  requestDataExport: () => request<{ id: string; status: "pending" }>("POST", "/account/exports", { json: {}, idempotencyKey: crypto.randomUUID() }),
+  /** Changement d'adresse : confirmé depuis la nouvelle adresse, bloquable depuis l'ancienne (#156). */
+  changeEmail: (email: string, password: string) =>
+    request<{ ok: true; pending: string }>("POST", "/account/email", { json: { email, password }, idempotencyKey: crypto.randomUUID() }),
+  emailPreferences: () => request<EmailPreferences>("GET", "/email/preferences"),
+  saveEmailPreferences: (categories: Record<string, boolean>) => request<EmailPreferences>("PUT", "/email/preferences", { json: { categories } }),
+  retryEmailAddress: () => request<EmailPreferences>("POST", "/email/address/retry", { json: {}, idempotencyKey: crypto.randomUUID() }),
+  /** Administrateur : annonce une évolution des conditions ou des prix à tous les utilisateurs. */
+  announceTermsChange: (input: { kind: "terms" | "prices"; changes: string; effectiveDate: string }) =>
+    request<{ id: string; recipients: number }>("POST", "/admin/email/terms-change", { json: input, idempotencyKey: crypto.randomUUID() }),
   /** Le lien de gestion de l'abonnement (factures, moyen de paiement, résiliation), quand l'édition en gère un. */
   billingPortal: () => request<{ redirect: string }>("POST", "/account/billing/portal"),
   team: () => request<TeamView>("GET", "/team"),

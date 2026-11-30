@@ -123,6 +123,31 @@ describe("account connection", () => {
     expect(refresh.get("refresh_token")).toBe("refresh-1");
   });
 
+  it("reports a lost connection when eBay refuses the refresh token: expired, revoked or refused (#156)", async () => {
+    let answer: { status: number; json: unknown } = { status: 400, json: { error: "invalid_grant" } };
+    const { client } = fakeEbay(({ url, body }) =>
+      url.pathname === "/identity/v1/oauth2/token" && new URLSearchParams(body as string).get("grant_type") === "refresh_token" ? answer : undefined);
+    await connect(client);
+    const lost: string[] = [];
+    client.onConnectionLost = async (cause) => void lost.push(cause);
+    await sql`update channel_accounts set access_expires_at = now() - interval '1 minute'`;
+    await expect(client.accessToken()).rejects.toMatchObject({ code: "EBAY_NOT_CONNECTED" });
+    await sql`update channel_accounts set refresh_expires_at = now() - interval '1 day'`;
+    await expect(client.accessToken()).rejects.toMatchObject({ code: "EBAY_NOT_CONNECTED" });
+    answer = { status: 400, json: { error: "unauthorized_client", error_description: "blocked" } };
+    await expect(client.accessToken()).rejects.toMatchObject({ code: "EBAY_REJECTED" });
+    expect(lost).toEqual(["revoked", "expired", "refused"]);
+    // eBay en panne n'est pas une connexion perdue.
+    answer = { status: 503, json: {} };
+    await expect(client.accessToken()).rejects.toMatchObject({ code: "EBAY_UNAVAILABLE" });
+    expect(lost).toHaveLength(3);
+    // Reconnecter remet l'état à zéro.
+    await sql`update channel_accounts set broken_at = now(), broken_cause = 'revoked'`;
+    answer = { status: 200, json: { access_token: "x", expires_in: 7200 } };
+    await connect(client);
+    expect(await sql`select broken_at, broken_cause from channel_accounts`).toEqual([{ brokenAt: null, brokenCause: null }]);
+  });
+
   it("ignores an account connected in the other environment", async () => {
     const { client } = fakeEbay();
     await connect(client);

@@ -5,14 +5,15 @@ import { isSameOrigin, jsonError } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 /**
- * Désinscription de l'e-mail du récap, depuis le lien d'un e-mail (sans session) : le lien porte une signature que
- * l'API vérifie. Un POST, après un clic : un antivirus qui suit les liens d'un e-mail ne désinscrit personne.
+ * Désinscription d'une catégorie d'e-mails depuis le lien d'un e-mail (sans session) : le lien porte un jeton signé que
+ * l'API vérifie (#156 ; les anciens liens du récap, #85, restent valables). Un POST, après un clic : un antivirus qui
+ * suit les liens d'un e-mail ne désinscrit personne.
  */
 export async function POST(req: NextRequest): Promise<Response> {
   if (!isSameOrigin(req)) return jsonError(403, "CROSS_ORIGIN", "cross-origin request refused");
   const body = await req.text();
   try {
-    const res = await callApi("/api/public/recap-email/unsubscribe", { method: "POST", body });
+    const res = await callApi("/api/public/email/unsubscribe", { method: "POST", body });
     return new Response(res.body, { status: res.status, headers: { "content-type": "application/json" } });
   } catch (e) {
     console.error(e);

@@ -1,8 +1,10 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { OWNER_ACCOUNT_ID } from "@dexlane/db";
 import { useTestDb } from "@dexlane/db/testing";
 import { createApp } from "../src/app";
-import { accountTimezone, unsubscribeSignature } from "../src/insights";
+import { localTimeOn } from "@dexlane/email";
+import { accountTimezone } from "../src/insights";
 import type { Mail } from "../src/mailer";
 
 const sql = useTestDb("api");
@@ -12,6 +14,8 @@ const errors: unknown[] = [];
 const app = createApp({
   sql, token: TOKEN, recognizer: () => { throw new Error("no scan here"); }, mailer: { send: async (m) => { mails.push(m); } }, recapEmails: true,
   baseUrl: "https://dexlane.test", onError: (e) => errors.push(e),
+  // La file des e-mails passe demain à 10 h, heure de Paris : dans la plage d'envoi.
+  now: () => localTimeOn(new Date(), "Europe/Paris", 10, 1),
 });
 
 async function call(method: string, path: string, body?: unknown, auth = true) {
@@ -68,10 +72,15 @@ describe("insights routes", () => {
     const daily = await call("POST", "/api/insights/daily");
     expect(daily.status).toBe(200);
     expect(daily.json.recaps).toHaveLength(1);
+    // Mis en file : la tâche de la file l'envoie.
     expect(daily.json.emailed).toBe(1);
+    expect((await call("POST", "/api/emails/process")).json.queue).toMatchObject({ sent: 1 });
     expect(mails[0]).toMatchObject({ to: "sam@example.test" });
+    expect(mails[0]!.subject).toMatch(/^Ton mois de .+ sur Dexlane$/);
     expect(mails[0]!.text).toContain("https://dexlane.test/recap/");
-    expect(mails[0]!.headers?.["List-Unsubscribe"]).toContain("/email/unsubscribe?a=");
+    expect(mails[0]!.text).not.toContain("€");
+    expect(mails[0]!.headers?.["List-Unsubscribe"]).toContain("/email/unsubscribe/one-click?t=");
+    expect(mails[0]!.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
 
     expect((await call("POST", "/api/insights/daily")).json).toMatchObject({ recaps: [], emailed: 0 });
     const list = await call("GET", "/api/insights/recaps");
@@ -81,14 +90,15 @@ describe("insights routes", () => {
     expect((await call("GET", "/api/insights/recaps/2001-01")).status).toBe(404);
   });
 
-  it("unsubscribes from the recap e-mail with a signed link, without a session", async () => {
-    const good = unsubscribeSignature(TOKEN, OWNER_ACCOUNT_ID, "u1");
-    expect((await call("POST", "/api/public/recap-email/unsubscribe", { a: OWNER_ACCOUNT_ID, u: "u1", s: "forged" }, false)).status).toBe(401);
+  it("still honours the old recap unsubscribe links, without a session (#85, #156)", async () => {
+    await sql`insert into auth_users (id, name, email, "emailVerified", "accountId") values ('u1', 'Sam', 'sam@example.test', true, ${OWNER_ACCOUNT_ID})`;
+    const good = createHmac("sha256", TOKEN).update(`recap-email:${OWNER_ACCOUNT_ID}:u1`).digest("base64url");
+    expect((await call("POST", "/api/public/email/unsubscribe", { a: OWNER_ACCOUNT_ID, u: "u1", s: "forged" }, false)).status).toBe(401);
     // Les routes publiques passent par le serveur web, qui présente le jeton du serveur.
-    expect((await call("POST", "/api/public/recap-email/unsubscribe", { a: OWNER_ACCOUNT_ID, u: "u1", s: "forged" })).status).toBe(403);
-    expect((await call("POST", "/api/public/recap-email/unsubscribe", { a: OWNER_ACCOUNT_ID, u: "u1", s: good })).status).toBe(200);
-    const [prefs] = await sql<{ recapEmail: boolean }[]>`select recap_email from user_preferences where user_id = 'u1'`;
-    expect(prefs!.recapEmail).toBe(false);
+    expect((await call("POST", "/api/public/email/unsubscribe", { a: OWNER_ACCOUNT_ID, u: "u1", s: "forged" })).status).toBe(403);
+    expect((await call("POST", "/api/public/email/unsubscribe", { a: OWNER_ACCOUNT_ID, u: "u1", s: good })).json).toEqual({ ok: true, category: "product" });
+    const [prefs] = await sql<{ categories: Record<string, boolean> }[]>`select categories from email_preferences where user_id = 'u1'`;
+    expect(prefs!.categories).toEqual({ product: false });
   });
 
   it("takes the account time zone from its owner, the first user to sign up", async () => {

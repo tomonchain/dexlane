@@ -73,8 +73,14 @@ const app = createApp({
 
 serve(
   {
-    // Les e-mails ne partent nulle part : les tests lisent le dernier à /__test/mails.
-    fetch: (req: Request) => (new URL(req.url).pathname === "/__test/mails" ? Response.json(mails) : app.fetch(req)),
+    // Les e-mails ne partent nulle part : les tests lisent le dernier à /__test/mails. /__test/emails fait passer la file
+    // des e-mails tout de suite (en production, /cron/emails chaque minute).
+    fetch: (req: Request) => {
+      const path = new URL(req.url).pathname;
+      if (path === "/__test/mails") return Response.json(mails);
+      if (path === "/__test/emails") return app.request("/api/emails/process", { method: "POST", headers: { Authorization: `Bearer ${E2E_TOKEN}` } });
+      return app.fetch(req);
+    },
     hostname: "127.0.0.1", port: E2E_API_PORT,
   },
   (info) => console.log(`e2e api listening on http://127.0.0.1:${info.port}`),

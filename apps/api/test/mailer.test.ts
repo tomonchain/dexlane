@@ -1,34 +1,48 @@
-import { describe, expect, it } from "vitest";
-import { recapMail, supportMail, verificationMail } from "../src/mailer";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { logMailer, mailerFromEnv, resendMailer } from "../src/mailer";
 
-/* Le gabarit des e-mails (#145) : mêmes contenus en HTML et en texte, rien d'injecté tel quel. */
+/* Le service d'envoi (#156) : Resend, SMTP, ou les journaux du serveur sans service configuré. */
 
-describe("transactional e-mails", () => {
-  it("puts the action first in the text and in a button, with the link in clear", () => {
-    const url = "https://dexlane.test/api/auth/verify-email?token=abc&callbackURL=/welcome";
-    const mail = verificationMail("a@example.com", url);
-    expect(mail.subject).toBe("Confirme ton adresse e-mail");
-    expect(mail.text.match(/https?:\/\/\S+/)![0]).toBe(url);
-    expect(mail.text).toContain("Le lien est valable 24 heures.");
-    expect(mail.html).toContain(`href="${url.replace(/&/g, "&amp;")}"`);
-    expect(mail.html).toContain("Confirmer mon adresse");
-    expect(mail.html).toContain("prefers-color-scheme: dark");
+describe("email delivery", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("sends through Resend with the reply-to address, the one-click unsubscribe headers and an idempotency key", async () => {
+    const calls: { headers: Record<string, string>; body: Record<string, unknown> }[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      calls.push({ headers: init.headers as Record<string, string>, body: JSON.parse(init.body as string) });
+      return new Response(JSON.stringify({ id: "re_123" }), { status: 200 });
+    });
+    const mailer = resendMailer("re_key", "Dexlane <notifications@mail.dexlane.app>", "support@dexlane.app");
+    const result = await mailer.send({
+      to: "a@example.com", subject: "Objet", text: "Texte", html: "<p>Texte</p>", idempotencyKey: "log-1",
+      headers: { "List-Unsubscribe": "<https://x/u>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+      tags: [{ name: "template", value: "quota_80" }],
+    });
+    expect(result).toEqual({ id: "re_123" });
+    expect(calls[0]!.headers).toMatchObject({ Authorization: "Bearer re_key", "Idempotency-Key": "log-1" });
+    expect(calls[0]!.body).toEqual({
+      from: "Dexlane <notifications@mail.dexlane.app>", to: ["a@example.com"], subject: "Objet", text: "Texte", html: "<p>Texte</p>",
+      reply_to: "support@dexlane.app",
+      headers: { "List-Unsubscribe": "<https://x/u>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+      tags: [{ name: "template", value: "quota_80" }],
+    });
   });
 
-  it("escapes what a seller wrote, keeps their line breaks, and shows who wrote", () => {
-    const mail = supportMail("support@example.com", { from: "v@example.com", subject: "<b>Aide</b>", message: "Ligne 1\nLigne 2\n\n<script>x</script>", plan: "Pro", priority: true });
-    expect(mail.subject).toBe("[PRIORITAIRE] Support Dexlane : <b>Aide</b>");
-    expect(mail.html).not.toContain("<script>");
-    expect(mail.html).toContain("&lt;b&gt;Aide&lt;/b&gt;");
-    expect(mail.html).toContain("Ligne 1<br>Ligne 2");
-    expect(mail.text).toContain("De : v@example.com\nForfait : Pro");
+  it("reports a refusal from Resend, so the queue retries later", async () => {
+    vi.stubGlobal("fetch", async () => new Response("rate limited", { status: 429 }));
+    await expect(resendMailer("k", "f@x.y", null).send({ to: "a@example.com", subject: "s", text: "t", html: "h" })).rejects.toThrow("Resend answered 429");
   });
 
-  it("highlights the recap figures and offers to unsubscribe", () => {
-    const mail = recapMail("a@example.com", { period: "de novembre", cardsSold: 1, timeSavedMinutes: 75, url: "https://dexlane.test/stats", unsubscribe: "https://dexlane.test/u?t=1" });
-    expect(mail.headers).toEqual({ "List-Unsubscribe": "<https://dexlane.test/u?t=1>" });
-    expect(mail.text).toContain("1 carte vendue · 1 h 15 de temps gagné");
-    expect(mail.text.match(/https?:\/\/\S+/)![0]).toBe("https://dexlane.test/stats");
-    expect(mail.html).toContain("Ne plus recevoir cet e-mail");
+  it("chooses Resend, then SMTP, then the server logs", () => {
+    expect(mailerFromEnv({ RESEND_API_KEY: "k", EMAIL_FROM: "f@x.y" }).kind).toBe("resend");
+    expect(mailerFromEnv({ SMTP_URL: "smtp://u:p@localhost:2525", EMAIL_FROM: "f@x.y" }).kind).toBe("smtp");
+    expect(mailerFromEnv({ RESEND_API_KEY: "k" }).kind).toBe("log");
+    expect(mailerFromEnv({ NODE_ENV: "production" }).kind).toBe("log");
+  });
+
+  it("writes the whole e-mail to the server logs when no service is configured", async () => {
+    const lines: string[] = [];
+    await logMailer((l) => lines.push(l)).send({ to: "a@example.com", subject: "Réinitialise ton mot de passe", text: "Lien : https://x/reset?token=1", html: "" });
+    expect(lines[0]).toBe("[mail] à a@example.com — Réinitialise ton mot de passe\nLien : https://x/reset?token=1");
   });
 });

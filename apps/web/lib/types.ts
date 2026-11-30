@@ -287,6 +287,10 @@ export interface AccountSummary {
   billing: BillingSummary | null;
   /** Le paiement à faire avant que le changement ne prenne effet (réponse d'un changement de forfait ou d'un pack). */
   redirect?: string;
+  /** L'adresse ne reçoit plus nos e-mails (rebond définitif) : un bandeau demande de la corriger (#156). */
+  emailInvalid: boolean;
+  /** Suppression du compte demandée : la date prévue, annulable d'ici là. */
+  deletionScheduledFor: string | null;
 }
 
 export interface BillingSummary {
@@ -354,4 +358,26 @@ export interface StockSuggestions {
     sales: { cents: number; confidence: "HIGH" | "MEDIUM" | "LOW" } | null;
     reasons: string[];
   };
+}
+
+/** Préférences d'e-mails de l'utilisateur (#156). */
+export interface EmailPreferences {
+  /** Catégories désactivables ouvertes sur l'installation, et leur état. */
+  categories: Partial<Record<"operations" | "product" | "digest" | "marketing", boolean>>;
+  /** Catégories obligatoires (sans désinscription). */
+  mandatory: ("security" | "billing" | "legal" | "ebay")[];
+  marketingConsent: { granted: boolean; at: string; source: string } | null;
+  address: { email: string; invalid: boolean; since: string | null };
+  /** Comment partent les e-mails : log = écrits dans les journaux du serveur (aucun service configuré). */
+  delivery: "resend" | "smtp" | "log" | "custom";
+}
+
+/** Un export des données du compte. */
+export interface DataExport {
+  id: string;
+  status: "pending" | "ready";
+  sizeBytes: number | null;
+  createdAt: string;
+  readyAt: string | null;
+  expiresAt: string | null;
 }

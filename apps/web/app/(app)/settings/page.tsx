@@ -55,7 +55,7 @@ const SECTIONS: { title: string; items: { href: string; label: string; hint: str
     items: [
       { href: "/catalog", label: "Catalogue", hint: "Séries importées et cotations", icon: BookOpen },
       { href: "/welcome", label: "Assistant de démarrage", hint: "Revoir les étapes : mode de scan, séries, emplacements, prix, canaux", icon: Sparkles },
-      { href: "/settings/notifications", label: "Notifications", hint: "Résumé du matin sur ton téléphone : ventes, cartes suivies, mises en ligne, fournitures", icon: BellDot },
+      { href: "/settings/notifications", label: "Notifications", hint: "E-mails par catégorie, résumé du matin sur ton téléphone", icon: BellDot },
       { href: "/settings/agents", label: "Agents (MCP)", hint: "Jetons d'accès pour laisser des agents gérer la boutique", icon: Bot },
       { href: "/account", label: "Compte", hint: "Mot de passe, thème, déconnexion", icon: CircleUserRound },
     ],
