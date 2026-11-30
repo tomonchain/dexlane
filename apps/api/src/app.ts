@@ -15,7 +15,7 @@ import {
 } from "@dexlane/inventory";
 import {
   scanEbayDeals, listEbayDeals, updateEbayWatch, claimNewDeals, EBAY_DEAL_FEATURE, type DealSource,
-  estimateVariants, findDeals, listWatched, platformPrices, trendingCards, unwatchCard, updateWatched, watchCard, getPricingSettings, priceHistory, listOfferPricing, quoteVariant, refreshOfferPricing, refreshPricing, savePricingSettings, setOfferPrice, getAlertSettings, getDashboard, listPriceMoves, saveAlertSettings, salesInsights,
+  estimateVariants, findDeals, listWatched, platformPrices, trendingCards, unwatchCard, updateWatched, watchCard, getPricingSettings, saleCostCents, priceHistory, listOfferPricing, quoteVariant, refreshOfferPricing, refreshPricing, savePricingSettings, setOfferPrice, getAlertSettings, getDashboard, listPriceMoves, saveAlertSettings, salesInsights,
 } from "@dexlane/pricing";
 import {
   MAX_IMAGE_BYTES, RecognitionError, assertSupportedImage, identifyCard, type CardImage, type CardRecognizer, type ImageMediaType, addItem, createBatch, findItem, getBatch, listBatches, listItems, receiveBatch, receiveReady, setItemBack, updateBatch, updateItem,
@@ -1254,6 +1254,8 @@ export function createApp(deps: AppDeps) {
   }
 
   app.get("/api/pricing/settings", async (c) => c.json(await getPricingSettings(sql)));
+  /** Fournitures d'une vente à l'unité, que le prix minimum rentable couvre (#162). */
+  app.get("/api/pricing/sale-cost", async (c) => c.json({ saleCostCents: await saleCostCents(sql) }));
 
   /** Nouvelles règles : appliquées immédiatement à toutes les offres. */
   app.put("/api/pricing/settings", async (c) => {

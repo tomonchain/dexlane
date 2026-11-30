@@ -32,6 +32,8 @@ export interface PlanResult {
   lastDay: string | null;
   /** Offres laissées de côté : déjà en ligne sur ce canal, sans prix ou sans stock vendable. */
   skipped: number;
+  /** Offres laissées de côté parce qu'elles sont trop peu chères pour être vendues seules : à mettre en lot (#162). */
+  inLot: number;
 }
 
 /**
@@ -51,8 +53,8 @@ export async function planPublications(sql: Db, input: PlanInput): Promise<PlanR
     const [channel] = await tx<{ mode: string }[]>`select mode from channel_settings where channel = ${input.channel}`;
     if (!channel || channel.mode === "OFF") throw new DomainError("CHANNEL_DISABLED", `channel ${input.channel} is switched off`);
 
-    const eligible = await tx<{ id: string }[]>`
-      select o.id from offers o
+    const candidates = await tx<{ id: string; inLot: boolean }[]>`
+      select o.id, coalesce(o.price_reasons, '[]'::jsonb) ? 'SELL_IN_LOT' as in_lot from offers o
         join lateral (
           select coalesce(sum(i.on_hand - i.reserved - i.inspection - i.quarantine) filter (where i.lifecycle = 'ACTIVE'), 0) as available,
                  min(i.created_at) as received_at, min(i.unit_sku) as first_sku
@@ -61,6 +63,10 @@ export async function planPublications(sql: Db, input: PlanInput): Promise<PlanR
          and not exists (select 1 from listings l where l.offer_id = o.id and l.channel = ${input.channel} and l.status <> 'ENDED')
          ${input.offerIds ? tx`and o.id in ${tx(input.offerIds.length ? input.offerIds : [null])}` : tx``}
        order by s.first_sku`;
+    // Trop peu chère pour être vendue seule, frais compris : elle attend un lot (#162). Un prix décidé à la main n'a
+    // plus ce motif : la décision du vendeur prime.
+    const eligible = candidates.filter((c) => !c.inLot);
+    const inLot = candidates.length - eligible.length;
     // L'ordre demandé par l'appelant prime ; à défaut, l'ordre d'entrée en stock (celui du scan).
     const ordered = input.offerIds ? input.offerIds.filter((id) => eligible.some((e) => e.id === id)) : eligible.map((e) => e.id);
     for (const [index, offerId] of ordered.entries()) {
@@ -75,7 +81,8 @@ export async function planPublications(sql: Db, input: PlanInput): Promise<PlanR
       values (${input.actor}, 'publications_planned', 'channel', ${input.channel}, ${tx.json({ planned: ordered.length, startOn: input.startOn, perDay: input.perDay })})`;
     return {
       planned: ordered.length, days, firstDay: ordered.length ? input.startOn : null, lastDay: ordered.length ? addDays(input.startOn, days - 1) : null,
-      skipped: (input.offerIds?.length ?? ordered.length) - ordered.length,
+      skipped: (input.offerIds?.length ?? ordered.length) - ordered.length - (input.offerIds ? inLot : 0),
+      inLot,
     };
   });
 }

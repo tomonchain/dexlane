@@ -22,6 +22,11 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+### Modifié
+- Prix : les frais d'eBay (statut particulier ou professionnel, réglable dans Règles de prix) et les fournitures d'un
+  envoi entrent dans un prix minimum rentable pour une vente à l'unité ; une carte qui ne le couvre pas est proposée en
+  lot, et la mise en ligne planifiée la laisse de côté (#162).
+
 ## [0.11.0] — 2026-11-30
 
 Les notifications par e-mail : peu d'e-mails, tous utiles, par catégorie, avec une file d'envoi, la désinscription en

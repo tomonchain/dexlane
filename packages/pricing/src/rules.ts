@@ -24,6 +24,7 @@ export type PriceReason =
   | "BELOW_COST"          // le prix décidé ne couvre plus le coût d'achat
   | "HELD_AT_COST"        // le marché est sous le prix d'achat : prix tenu au coût, vente plus lente
   | "PREMIUM_NOT_UNIQUE"  // valeur premium sur une offre interchangeable : à individualiser
+  | "SELL_IN_LOT"         // le marché est sous le prix minimum rentable d'une vente seule : à vendre en lot (#162)
   | "DRIFT";              // le prix décidé s'écarte de la suggestion actuelle
 
 export const BLOCKING_REASONS: ReadonlySet<PriceReason> = new Set([
@@ -37,9 +38,35 @@ export const BLOCKING_REASONS: ReadonlySet<PriceReason> = new Set([
 export type PricingStrategy = "FAST" | "BALANCED" | "MARGIN";
 export const STRATEGIES: PricingStrategy[] = ["FAST", "BALANCED", "MARGIN"];
 
-export interface PricingSettings {
+/** Statut du vendeur sur la marketplace : il décide des frais qu'elle prend (#162). */
+export type SellerStatus = "PRIVATE" | "PROFESSIONAL";
+export const SELLER_STATUSES: SellerStatus[] = ["PRIVATE", "PROFESSIONAL"];
+
+/** Frais de la marketplace sur une vente. */
+export interface MarketplaceFees {
+  /** Commission sur le prix de vente, en centièmes de pour cent (1122 = 11,22 %), TVA comprise. */
+  feeBasisPoints: number;
+  /** Frais fixes par vente, TVA comprise. */
+  feePerSaleCents: number;
+  /** Frais d'insertion par annonce. */
+  feePerListingCents: number;
+}
+
+/**
+ * Frais d'eBay.fr pour les cartes à collectionner, fin 2026, à vérifier sur la page des frais d'eBay. Professionnel :
+ * 9 % + 0,35 % de frais réglementaires, TVA de 20 % comprise, et 0,35 € HT par commande. Particulier de l'EEE : ni
+ * commission ni frais par commande ; 0,35 € par annonce seulement au-delà de 150 annonces par mois (non compté ici).
+ */
+export const FEE_PRESETS: Record<SellerStatus, MarketplaceFees> = {
+  PROFESSIONAL: { feeBasisPoints: 1122, feePerSaleCents: 42, feePerListingCents: 0 },
+  PRIVATE: { feeBasisPoints: 0, feePerSaleCents: 0, feePerListingCents: 0 },
+};
+
+export interface PricingSettings extends MarketplaceFees {
   /** Arbitrage entre vitesse de vente et marge. */
   strategy: PricingStrategy;
+  /** Statut du vendeur : pré-remplit les frais ci-dessous, qui restent modifiables. */
+  sellerStatus: SellerStatus;
   /** Au-delà, la cotation est jugée périmée (spec : « prix non publiable si donnée trop ancienne »). */
   maxAgeDays: number;
   /** Part de la référence retenue selon l'état, en pourcentage (la source ne distingue pas les états). */
@@ -63,6 +90,9 @@ export interface PricingSettings {
 
 export const DEFAULT_SETTINGS: PricingSettings = {
   strategy: "BALANCED",
+  // Par prudence, les frais d'un professionnel : un prix trop bas coûte plus qu'un prix un peu haut.
+  sellerStatus: "PROFESSIONAL",
+  ...FEE_PRESETS.PROFESSIONAL,
   maxAgeDays: 14,
   conditionPercent: { MT: 100, NM: 100, EX: 80, GD: 65, LP: 50, PL: 35, PO: 20 },
   bulkBelowCents: 100,
@@ -94,6 +124,8 @@ export interface PricingInput {
   quotes: Quote[];
   current: { priceSource: PriceSource; targetPriceCents: number | null };
   now: Date;
+  /** Fournitures d'un envoi d'une carte seule (sleeve, top-loader, enveloppe) ; 0 si inconnues. */
+  saleCostCents?: number;
 }
 
 export interface Reference extends Omit<Quote, "quoteType"> {
@@ -140,6 +172,8 @@ export interface PricingResult {
   /** Catégorie retenue : « REVIEW » dès qu'un motif bloquant existe. */
   category: OfferCategory;
   floorCents: number | null;
+  /** Prix sous lequel une vente à l'unité ne couvre pas coût, fournitures, frais et marge minimale (#162). */
+  minimumSingleCents: number | null;
   reasons: PriceReason[];
 }
 
@@ -158,14 +192,34 @@ export function roundPrice(cents: number, s: PricingSettings): number {
   return Math.round(cents / s.roundStepCents) * s.roundStepCents;
 }
 
+/** Frais de la marketplace sur une vente à ce prix. */
+export function feesFor(priceCents: number, s: MarketplaceFees): number {
+  return Math.round((priceCents * s.feeBasisPoints) / 10_000) + s.feePerSaleCents + s.feePerListingCents;
+}
+
+/** Ce qu'il reste d'une vente à l'unité, une fois payés les frais, les fournitures et le prix d'achat. */
+export function netForSingle(priceCents: number, averageCostCents: number, saleCostCents: number, s: PricingSettings): number {
+  return priceCents - feesFor(priceCents, s) - saleCostCents - averageCostCents;
+}
+
 /**
- * Prix plancher : une part du prix cible, sans descendre sous le coût. La marge minimale par carte ne s'applique
- * qu'aux ventes à l'unité : exigée sur des cartes à quelques centimes, elle enverrait tout le vrac en revue.
+ * Prix minimum rentable d'une vente à l'unité : il couvre le prix d'achat, les fournitures d'un envoi, les frais de la
+ * marketplace et la marge minimale (#162). Sous ce prix, la carte se vend mieux en lot.
  */
-export function floorFor(targetCents: number, averageCostCents: number, s: PricingSettings, category: OfferCategory | null): number {
+export function minimumSingleCents(averageCostCents: number, saleCostCents: number, s: PricingSettings): number {
+  const fixed = averageCostCents + saleCostCents + s.feePerSaleCents + s.feePerListingCents + s.minMarginCents;
+  return Math.ceil((fixed * 10_000) / (10_000 - s.feeBasisPoints));
+}
+
+/**
+ * Prix plancher : une part du prix cible, sans descendre sous le coût. Pour une vente à l'unité, le plancher est le
+ * prix minimum rentable (frais et fournitures compris) ; exigé sur des cartes à quelques centimes, il enverrait tout
+ * le vrac en revue : le vrac et les lots n'ont que le coût pour plancher.
+ */
+export function floorFor(targetCents: number, averageCostCents: number, s: PricingSettings, category: OfferCategory | null, saleCostCents = 0): number {
   const fromTarget = roundPrice(Math.round((targetCents * s.floorPercent) / 100), s);
-  const margin = category === "SINGLE" || category === "PREMIUM" ? s.minMarginCents : 0;
-  const fromCost = averageCostCents > 0 ? averageCostCents + margin : 0;
+  const single = category === "SINGLE" || category === "PREMIUM";
+  const fromCost = single ? minimumSingleCents(averageCostCents, saleCostCents, s) : averageCostCents;
   return Math.max(fromTarget, fromCost);
 }
 
@@ -279,30 +333,46 @@ export function computePricing(input: PricingInput, s: PricingSettings): Pricing
   if (!reference) {
     reasons.push("NO_REFERENCE");
     if (input.variantIncomplete) reasons.push("VARIANT_INCOMPLETE");
-    return { reference: null, market: null, sales: null, suggestedCents: null, tier: null, category: "REVIEW", floorCents: null, reasons: onlyDriftIfManual(input, reasons) };
+    return { reference: null, market: null, sales: null, suggestedCents: null, tier: null, category: "REVIEW", floorCents: null, minimumSingleCents: null, reasons: onlyDriftIfManual(input, reasons) };
   }
 
   // 1. Le marché : où la carte se vend, selon la stratégie, ramené à l'état de l'exemplaire.
   const market = marketBand(input.quotes)!;
   const atCondition = Math.max(1, Math.round((marketPrice(market, s.strategy) * s.conditionPercent[input.condition]) / 100));
-  // 2. Le coût : jamais sous le prix d'achat (plus la marge minimale pour une vente à l'unité).
-  //    Si le marché est en dessous, le prix est tenu au coût et l'offre le signale : elle se vendra moins vite.
-  const costFloor = input.averageCostCents > 0
-    ? input.averageCostCents + (["SINGLE", "PREMIUM"].includes(tierOf(Math.max(atCondition, input.averageCostCents), s)) ? s.minMarginCents : 0)
-    : 0;
-  const held = costFloor > roundPrice(atCondition, s);
-  const suggestedCents = held ? roundUpPrice(costFloor, s) : roundPrice(atCondition, s);
-  const tier = tierOf(suggestedCents, s);
+  // 2. Ce que doit rapporter une vente à l'unité : prix d'achat, fournitures, frais de la marketplace et marge (#162).
+  const saleCost = input.saleCostCents ?? 0;
+  const minimumSingle = minimumSingleCents(input.averageCostCents, saleCost, s);
+  const atMarket = roundPrice(atCondition, s);
+  let suggestedCents: number;
+  let held = false;
+  let sellInLot = false;
+  if (atMarket >= minimumSingle) {
+    suggestedCents = atMarket;
+  } else if (atMarket >= minimumSingleCents(0, saleCost, s) && !["BULK", "LOT"].includes(tierOf(minimumSingle, s))) {
+    // Une carte qui se vend à l'unité, dont le marché couvre les frais mais pas le prix d'achat : prix tenu au minimum
+    // rentable, elle se vendra moins vite.
+    held = true;
+    suggestedCents = roundUpPrice(minimumSingle, s);
+  } else {
+    // Même sans prix d'achat, une vente seule ne couvrirait pas frais et fournitures : sa valeur de marché, jamais sous
+    // son prix d'achat, pour la mettre en lot.
+    held = input.averageCostCents > atMarket;
+    suggestedCents = held ? roundUpPrice(input.averageCostCents, s) : atMarket;
+    sellInLot = true;
+  }
+  const byPrice = tierOf(suggestedCents, s);
+  const tier = sellInLot && (byPrice === "SINGLE" || byPrice === "PREMIUM") ? "LOT" : byPrice;
 
   if (reference.ageDays > s.maxAgeDays) reasons.push("STALE_REFERENCE");
   if (reference.variantAmbiguous) reasons.push("AMBIGUOUS_REFERENCE");
   if (input.variantIncomplete) reasons.push("VARIANT_INCOMPLETE");
   if (held) reasons.push("HELD_AT_COST");
+  if (sellInLot) reasons.push("SELL_IN_LOT");
   if (tier === "PREMIUM" && !input.isUnique) reasons.push("PREMIUM_NOT_UNIQUE");
 
   // Le plancher et l'écart se jugent sur le prix décidé s'il existe, sinon sur la suggestion.
   const decided = input.current.targetPriceCents ?? suggestedCents;
-  const floorCents = floorFor(decided, input.averageCostCents, s, tier);
+  const floorCents = floorFor(decided, input.averageCostCents, s, tier, saleCost);
   if (floorCents > decided) reasons.push("BELOW_COST");
   if (input.current.targetPriceCents !== null && input.current.priceSource !== "NONE") {
     const gap = Math.abs(suggestedCents - input.current.targetPriceCents) * 100;
@@ -318,6 +388,7 @@ export function computePricing(input: PricingInput, s: PricingSettings): Pricing
     tier,
     category: kept.some((r) => BLOCKING_REASONS.has(r)) ? "REVIEW" : tier,
     floorCents,
+    minimumSingleCents: minimumSingle,
     reasons: kept,
   };
 }
@@ -329,11 +400,13 @@ function onlyDriftIfManual(input: PricingInput, reasons: PriceReason[]): PriceRe
 
 export function validateSettings(s: PricingSettings): string | null {
   const ints = [
-    s.maxAgeDays, s.bulkBelowCents, s.lotBelowCents, s.singleFromCents, s.premiumFromCents, s.floorPercent, s.minMarginCents,
+    s.feeBasisPoints, s.feePerSaleCents, s.feePerListingCents, s.maxAgeDays, s.bulkBelowCents, s.lotBelowCents, s.singleFromCents, s.premiumFromCents, s.floorPercent, s.minMarginCents,
     s.driftPercent, s.roundFromCents, s.roundStepCents, ...Object.values(s.conditionPercent),
   ];
   if (!ints.every((n) => Number.isInteger(n) && n >= 0)) return "all values must be non-negative integers";
   if (!STRATEGIES.includes(s.strategy)) return "unknown pricing strategy";
+  if (!SELLER_STATUSES.includes(s.sellerStatus)) return "unknown seller status";
+  if (s.feeBasisPoints > 5000 || s.feePerSaleCents > 10_000 || s.feePerListingCents > 10_000) return "fees: at most 50 % and 100 € per sale or listing";
   if (!(s.bulkBelowCents <= s.lotBelowCents && s.lotBelowCents <= s.singleFromCents && s.singleFromCents <= s.premiumFromCents)) {
     return "thresholds must be increasing: bulk ≤ lot ≤ single ≤ premium";
   }

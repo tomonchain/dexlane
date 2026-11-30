@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, computePricing, marketBand, marketPrice, salesEstimate, validateSettings, type PricingInput, type Quote } from "../src/rules";
+import { DEFAULT_SETTINGS, FEE_PRESETS, computePricing, feesFor, minimumSingleCents, netForSingle, marketBand, marketPrice, salesEstimate, validateSettings, type PricingInput, type Quote } from "../src/rules";
 
 const now = new Date("2026-11-17T12:00:00Z");
 const daysAgo = (n: number) => new Date(now.getTime() - n * 24 * 3600 * 1000);
@@ -10,7 +10,9 @@ const input = (over: Partial<PricingInput> = {}): PricingInput => ({
   condition: "NM", isUnique: false, variantIncomplete: false, averageCostCents: 0, quotes: [quote(2000)],
   current: { priceSource: "NONE", targetPriceCents: null }, now, ...over,
 });
-const price = (over: Partial<PricingInput> = {}) => computePricing(input(over), DEFAULT_SETTINGS);
+/** Sans frais de vente : la mécanique du moteur ; les frais ont leurs propres tests (#162). */
+const NO_FEES = { ...DEFAULT_SETTINGS, sellerStatus: "PRIVATE" as const, ...FEE_PRESETS.PRIVATE };
+const price = (over: Partial<PricingInput> = {}) => computePricing(input(over), NO_FEES);
 
 describe("computePricing", () => {
   it("applies the condition coefficient to the reference and derives category and floor", () => {
@@ -27,7 +29,7 @@ describe("computePricing", () => {
     expect(price({ quotes: [quote(999)] }).suggestedCents).toBe(999);
     expect(price({ quotes: [quote(808)] }).suggestedCents).toBe(808);
     // Pas réglable : aux 5 €.
-    expect(computePricing(input({ quotes: [quote(61237)], isUnique: true }), { ...DEFAULT_SETTINGS, roundStepCents: 500 }).suggestedCents).toBe(61000);
+    expect(computePricing(input({ quotes: [quote(61237)], isUnique: true }), { ...NO_FEES, roundStepCents: 500 }).suggestedCents).toBe(61000);
     // Le plancher imposé par le coût n'est jamais arrondi vers le bas.
     expect(price({ quotes: [quote(2000)], averageCostCents: 1733 }).floorCents).toBe(1783);
   });
@@ -117,7 +119,7 @@ describe("computePricing", () => {
     // Annonce la moins chère 8 €, ventes de la semaine 9 €, du mois 10 €, tendance 10,40 €.
     const quotes = [quote(1040), quote(1000, { quoteType: "SOLD_AVG_30D" }), quote(900, { quoteType: "SOLD_AVG_7D" }), quote(800, { quoteType: "LISTED_LOW" })];
     expect(marketBand(quotes)).toEqual({ marketCents: 950, liquidCents: 900, richCents: 1000, lowCents: 800 });
-    const at = (strategy: "FAST" | "BALANCED" | "MARGIN", over: Partial<PricingInput> = {}) => computePricing(input({ quotes, ...over }), { ...DEFAULT_SETTINGS, strategy }).suggestedCents;
+    const at = (strategy: "FAST" | "BALANCED" | "MARGIN", over: Partial<PricingInput> = {}) => computePricing(input({ quotes, ...over }), { ...NO_FEES, strategy }).suggestedCents;
     expect(at("FAST")).toBe(810); // s'aligne sur le moins cher, sans brader de plus de 10 % sous la valeur liquide
     expect(at("BALANCED")).toBe(950); // le prix des ventes réussies
     expect(at("MARGIN")).toBe(1000); // la plus haute des moyennes de ventes
@@ -136,10 +138,10 @@ describe("computePricing", () => {
     expect(marketPrice({ marketCents: 1000, liquidCents: 1000, richCents: 1000, lowCents: 1200 }, "FAST")).toBe(1000); // pas d'annonce moins chère : inutile de baisser
   });
 
-  it("does not demand a per-card margin on bulk and lot tiers, only that cost is covered", () => {
-    expect(price({ quotes: [quote(28)], averageCostCents: 5 })).toMatchObject({ category: "BULK", floorCents: 22, reasons: [] });
-    expect(price({ quotes: [quote(300)], averageCostCents: 280 })).toMatchObject({ category: "LOT", floorCents: 280, reasons: [] });
-    expect(price({ quotes: [quote(28)], averageCostCents: 40 })).toMatchObject({ category: "BULK", suggestedCents: 40, reasons: ["HELD_AT_COST"] });
+  it("does not demand a per-card margin on bulk and lot tiers, only that cost is covered, and sends them to lots", () => {
+    expect(price({ quotes: [quote(28)], averageCostCents: 5 })).toMatchObject({ category: "BULK", floorCents: 22, reasons: ["SELL_IN_LOT"] });
+    expect(price({ quotes: [quote(300)], averageCostCents: 280 })).toMatchObject({ category: "LOT", floorCents: 280, reasons: ["SELL_IN_LOT"] });
+    expect(price({ quotes: [quote(28)], averageCostCents: 40 })).toMatchObject({ category: "BULK", suggestedCents: 40, reasons: ["HELD_AT_COST", "SELL_IN_LOT"] });
   });
 
   it("reports drift on a decided price but leaves a manual decision otherwise alone", () => {
@@ -157,9 +159,51 @@ describe("computePricing", () => {
 describe("validateSettings", () => {
   it("accepts the defaults and rejects inconsistent thresholds", () => {
     expect(validateSettings(DEFAULT_SETTINGS)).toBeNull();
-    expect(validateSettings({ ...DEFAULT_SETTINGS, lotBelowCents: 50 })).toMatch(/increasing/);
-    expect(validateSettings({ ...DEFAULT_SETTINGS, floorPercent: 120 })).not.toBeNull();
-    expect(validateSettings({ ...DEFAULT_SETTINGS, roundStepCents: 0 })).not.toBeNull();
-    expect(validateSettings({ ...DEFAULT_SETTINGS, conditionPercent: { ...DEFAULT_SETTINGS.conditionPercent, EX: 0 } })).not.toBeNull();
+    expect(validateSettings({ ...NO_FEES, lotBelowCents: 50 })).toMatch(/increasing/);
+    expect(validateSettings({ ...NO_FEES, floorPercent: 120 })).not.toBeNull();
+    expect(validateSettings({ ...NO_FEES, roundStepCents: 0 })).not.toBeNull();
+    expect(validateSettings({ ...NO_FEES, conditionPercent: { ...DEFAULT_SETTINGS.conditionPercent, EX: 0 } })).not.toBeNull();
+  });
+});
+
+describe("marketplace fees and the minimum price of a single sale (#162)", () => {
+  const PRO = DEFAULT_SETTINGS; // professionnel sur eBay.fr : 11,22 % et 0,42 € par vente
+  const SUPPLIES = 35; // sleeve, top-loader, enveloppe
+  const pro = (over: Partial<PricingInput> = {}) => computePricing(input({ saleCostCents: SUPPLIES, ...over }), PRO);
+
+  it("counts commission, per-sale and per-listing fees, and what remains of a sale", () => {
+    expect(PRO).toMatchObject({ sellerStatus: "PROFESSIONAL", feeBasisPoints: 1122, feePerSaleCents: 42, feePerListingCents: 0 });
+    expect(feesFor(1000, PRO)).toBe(112 + 42);
+    expect(feesFor(1000, { ...PRO, feePerListingCents: 35 })).toBe(112 + 42 + 35);
+    expect(netForSingle(1000, 300, SUPPLIES, PRO)).toBe(1000 - 154 - 35 - 300);
+    // Le minimum rentable couvre coût, fournitures, frais et marge : à ce prix, il reste au moins la marge.
+    const min = minimumSingleCents(300, SUPPLIES, PRO);
+    expect(min).toBe(Math.ceil(((300 + 35 + 42 + 50) * 10_000) / (10_000 - 1122)));
+    expect(netForSingle(min, 300, SUPPLIES, PRO)).toBeGreaterThanOrEqual(50);
+    expect(minimumSingleCents(0, 0, NO_FEES)).toBe(50);
+  });
+
+  it("never suggests selling a card alone below the minimum: under it, the card goes to a lot", () => {
+    // Une carte à 0,09 € : bien en dessous des ~1,44 € qu'une vente seule demande.
+    expect(pro({ quotes: [quote(9)] })).toMatchObject({ suggestedCents: 9, category: "BULK", minimumSingleCents: 144, reasons: ["SELL_IN_LOT"] });
+    // 1,20 € : catégorie « lot » d'après les seuils, et trop peu pour couvrir les frais.
+    expect(pro({ quotes: [quote(120)] })).toMatchObject({ category: "LOT", reasons: ["SELL_IN_LOT"] });
+    // 20 € : vendue seule, le plancher couvre frais et fournitures.
+    expect(pro({ quotes: [quote(2000)], averageCostCents: 1500 })).toMatchObject({ suggestedCents: 2000, category: "SINGLE", reasons: [], floorCents: 1833 });
+  });
+
+  it("holds a card bought dear at its minimum price, but sends one worth a lot to a lot", () => {
+    // Achetée 20 €, marché à 15 € : tenue au minimum rentable, arrondi à l'euro supérieur.
+    expect(pro({ quotes: [quote(1500)], averageCostCents: 2000 })).toMatchObject({ suggestedCents: 2400, category: "SINGLE", reasons: ["HELD_AT_COST"] });
+    // Marché à 6 € sous un minimum de 6,10 € (carte sans prix d'achat, frais élevés) : en lot, à sa valeur de marché.
+    const dear = { ...PRO, feePerListingCents: 450 };
+    expect(computePricing(input({ quotes: [quote(600)], saleCostCents: SUPPLIES }), dear)).toMatchObject({ suggestedCents: 600, category: "LOT", reasons: ["SELL_IN_LOT"] });
+  });
+
+  it("flags a manual single price under the minimum, and refuses impossible fees", () => {
+    expect(pro({ quotes: [quote(2000)], current: { priceSource: "MANUAL", targetPriceCents: 100 } }).reasons).toContain("BELOW_COST");
+    expect(validateSettings({ ...PRO, feeBasisPoints: 6000 })).not.toBeNull();
+    expect(validateSettings({ ...PRO, sellerStatus: "AUTRE" as never })).not.toBeNull();
+    expect(validateSettings({ ...NO_FEES })).toBeNull();
   });
 });

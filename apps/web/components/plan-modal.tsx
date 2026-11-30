@@ -64,6 +64,8 @@ export function PlanModal({ channels, selected, readyCount, scope, onClose, onPl
             what: tn(r.planned, "{n} carte planifiée", "{n} cartes planifiées"),
             days: tn(r.days, "{n} jour", "{n} jours"),
           }) + (r.skipped ? tn(r.skipped, ", {n} laissée de côté", ", {n} laissées de côté") : ""),
+        // Trop peu chères pour être vendues seules, frais compris : à mettre en lot (#162).
+        r.inLot ? { description: tn(r.inLot, "{n} carte trop peu chère pour être vendue seule : à mettre en lot.", "{n} cartes trop peu chères pour être vendues seules : à mettre en lot.") } : undefined,
       );
       onPlanned();
     } catch (e) {

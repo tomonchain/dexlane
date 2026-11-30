@@ -13,10 +13,11 @@ import { Code, EmptyState, Loading, PageHeader, Spinner } from "@/components/ui/
 import { Modal } from "@/components/ui/modal";
 import { StrategyPicker } from "@/components/strategy-picker";
 import { Pagination, SegmentedTabs } from "@/components/ui/tabs";
+import { Choice, ChoiceGroup } from "@/components/ui/toggle-group";
 import { ApiError, api } from "@/lib/api";
 import { formatEuros, formatNumber, parseEuros, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { CATEGORY_LABEL, CATEGORY_VARIANT, DECIDABLE_CATEGORIES, age, eurosInput, quoteLabel, reasonLabel, roundPrice, tierOf, type Category } from "@/lib/pricing";
+import { CATEGORY_LABEL, CATEGORY_VARIANT, DECIDABLE_CATEGORIES, FEE_PRESETS, age, eurosInput, minimumSingleCents, quoteLabel, reasonLabel, roundPrice, tierOf, type Category } from "@/lib/pricing";
 import { CONDITIONS, type OfferPricing, type PricingSettings } from "@/lib/types";
 import { ListSkeleton } from "@/components/skeletons";
 import { SaveBar } from "@/components/ui/action-bar";
@@ -207,6 +208,7 @@ export default function PricingPage() {
 }
 
 function PriceModal({ offer, settings, onClose, onSaved }: { offer: OfferPricing; settings: PricingSettings; onClose: () => void; onSaved: () => void }) {
+  const saleCost = useSaleCost();
   const start = offer.targetPriceCents ?? offer.suggestedPriceCents;
   const [target, setTarget] = useState(start === null ? "" : eurosInput(start));
   const [floor, setFloor] = useState("");
@@ -221,7 +223,8 @@ function PriceModal({ offer, settings, onClose, onSaved }: { offer: OfferPricing
   const autoFloor = targetCents === null ? null
     : Math.min(targetCents, Math.max(
         roundPrice(Math.round((targetCents * settings.floorPercent) / 100), settings),
-        offer.averageCostCents > 0 ? offer.averageCostCents + (category === "SINGLE" || category === "PREMIUM" ? settings.minMarginCents : 0) : 0,
+        // Vente à l'unité : le prix minimum rentable, frais et fournitures compris (#162) ; vrac et lot : le coût.
+        category === "SINGLE" || category === "PREMIUM" ? minimumSingleCents(offer.averageCostCents, saleCost ?? 0, settings) : offer.averageCostCents,
       ));
 
   async function submit(e: FormEvent) {
@@ -278,9 +281,23 @@ function PriceModal({ offer, settings, onClose, onSaved }: { offer: OfferPricing
   );
 }
 
+/** Fournitures d'une vente à l'unité (sleeve, top-loader, enveloppe), lues une fois ; null le temps de les lire. */
+function useSaleCost(): number | null {
+  const [cents, setCents] = useState<number | null>(null);
+  useEffect(() => {
+    api.saleCost().then((r) => setCents(r.saleCostCents)).catch(() => setCents(0));
+  }, []);
+  return cents;
+}
+
 /** Valeurs du formulaire des règles, telles que saisies, à partir des réglages enregistrés. */
 const rulesForm = (settings: PricingSettings) => ({
   strategy: settings.strategy,
+  fees: {
+    sellerStatus: settings.sellerStatus,
+    // Centièmes de pour cent, saisis comme des euros : 1122 → « 11,22 ».
+    percent: eurosInput(settings.feeBasisPoints), perSale: eurosInput(settings.feePerSaleCents), perListing: eurosInput(settings.feePerListingCents),
+  },
   numbers: { maxAgeDays: String(settings.maxAgeDays), floorPercent: String(settings.floorPercent), driftPercent: String(settings.driftPercent) },
   euros: {
     bulkBelowCents: eurosInput(settings.bulkBelowCents), lotBelowCents: eurosInput(settings.lotBelowCents),
@@ -294,12 +311,15 @@ const rulesForm = (settings: PricingSettings) => ({
 function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: PricingSettings) => void }) {
   const initial = rulesForm(settings);
   const [strategy, setStrategy] = useState(initial.strategy);
+  const [fees, setFees] = useState(initial.fees);
+  const saleCost = useSaleCost();
   const [numbers, setNumbers] = useState(initial.numbers);
   const [euros, setEuros] = useState(initial.euros);
   const [conditions, setConditions] = useState(initial.conditions);
-  const dirty = JSON.stringify({ strategy, numbers, euros, conditions }) !== JSON.stringify(initial);
+  const dirty = JSON.stringify({ strategy, fees, numbers, euros, conditions }) !== JSON.stringify(initial);
   const discard = () => {
     setStrategy(initial.strategy);
+    setFees(initial.fees);
     setNumbers(initial.numbers);
     setEuros(initial.euros);
     setConditions(initial.conditions);
@@ -312,8 +332,19 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
     numbers: Object.fromEntries(Object.entries(numbers).map(([k, v]) => [k, int(v)])),
     euros: Object.fromEntries(Object.entries(euros).map(([k, v]) => [k, parseEuros(v)])),
     conditions: Object.fromEntries(Object.entries(conditions).map(([k, v]) => [k, int(v)])),
+    fees: { feeBasisPoints: parseEuros(fees.percent), feePerSaleCents: parseEuros(fees.perSale), feePerListingCents: parseEuros(fees.perListing) },
   };
-  const valid = [...Object.values(parsed.numbers), ...Object.values(parsed.euros), ...Object.values(parsed.conditions)].every((v) => v !== null);
+  const feesValid = Object.values(parsed.fees).every((v) => v !== null) && parsed.fees.feeBasisPoints! <= 5000;
+  const valid = feesValid && [...Object.values(parsed.numbers), ...Object.values(parsed.euros), ...Object.values(parsed.conditions)].every((v) => v !== null);
+  /** Les frais saisis, pour montrer le prix minimum d'une carte vendue seule. */
+  const draft: PricingSettings | null = valid ? {
+    ...settings, ...(parsed.fees as Pick<PricingSettings, "feeBasisPoints" | "feePerSaleCents" | "feePerListingCents">),
+    minMarginCents: parsed.euros.minMarginCents as number,
+  } : null;
+  const chooseStatus = (sellerStatus: PricingSettings["sellerStatus"]) => {
+    const preset = FEE_PRESETS[sellerStatus];
+    setFees({ sellerStatus, percent: eurosInput(preset.feeBasisPoints), perSale: eurosInput(preset.feePerSaleCents), perListing: eurosInput(preset.feePerListingCents) });
+  };
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -322,7 +353,8 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
     setError(null);
     try {
       const saved = await api.savePricingSettings({
-        strategy, ...(parsed.numbers as Pick<PricingSettings, "maxAgeDays" | "floorPercent" | "driftPercent">),
+        strategy, sellerStatus: fees.sellerStatus, ...(parsed.fees as Pick<PricingSettings, "feeBasisPoints" | "feePerSaleCents" | "feePerListingCents">),
+        ...(parsed.numbers as Pick<PricingSettings, "maxAgeDays" | "floorPercent" | "driftPercent">),
         ...(parsed.euros as Pick<PricingSettings, "bulkBelowCents" | "lotBelowCents" | "singleFromCents" | "premiumFromCents" | "minMarginCents" | "roundFromCents" | "roundStepCents">),
         conditionPercent: parsed.conditions as PricingSettings["conditionPercent"],
       });
@@ -355,6 +387,41 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
             <CardDescription>{t("Où placer le prix dans la fourchette du marché : plus bas pour vendre vite, plus haut pour la marge.")}</CardDescription>
           </div>
           <StrategyPicker value={strategy} onChange={setStrategy} />
+        </CardContent>
+      </Card>
+      <Card className="lg:col-span-2" data-testid="pricing-fees">
+        <CardContent className="grid gap-4">
+          <div className="grid gap-1">
+            <CardTitle>{t("Frais de vente sur eBay")}</CardTitle>
+            <CardDescription>{t("Ce que prend eBay sur chaque vente. Une carte vendue seule doit les couvrir, avec ses fournitures et ta marge minimale ; en dessous, elle est proposée en lot.")}</CardDescription>
+          </div>
+          <ChoiceGroup value={fees.sellerStatus} onValueChange={(v) => chooseStatus(v as PricingSettings["sellerStatus"])} aria-label={t("Statut du vendeur sur eBay")} className="grid grid-cols-2 gap-1.5 sm:max-w-md">
+            <Choice value="PRIVATE">{t("Particulier")}</Choice>
+            <Choice value="PROFESSIONAL">{t("Professionnel")}</Choice>
+          </ChoiceGroup>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label={t("Commission (%)")} hint={t("Sur le prix de vente, TVA comprise.")}>
+              <Input inputMode="decimal" value={fees.percent} onChange={(e) => setFees({ ...fees, percent: e.target.value })} aria-invalid={!feesValid && (parsed.fees.feeBasisPoints === null || parsed.fees.feeBasisPoints > 5000)} className="tabular" />
+            </Field>
+            <Field label={t("Frais par vente (€)")} hint={t("Par commande, TVA comprise.")}>
+              <Input inputMode="decimal" value={fees.perSale} onChange={(e) => setFees({ ...fees, perSale: e.target.value })} aria-invalid={parsed.fees.feePerSaleCents === null} className="tabular" />
+            </Field>
+            <Field label={t("Frais par annonce (€)")} hint={t("Frais d'insertion, au-delà des annonces gratuites.")}>
+              <Input inputMode="decimal" value={fees.perListing} onChange={(e) => setFees({ ...fees, perListing: e.target.value })} aria-invalid={parsed.fees.feePerListingCents === null} className="tabular" />
+            </Field>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {fees.sellerStatus === "PROFESSIONAL"
+              ? t("eBay.fr, professionnel : 9 % et 0,35 % de frais réglementaires, plus 0,35 € par commande, TVA de 20 % comprise. Vérifie les montants sur la page des frais d'eBay.")
+              : t("eBay.fr, particulier : ni commission ni frais par commande ; 0,35 € par annonce au-delà de 150 annonces par mois.")}
+          </p>
+          {draft && saleCost !== null && (
+            <p className="text-sm" data-testid="pricing-minimum-single">
+              {t("Prix minimum d'une carte vendue seule, sans prix d'achat : {min} (fournitures {supplies} et marge minimale {margin} comprises).", {
+                min: formatEuros(minimumSingleCents(0, saleCost, draft)), supplies: formatEuros(saleCost), margin: formatEuros(draft.minMarginCents),
+              })}
+            </p>
+          )}
         </CardContent>
       </Card>
       <Card>
@@ -393,7 +460,7 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
           </div>
           <div className="grid grid-cols-2 gap-3">
             {number("floorPercent", t("Plancher (% du prix cible)"))}
-            {euro("minMarginCents", t("Marge minimale à l'unité (€)"), t("Au-dessus du coût, pour les ventes à l'unité et premium."))}
+            {euro("minMarginCents", t("Marge minimale à l'unité (€)"), t("En plus du coût, des fournitures et des frais d'eBay, pour une vente à l'unité."))}
           </div>
           {number("driftPercent", t("Écart qui renvoie en revue (%)"), t("Entre un prix décidé et la suggestion du moment."))}
           <div className="grid grid-cols-2 gap-3">
