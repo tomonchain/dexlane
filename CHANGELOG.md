@@ -27,6 +27,11 @@ Retiré), avec le numéro de l'issue qu'il traite.
   envoi entrent dans un prix minimum rentable pour une vente à l'unité ; une carte qui ne le couvre pas est proposée en
   lot, et la mise en ligne planifiée la laisse de côté (#162).
 
+### Corrigé
+- Publication : une carte d'une série récente dont la variante est « à confirmer » au catalogue se confirme carte en
+  main depuis sa fiche du stock ; elle n'était plus publiable tant que TCGdex n'avait pas complété ses données
+  (migration 0050) (#164).
+
 ## [0.11.0] — 2026-11-30
 
 Les notifications par e-mail : peu d'e-mails, tous utiles, par catégorie, avec une file d'envoi, la désinscription en

@@ -374,6 +374,8 @@ export const api = {
   dissolveSaleLot: (id: string) => request<{ ok: true }>("DELETE", `/lots/${id}`),
   setGrading: (offerId: string, grading: Grading | null) => request<StockDetail>("PUT", `/stock/${offerId}/grading`, { json: { grading } }),
   setTitle: (offerId: string, title: string | null) => request<StockDetail>("PUT", `/stock/${offerId}/title`, { json: { title } }),
+  /** Variante confirmée carte en main : lève le blocage d'une variante « à confirmer » au catalogue (#164). */
+  confirmVariant: (offerId: string) => request<StockDetail>("POST", `/stock/${offerId}/variant/confirm`),
   suggestions: (offerId: string) => request<StockSuggestions>("GET", `/stock/${offerId}/suggestions`),
   logout: () => {
     clearCache(); // les données de ce compte ne restent pas sur l'appareil

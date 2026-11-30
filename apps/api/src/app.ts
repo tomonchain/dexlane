@@ -883,6 +883,21 @@ export function createApp(deps: AppDeps) {
   });
 
   /**
+   * Variante confirmée par le vendeur, carte en main (#164) : une variante encore incomplète au catalogue (série récente)
+   * ne bloque plus la publication ni le prix de cette offre. Le catalogue commun n'est pas touché.
+   */
+  app.post("/api/stock/:offerId/variant/confirm", async (c) => {
+    const offerId = parse(s.offerId, c.req.param("offerId"));
+    const [row] = await sql`
+      update offers set variant_confirmed_at = coalesce(variant_confirmed_at, now()), updated_at = now()
+       where id = ${offerId} and kind = 'CARD' returning id`;
+    if (!row) throw new HttpError(404, "OFFER_NOT_FOUND", "offer not found");
+    await sql`insert into audit_events (actor, action, entity, entity_id) values (${c.var.actor}, 'offer_variant_confirmed', 'offer', ${offerId})`;
+    await refreshOfferPricing(sql, offerId);
+    return c.json(await getStockDetail(sql, offerId));
+  });
+
+  /**
    * Carte gradée : société de gradation, note et numéro de certificat ; null pour revenir à une carte non gradée.
    * Seul un exemplaire unique peut être gradé (chaque boîtier a sa note et son certificat).
    */

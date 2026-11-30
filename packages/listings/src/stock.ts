@@ -112,7 +112,7 @@ export async function listStock(sql: Db, query: StockQuery = {}): Promise<StockP
       select o.id as offer_id, o.offer_sku, o.condition, o.is_unique, o.category::text as category,
              c.id as catalog_card_id, c.name, c.set_id, st.name as set_name, c.local_number, c.language, c.rarity, c.image_url,
              set_code(c.set_id, c.language, st.code_override, st.abbreviation) as set_code,
-             v.id as variant_id, v.finish, v.edition, v.subtype, v.stamp, v.incomplete as variant_incomplete,
+             v.id as variant_id, v.finish, v.edition, v.subtype, v.stamp, (v.incomplete and o.variant_confirmed_at is null) as variant_incomplete,
              s.on_hand, s.available, s.reserved, s.draft, s.locations, s.average_cost_cents, s.received_at,
              o.target_price_cents, o.floor_price_cents, o.suggested_price_cents, o.price_reasons,
              case when o.reference_price_cents is null then null else jsonb_build_object(
