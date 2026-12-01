@@ -1,10 +1,10 @@
 "use client";
 
-import { BellRing, ChartLine, Check, ExternalLink, Plus, RefreshCw, Search, Star, TrendingDown, TrendingUp, X } from "lucide-react";
+import { BellRing, ChartLine, Check, ExternalLink, FlaskConical, Plus, RefreshCw, Search, Star, TrendingDown, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Beta, useBetaAccess } from "@/components/beta";
+import { Beta, BetaBadge, useBetaAccess, useBetaFeature } from "@/components/beta";
 import { EbayDealsSettings, EbayWatchPanel } from "@/components/buying/ebay-deals";
 import { CardThumb } from "@/components/card-chooser";
 import { PriceHistory } from "@/components/price-history";
@@ -455,7 +455,35 @@ function Deals({ onWatched }: { onWatched: () => void }) {
 
 // ───────────────────────── Page ─────────────────────────
 
+const pageTitle = () => t("Achats");
+const pageDescription = () => t("Les cartes à surveiller avant d'acheter, et les bonnes affaires du moment sur les cartes de plus de 10 €.");
+
+/**
+ * Achats est en test (#185) : la page s'ouvre aux comptes en accès anticipé, avec un bandeau qui le dit. Les autres y
+ * trouvent une explication, pas une erreur (ses routes répondent 403 BETA_ONLY).
+ */
 export default function PurchasesPage() {
+  const access = useBetaFeature("buying");
+  if (access) return <Purchases />;
+  return (
+    <div className="grid gap-5">
+      <PageHeader title={pageTitle()} description={pageDescription()} />
+      {access === null ? <ListSkeleton count={4} thumb label={t("Chargement des achats")} /> : (
+        <div data-testid="buying-locked">
+          <EmptyState
+            icon={<FlaskConical />}
+            title={t("Achats est en test")}
+            action={<Button asChild variant="outline"><Link href="/progress">{t("Voir l'accès anticipé")}</Link></Button>}
+          >
+            {t("Pour l'instant, cette page est réservée aux comptes en accès anticipé, le temps de la mettre au point. Elle s'ouvrira à tous à son lancement.")}
+          </EmptyState>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Purchases() {
   const [tab, setTab] = useState<Tab>("WATCH");
   const [watched, setWatched] = useCachedState<{ items: WatchedCard[]; alerts: number }>("purchases:watched");
   const [error, setError] = useState<string | null>(null);
@@ -484,10 +512,16 @@ export default function PurchasesPage() {
   return (
     <div className="grid gap-5">
       <PageHeader
-        title={t("Achats")}
-        description={t("Les cartes à surveiller avant d'acheter, et les bonnes affaires du moment sur les cartes de plus de 10 €.")}
+        title={pageTitle()}
+        description={pageDescription()}
         actions={<Button variant="outline" onClick={refresh} disabled={refreshing}>{refreshing ? <Spinner /> : <RefreshCw />} {t("Actualiser les prix")}</Button>}
       />
+      <Alert variant="warning" data-testid="buying-beta">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <BetaBadge />
+          {t("Achats est en test, ouvert en accès anticipé : la page peut encore changer. Dis-nous ce que tu en penses depuis Réglages › Support.")}
+        </span>
+      </Alert>
       {error && <Alert variant="destructive">{error}</Alert>}
       <div>
         <SegmentedTabs

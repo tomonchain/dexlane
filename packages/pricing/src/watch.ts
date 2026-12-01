@@ -4,6 +4,9 @@ import { latestQuotes } from "./offers";
 import { latestReading, salesEstimate, type Quote, type SalesEstimate } from "./rules";
 import { getAlertSettings } from "./stats";
 
+/** Achats (cartes suivies, bonnes affaires) : fonctionnalité en test (#185), réservée à l'accès anticipé. */
+export const BUYING_FEATURE = "buying";
+
 /** Ce qu'il faut pour reconnaître une carte du catalogue dans une liste. */
 export interface WatchCard {
   catalogCardId: string;

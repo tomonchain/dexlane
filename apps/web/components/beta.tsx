@@ -13,14 +13,34 @@ import { t } from "@/lib/i18n";
  */
 
 let access: Promise<boolean> | null = null;
-/** L'accès anticipé du compte, lu une fois par chargement de page. */
-export function useBetaAccess(): boolean | null {
+/**
+ * L'accès anticipé du compte, lu une fois par chargement de page. `enabled` à false (pas de session, écran de connexion) :
+ * rien n'est lu, l'API renverrait vers la connexion.
+ */
+export function useBetaAccess(enabled = true): boolean | null {
   const [beta, setBeta] = useState<boolean | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     access ??= api.account().then((a) => a.beta).catch(() => false);
     void access.then(setBeta);
-  }, []);
+  }, [enabled]);
+  return enabled ? beta : null;
+}
+
+/**
+ * Si le compte voit une fonctionnalité : toujours une fois lancée pour tous (hors de BETA_FEATURES), sinon selon son accès
+ * anticipé ; null tant que celui-ci n'est pas lu. Sans fonctionnalité (`undefined`), toujours.
+ */
+export function useBetaFeature(feature: string | undefined): boolean | null {
+  const beta = useBetaAccess();
+  if (!feature || !betaFeature(feature)) return true;
   return beta;
+}
+
+/** Filtre d'une liste d'entrées (navigation, recherche) : celles d'une fonctionnalité en test (`beta`) n'apparaissent qu'aux comptes en accès anticipé. */
+export function useBetaFilter(enabled = true): (item: { beta?: string }) => boolean {
+  const beta = useBetaAccess(enabled);
+  return (item) => !item.beta || !betaFeature(item.beta) || beta === true;
 }
 
 export function BetaBadge() {
@@ -28,7 +48,5 @@ export function BetaBadge() {
 }
 
 export function Beta({ feature, children }: { feature: string; children: ReactNode }) {
-  const beta = useBetaAccess();
-  if (!betaFeature(feature)) return <>{children}</>;
-  return beta ? <>{children}</> : null;
+  return useBetaFeature(feature) ? <>{children}</> : null;
 }

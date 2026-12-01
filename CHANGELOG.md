@@ -23,6 +23,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Modifié
+- La page Achats passe en accès anticipé, avec un bandeau « En test » : son entrée (barre latérale, « Plus », recherche)
+  et le bouton « Suivre » des fiches n'apparaissent qu'aux comptes en accès anticipé ; ouverte sans, elle explique
+  pourquoi (#185).
 - Vente : l'étape suivante en bouton principal en haut à droite (emballer, confirmer le dépôt ou la remise, noter la
   livraison, noter la demande d'avis quand elle est due) et un menu « Actions » avec les autres actions de la vente
   (suivi du colis, message d'avis, annulation ou remboursement à part, en rouge) (#186).

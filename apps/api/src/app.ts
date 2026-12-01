@@ -14,7 +14,7 @@ import {
   stockSupplyCosts, stockSuppliesSummary, shipmentsToTrack, recordTracking, markDelivered, updateTracking, markReviewRequested, takeReviewReminders, type Carrier, archiveSupply, countSupply, createSupply, getSupply, listSupplies, markSupplyOrdered, receiveSupply, takeSupplyAlerts, updateSupply, listStockMovements,
 } from "@dexlane/inventory";
 import {
-  scanEbayDeals, listEbayDeals, updateEbayWatch, claimNewDeals, EBAY_DEAL_FEATURE, type DealSource,
+  scanEbayDeals, listEbayDeals, updateEbayWatch, claimNewDeals, EBAY_DEAL_FEATURE, BUYING_FEATURE, type DealSource,
   estimateVariants, findDeals, listWatched, platformPrices, trendingCards, unwatchCard, updateWatched, watchCard, getPricingSettings, saleCostCents, priceHistory, listOfferPricing, quoteVariant, refreshOfferPricing, refreshPricing, savePricingSettings, setOfferPrice, getAlertSettings, getDashboard, listPriceMoves, saveAlertSettings, salesInsights,
 } from "@dexlane/pricing";
 import {
@@ -991,14 +991,26 @@ export function createApp(deps: AppDeps) {
    */
   // ───────────────────────── Achats ─────────────────────────
 
+  // Achats est en test (#185) : ses routes sont réservées à l'accès anticipé (403 BETA_ONLY sinon). La fiche d'une carte
+  // montre aussi son suivi, sans en dépendre ; le relevé des cotes sert aussi aux Statistiques et reste ouvert.
+  const buyingOnly = () => requireBeta(sql, BUYING_FEATURE);
+
   /** Cartes suivies : prix sur chaque plateforme, prix cible, alertes. */
-  app.get("/api/watchlist", async (c) => c.json(await listWatched(sql)));
-  app.post("/api/watchlist", async (c) => c.json(await watchCard(sql, await parseJsonBody(c, s.watchBody)), 201));
+  app.get("/api/watchlist", async (c) => {
+    await buyingOnly();
+    return c.json(await listWatched(sql));
+  });
+  app.post("/api/watchlist", async (c) => {
+    await buyingOnly();
+    return c.json(await watchCard(sql, await parseJsonBody(c, s.watchBody)), 201);
+  });
   app.patch("/api/watchlist/:id", async (c) => {
+    await buyingOnly();
     await updateWatched(sql, parse(s.watchedId, c.req.param("id")), await parseJsonBody(c, s.watchUpdateBody));
     return c.json({ ok: true });
   });
   app.delete("/api/watchlist/:id", async (c) => {
+    await buyingOnly();
     await unwatchCard(sql, parse(s.watchedId, c.req.param("id")));
     return c.json({ ok: true });
   });
@@ -1008,6 +1020,7 @@ export function createApp(deps: AppDeps) {
    * (ventes réussies, sinon annonces) ; les noms qui commencent par le mot cherché d'abord, puis les plus chères.
    */
   app.get("/api/catalog/search", async (c) => {
+    await buyingOnly();
     const q = parse(s.catalogSearchQuery, c.req.query());
     const hits = await searchCatalog(sql, q.q, { language: q.language, limit: 60 });
     const ids = hits.map((h) => h.variantId);
@@ -1023,7 +1036,10 @@ export function createApp(deps: AppDeps) {
   });
 
   /** Les cartes les plus demandées du moment (vendues la veille, prix de vente en hausse), pour proposer quoi suivre. */
-  app.get("/api/purchases/trending", async (c) => c.json({ cards: await trendingCards(sql, parse(s.topCardsQuery, c.req.query())) }));
+  app.get("/api/purchases/trending", async (c) => {
+    await buyingOnly();
+    return c.json({ cards: await trendingCards(sql, parse(s.topCardsQuery, c.req.query())) });
+  });
 
   /**
    * Fiche d'une carte du catalogue : variantes avec leurs prix sur chaque plateforme et leur suivi, offres, exemplaires
@@ -1080,7 +1096,10 @@ export function createApp(deps: AppDeps) {
   });
 
   /** Bonnes affaires : cartes au-dessus d'une valeur, annoncées nettement sous leur prix de vente. */
-  app.get("/api/deals", async (c) => c.json(await findDeals(sql, parse(s.dealsQuery, c.req.query()))));
+  app.get("/api/deals", async (c) => {
+    await buyingOnly();
+    return c.json(await findDeals(sql, parse(s.dealsQuery, c.req.query())));
+  });
 
   app.post("/api/prices/refresh", async (c) => {
     const refreshed = await refreshTrackedPrices(sql, catalogSource());

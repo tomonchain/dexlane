@@ -171,6 +171,13 @@ export const SALES: Record<string, string> = {
 
   // Achats : cartes suivies et bonnes affaires
   "Les cartes à surveiller avant d'acheter, et les bonnes affaires du moment sur les cartes de plus de 10 €.": "Cards to keep an eye on before buying, and current deals on cards over €10.",
+  // Achats en accès anticipé (#185)
+  "Les cartes à surveiller avant d'acheter, avec un prix cible, et les bonnes affaires du moment sur les cartes de plus de 10 €.": "Cards to keep an eye on before buying, with a target price, and current deals on cards over €10.",
+  "Achats est en test, ouvert en accès anticipé : la page peut encore changer. Dis-nous ce que tu en penses depuis Réglages › Support.": "Buying is in testing, open with early access: the page may still change. Tell us what you think from Settings › Support.",
+  "Chargement des achats": "Loading buying",
+  "Achats est en test": "Buying is in testing",
+  "Pour l'instant, cette page est réservée aux comptes en accès anticipé, le temps de la mettre au point. Elle s'ouvrira à tous à son lancement.": "For now, this page is reserved for accounts with early access while we fine-tune it. It will open to everyone at launch.",
+  "Voir l'accès anticipé": "See early access",
   "Actualiser les prix": "Refresh prices",
   "Vue": "View",
   "Cartes suivies": "Watched cards",

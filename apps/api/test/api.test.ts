@@ -92,6 +92,10 @@ async function fouinarReverse(): Promise<string> {
   return json.suggestedVariantId as string;
 }
 
+/** Accès anticipé du compte d'installation : Achats et les autres fonctionnalités en test (#97) s'ouvrent avec. */
+const setBeta = (beta: boolean) =>
+  sql`insert into account_progress (account_id, beta) values (${OWNER_ACCOUNT_ID}, ${beta}) on conflict (account_id) do update set beta = excluded.beta`;
+
 const count = async (table: string) => (await sql.unsafe<{ n: number }[]>(`select count(*)::int as n from ${table}`))[0]!.n;
 
 describe("phone notifications", () => {
@@ -134,7 +138,12 @@ describe("phone notifications", () => {
     tcgdex = fakeClient(["sv03.5-151"].map(card));
     await call("POST", "/api/catalog/sets/sv03.5/sync", { body: {}, key: null });
     const variantId = (await call("GET", "/api/catalog/cards?name=mew")).json.candidates[0].variants[0].id as string;
+    await setBeta(true); // Achats est en test (#185)
     await call("POST", "/api/watchlist", { body: { variantId, targetCents: 500 }, key: null });
+    // Sans accès anticipé, les cartes suivies ne notifient rien.
+    await setBeta(false);
+    expect((await pcall("POST", "/api/notifications/digest")).json).toMatchObject({ sent: 0 });
+    await setBeta(true);
     vanished.add(laptop.endpoint);
     const digest = (await pcall("POST", "/api/notifications/digest")).json;
     expect(digest).toMatchObject({ sent: 1, removed: 1, digest: { targets: [{ name: "Mew-ex", cents: 298 }] } });
@@ -925,6 +934,17 @@ describe("purchases", () => {
     await call("POST", "/api/catalog/sets/sv03.5/sync", { body: {}, key: null });
     const mew = (await call("GET", "/api/catalog/cards?name=mew")).json.candidates[0];
     const variantId = mew.variants[0].id as string;
+
+    // Achats est en test (#185) : sans accès anticipé, ses routes répondent 403 BETA_ONLY ; la fiche d'une carte reste ouverte.
+    expect((await call("GET", "/api/watchlist")).json.error.code).toBe("BETA_ONLY");
+    expect((await call("POST", "/api/watchlist", { body: { variantId }, key: null })).status).toBe(403);
+    expect((await call("PATCH", `/api/watchlist/${crypto.randomUUID()}`, { body: { targetCents: null }, key: null })).status).toBe(403);
+    expect((await call("DELETE", `/api/watchlist/${crypto.randomUUID()}`, { key: null })).status).toBe(403);
+    expect((await call("GET", "/api/deals")).status).toBe(403);
+    expect((await call("GET", "/api/catalog/search?q=mew")).status).toBe(403);
+    expect((await call("GET", "/api/purchases/trending")).status).toBe(403);
+    expect((await call("GET", `/api/cards/${mew.catalogCardId}`)).json.variants[0].watched).toBeNull();
+    await setBeta(true);
 
     const watched = await call("POST", "/api/watchlist", { body: { variantId, targetCents: 500 }, key: null });
     expect(watched.status).toBe(201);
@@ -2147,7 +2167,9 @@ describe("eBay deals (in testing)", () => {
     tcgdex = fakeClient(["sv03.5-151"].map(card));
     await call("POST", "/api/catalog/sets/sv03.5/sync", { body: {}, key: null });
     const variantId = (await call("GET", "/api/catalog/cards?name=mew")).json.candidates[0].variants[0].id as string;
+    await setBeta(true); // suivre une carte : Achats, en test lui aussi (#185)
     const watched = (await call("POST", "/api/watchlist", { body: { variantId }, key: null })).json.id as string;
+    await setBeta(false);
     await dcall("POST", "/api/notifications/subscriptions", { endpoint: "https://push.example/phone", keys: { p256dh: "p".repeat(87), auth: "a".repeat(22) }, locale: "fr" });
 
     // Sans accès anticipé : 403 BETA_ONLY partout.
@@ -2155,7 +2177,7 @@ describe("eBay deals (in testing)", () => {
     expect((await dcall("POST", "/api/buying/ebay/scan")).status).toBe(403);
     expect((await dcall("PATCH", `/api/watchlist/${watched}/ebay`, { minCondition: "EX" })).status).toBe(403);
 
-    await sql`insert into account_progress (account_id, beta) values (${OWNER_ACCOUNT_ID}, true) on conflict (account_id) do update set beta = true`;
+    await setBeta(true);
     expect((await dcall("GET", "/api/buying/ebay")).json).toMatchObject({ configured: true, discountPercent: 20, watches: [{ watchedId: watched, deals: [], checkedAt: null }] });
 
     // Mew-ex se vend 7,60 € : jusqu'à 6,08 € (−20 %). L'annonce NM à 5 € port compris est 34 % dessous ; l'EX (seuil 6,08 €) ne l'est pas assez.

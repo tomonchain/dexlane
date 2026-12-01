@@ -13,13 +13,14 @@ import type { SalesInsights } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { EDITION } from "@/config/edition";
 import { UserAvatar, useMyAvatar } from "./user-avatar";
+import { useBetaFilter } from "@/components/beta";
 
 /** Les écrans rangés derrière « Plus » sur téléphone : ce qu'on ouvre moins souvent que le stock ou les ventes. */
-const SECTIONS: { title: string; items: { href: string; label: string; icon: LucideIcon }[] }[] = [
+const SECTIONS: { title: string; items: { href: string; label: string; icon: LucideIcon; beta?: string }[] }[] = [
   {
     title: "Acheter et analyser",
     items: [
-      { href: "/buying", label: "Achats", icon: ShoppingBasket },
+      { href: "/buying", label: "Achats", icon: ShoppingBasket, beta: "buying" }, // en test (#185)
       { href: "/stats", label: "Statistiques", icon: ChartColumn },
     ],
   },
@@ -73,6 +74,7 @@ export function MoreSheet({ open, onClose }: { open: boolean; onClose: () => voi
     if (open) api.salesInsights(30).then(setSales).catch(() => undefined);
   }, [open, setSales]);
 
+  const visible = useBetaFilter();
   const current = THEMES.find((x) => x.value === (mounted ? theme : "system")) ?? THEMES[2];
   const next = THEMES[(THEMES.indexOf(current) + 1) % THEMES.length]!;
 
@@ -105,7 +107,7 @@ export function MoreSheet({ open, onClose }: { open: boolean; onClose: () => voi
             <section key={section.title} className="mt-5 grid gap-1.5" aria-label={t(section.title)}>
               <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t(section.title)}</h2>
               <div className="grid grid-cols-4 gap-1">
-                {section.items.map((item) => <Tile key={item.href} icon={item.icon} image={item.href === "/account" ? avatar : null} label={t(item.label)} href={item.href} onClick={onClose} />)}
+                {section.items.filter(visible).map((item) => <Tile key={item.href} icon={item.icon} image={item.href === "/account" ? avatar : null} label={t(item.label)} href={item.href} onClick={onClose} />)}
                 {/* Les pages de l'édition (son forfait…) rejoignent la section Application (#140). */}
                 {section.title === "Application" && EDITION.settingsLinks.map((l) => <Tile key={l.href} icon={CreditCard} label={l.label} href={l.href} onClick={onClose} />)}
                 {section.title === "Application" && (
