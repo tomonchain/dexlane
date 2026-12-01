@@ -22,6 +22,12 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+## [0.12.0] — 2026-12-01
+
+Publier ou planifier depuis Mises en ligne, carte par carte ou en groupe, et la photo de profil. L'interface se range :
+les actions d'une vente en haut à droite, les positions dans le Stock, un bouton « + » sur téléphone ; Achats passe
+en accès anticipé. eBay dit à quelle étape une publication échoue.
+
 ### Modifié
 - La page Achats passe en accès anticipé, avec un bandeau « En test » : son entrée (barre latérale, « Plus », recherche)
   et le bouton « Suivre » des fiches n'apparaissent qu'aux comptes en accès anticipé ; ouverte sans, elle explique
@@ -261,7 +267,8 @@ sans facturation (Stripe à venir avec la 1.0).
 - Statistiques des ventes et des mises en vente, notifications push.
 - Serveur MCP pour les agents.
 
-[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.11.0...HEAD
+[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/tomonchain/dexlane/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/tomonchain/dexlane/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/tomonchain/dexlane/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/tomonchain/dexlane/releases/tag/v0.9.0
