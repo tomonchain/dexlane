@@ -1812,10 +1812,15 @@ test("photo au téléphone : la carte est repérée, redressée et recadrée au 
     if (message.text().startsWith("dexlane:")) console.log(`[navigateur] ${message.text()}`);
   });
   await page.goto("/add");
+  // `goto` rend la main avant que l'écran soit hydraté (jusqu'à une seconde sur une machine chargée) : une photo posée
+  // dans cet intervalle sur le champ venu du serveur a été perdue en CI, l'écran restant vide (#174). Le bouton de prise
+  // de vue ne s'active qu'une fois l'écran prêt, comme pour quelqu'un qui le touche.
+  await expect(page.getByRole("button", { name: "Photographier une carte" })).toBeEnabled();
   await page.getByTestId("photo-input").setInputFiles({ name: "carte.png", mimeType: "image/png", buffer: cardPhoto() });
+  const photo = page.getByRole("img", { name: "Photo prise" }).first();
+  await expect(photo, "la photo est prise en compte par l'écran").toBeVisible();
   // `data-crop` suit le recadrage : « pending » pendant le traitement, puis « cropped » ou la raison pour laquelle la photo
   // d'origine est gardée (« opencv-timeout » après 20 s d'attente d'OpenCV, « opencv-failed », « not-found »…).
-  const photo = page.getByRole("img", { name: "Photo prise" }).first();
   await expect(photo).toHaveAttribute("data-crop", /^(?!pending$)/, { timeout: 30_000 });
   expect(await photo.getAttribute("data-crop"), "issue du recadrage").toBe("cropped");
   await expect(page.getByTestId("photo-cropped")).toBeVisible();
