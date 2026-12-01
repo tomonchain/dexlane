@@ -1,7 +1,7 @@
 import type { Db } from "@dexlane/db";
 import { hasBetaAccess } from "@dexlane/insights";
 import { listWatched } from "@dexlane/pricing";
-import webpush from "web-push";
+import * as webpush from "web-push";
 
 /**
  * Notifications sur le téléphone (Web Push). Chaque appareil s'abonne depuis Réglages › Notifications ; les clés qui
