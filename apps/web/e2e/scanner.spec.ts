@@ -1044,6 +1044,23 @@ test("mise en ligne planifiée : image de fin d'annonce, sélection de cartes, r
   await expect(page.getByText("1 mise en ligne annulée")).toBeVisible();
   await expect(schedule).toHaveCount(0);
 
+  // Les cartes prêtes sans planning ont leur onglet : cochées puis publiées tout de suite, sans passer par le stock (#184).
+  await page.getByRole("tab", { name: /^Prêtes/ }).click();
+  const readyRow = page.getByTestId("ready-cards").getByTestId("ready-OF-SWSH3-136-FR-N-PL");
+  await expect(readyRow.getByRole("button", { name: "Planifier" })).toBeVisible();
+  await readyRow.getByRole("checkbox").check();
+  const bar = page.getByTestId("action-bar");
+  await expect(bar).toContainText("1 carte sélectionnée");
+  await bar.getByRole("button", { name: "Publier maintenant" }).click();
+  const publish = page.getByRole("dialog", { name: "Publier maintenant" });
+  await expect(publish.getByTestId("publish-summary")).toContainText("rien n'est publié pour de vrai");
+  await publish.getByRole("button", { name: /^Publier sur / }).click();
+  await expect(publish).toHaveCount(0);
+  await expect(readyRow).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
+  const published = (await (await page.request.get("/api/stock?q=OF-SWSH3-136-FR-N-PL")).json()) as { items: { status: string; planned: unknown }[] };
+  expect(published.items[0]).toMatchObject({ status: "LISTED", planned: null });
+
   // Au calendrier, la carte publiée aujourd'hui apparaît comme publiée.
   await page.getByRole("tab", { name: "Calendrier" }).click();
   await expect(calendar.getByTestId(`calendar-day-${today}`)).toHaveAttribute("aria-label", /\d+ publiées?/);

@@ -4,7 +4,7 @@ import { CalendarClock, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Sen
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { PLAN_ERRORS } from "@/components/schedule-panel";
+import { PLAN_ERRORS, publishError, publishedToast } from "@/components/schedule-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ import { api } from "@/lib/api";
 import { useCachedState } from "@/lib/cache";
 import { dateFormat, formatEuros, formatNumber } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import type { ChannelState, PublicationCalendar, PublicationDay } from "@/lib/types";
+import type { ChannelId, ChannelState, PublicationCalendar, PublicationDay } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const STATUS: Record<PublicationDay["entries"][number]["status"], { label: string; variant: "brand" | "success" | "destructive" | "outline" }> = {
@@ -46,7 +46,8 @@ function shiftMonth(month: string, n: number) {
 
 /**
  * Calendrier des mises en ligne : chaque jour, ce qui est prévu (par canal), ce qui a été publié et ce qui a échoué.
- * Un jour s'ouvre carte par carte : déplacer une carte à un autre jour, l'annuler, replanifier un échec.
+ * Un jour s'ouvre carte par carte : publier une carte tout de suite, la déplacer à un autre jour, l'annuler, replanifier
+ * un échec.
  */
 export function PublicationCalendarView({ channels, onChanged }: { channels: ChannelState[]; onChanged: () => void }) {
   const today = todayParis();
@@ -149,23 +150,38 @@ function DayDetail({ date, today, channelLabel, onClose, onChanged }: {
     void load();
   }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function run(key: string, action: () => Promise<unknown>, done: string) {
+  /** `done` : le message du succès, ou null quand l'action l'affiche elle-même. */
+  async function run(key: string, action: () => Promise<unknown>, done: string | null, error: (e: unknown) => string = (e) => (e as Error).message) {
     setBusy(key);
     try {
       await action();
-      toast.success(done);
+      if (done) toast.success(done);
       setMoving(null);
       await load();
       onChanged();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(error(e));
     } finally {
       setBusy(null);
     }
   }
+  /** Publie tout de suite des mises en ligne prévues, chacune sur son canal (#184). */
+  async function publishNow(entries: PublicationDay["entries"]) {
+    const byChannel = new Map<ChannelId, string[]>();
+    for (const e of entries) byChannel.set(e.channel, [...(byChannel.get(e.channel) ?? []), e.offerId]);
+    for (const [channel, offerIds] of byChannel) {
+      if (offerIds.length === 1) {
+        await api.publishNow({ offerIds, channel });
+        toast.success(t("Publiée sur {channel}", { channel: channelLabel(channel) }));
+      } else {
+        publishedToast(await api.publishNow({ offerIds, channel }));
+      }
+    }
+  }
 
   const title = dateFormat({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(at(date));
-  const due = (data?.entries ?? []).filter((e) => e.status === "PENDING").length;
+  const pending = (data?.entries ?? []).filter((e) => e.status === "PENDING");
+  const due = pending.length;
   return (
     <Modal title={title.charAt(0).toUpperCase() + title.slice(1)} onClose={onClose}>
       <div className="grid gap-3" data-testid="calendar-day">
@@ -176,6 +192,11 @@ function DayDetail({ date, today, channelLabel, onClose, onChanged }: {
             {date <= today && due > 0 && (
               <Button size="sm" className="justify-self-start" disabled={busy !== null} onClick={() => run("run", () => api.runPublications(), t("Mises en ligne du jour lancées"))}>
                 {busy === "run" ? <Spinner /> : <Send />} {t("Publier maintenant les {n} du jour", { n: formatNumber(due) })}
+              </Button>
+            )}
+            {date > today && due > 1 && (
+              <Button size="sm" className="justify-self-start" disabled={busy !== null} onClick={() => run("day", () => publishNow(pending), null, publishError)}>
+                {busy === "day" ? <Spinner /> : <Send />} {t("Publier maintenant ces {n} cartes", { n: formatNumber(due) })}
               </Button>
             )}
             <ul className="grid divide-y">
@@ -204,6 +225,10 @@ function DayDetail({ date, today, channelLabel, onClose, onChanged }: {
                         </form>
                       ) : (
                         <div className="flex flex-wrap gap-2 pl-12">
+                          <Button size="sm" variant="outline" disabled={busy !== null}
+                            onClick={() => run(`publish:${e.id}`, () => publishNow([e]), null, publishError)}>
+                            {busy === `publish:${e.id}` ? <Spinner /> : <Send />} {t("Publier maintenant")}
+                          </Button>
                           <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => setMoving({ id: e.id!, to: e.status === "FAILED" ? today : addDays(date < today ? today : date, 1) })}>
                             <CalendarClock /> {e.status === "FAILED" ? t("Replanifier") : t("Déplacer")}
                           </Button>

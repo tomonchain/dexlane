@@ -228,6 +228,52 @@ export async function runDuePublications(
   return { published, failed, postponed, packsAdded };
 }
 
+const BLOCKING = new Set(["CHANNEL_DISABLED", "CHANNEL_NOT_CONFIGURED", "QUOTA_EXCEEDED"]);
+
+export interface PublishNowResult {
+  published: number;
+  /** Hors quota du forfait gratuit : planifiées au premier jour du mois suivant. */
+  postponed: number;
+  /** Cartes non publiées, avec le motif (prix ou photo manquante, plus de stock, refus du canal…). */
+  failed: { offerId: string; code: string; message: string }[];
+  packsAdded: number;
+}
+
+/**
+ * Publie tout de suite une sélection d'offres sur un canal, planifiées ou non (#184) : une publication planifiée est
+ * alors faite avant son jour. Plusieurs cartes d'un coup, c'est une publication en masse (fonctionnalité du forfait,
+ * quota comme pour la mise en ligne du jour). Une carte qui ne passe pas n'arrête pas les autres.
+ */
+export async function publishNow(
+  sql: Db, live: ChannelAdapters, input: { offerIds: string[]; channel: ChannelId; actor: string },
+): Promise<PublishNowResult> {
+  const offerIds = [...new Set(input.offerIds)];
+  if (offerIds.length > 1) await requireFeature(sql, "bulk", "publication en masse");
+  const batch = offerIds.length > 1 ? await startPublicationBatch(sql) : undefined;
+  const result: PublishNowResult = { published: 0, postponed: 0, failed: [], packsAdded: 0 };
+  for (const offerId of offerIds) {
+    try {
+      await publishListing(sql, live, { offerId, channel: input.channel, actor: input.actor, batch });
+      result.published++;
+    } catch (e) {
+      if (e instanceof DomainError && e.code === "QUOTA_POSTPONED") {
+        await sql`
+          insert into scheduled_publications (offer_id, channel, planned_on, rank) values (${offerId}, ${input.channel}, ${nextQuotaMonth(quotaMonth())}, 0)
+          on conflict (offer_id, channel) where status = 'PENDING' do update set planned_on = excluded.planned_on`;
+        result.postponed++;
+        continue;
+      }
+      // Une seule carte : l'erreur telle quelle, comme depuis la fiche. Un canal coupé ou un quota déjà atteint vaut pour
+      // toute la sélection : refusée d'emblée plutôt que carte par carte.
+      const blocking = e instanceof DomainError && BLOCKING.has(e.code);
+      if (offerIds.length === 1 || (blocking && result.published === 0 && result.postponed === 0 && result.failed.length === 0)) throw e;
+      result.failed.push({ offerId, code: e instanceof DomainError ? e.code : "PUBLISH_FAILED", message: (e as Error).message });
+    }
+  }
+  if (batch?.coverOverage) result.packsAdded = await coverOverage(sql, input.actor);
+  return result;
+}
+
 // ───────────────────────── Calendrier ─────────────────────────
 
 export interface CalendarDay {

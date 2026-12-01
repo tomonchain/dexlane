@@ -7,7 +7,7 @@ import type {
 import type {
   Activity as ActivityRow, CardDetail as CardDetailRow, ChannelId, ChannelMode, ChannelState as ChannelStateRow, ListingBlocker, ListingOffer as ListingOfferRow, ListingSettings,
   EbayAccountOptions, EbaySettings, EbayShippingService,
-  ListingState as ListingStateRow, PhotoStyle, PlanResult, Schedule as ScheduleRow, StockDetail as StockDetailRow, StockFacets, StockPage as StockPageRow, StockRow as StockRowRaw, StockStatus,
+  ListingState as ListingStateRow, PhotoStyle, PlanResult, PublishNowResult, Schedule as ScheduleRow, StockDetail as StockDetailRow, StockFacets, StockPage as StockPageRow, StockRow as StockRowRaw, StockStatus,
 } from "@dexlane/listings";
 import type {
   AlertSettings, Dashboard as DashboardRow, SalesInsights as SalesInsightsRow, OfferPricing as PricingRow, PriceMove as PriceMoveRow, PriceMoves as PriceMovesRow, PricingSettings,
@@ -175,7 +175,7 @@ export type StockDetail = Json<StockDetailRow>;
 export type ScanBatch = Json<ScanBatchRow>;
 export type ScanItem = Json<ScanItemRow>;
 
-export type { PlanResult };
+export type { PlanResult, PublishNowResult };
 export type Schedule = Json<ScheduleRow>;
 export type Activity = Json<ActivityRow>;
 /** Fiche d'une carte : chaque variante avec ses prix sur chaque plateforme et son suivi éventuel. */
