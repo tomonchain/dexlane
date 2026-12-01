@@ -71,7 +71,8 @@ export default function SalePage() {
   const remaining = allocations.filter((a) => a.status === "RESERVED").length;
 
   // En haut à droite : l'étape suivante en bouton principal, les autres actions de cet état dans le menu « Actions ».
-  const shippedActions = delivery.actions(busy);
+  // Remboursée : plus de colis à suivre ni d'avis à demander (#199).
+  const shippedActions = order.refundedAt ? { next: null, menu: [] } : delivery.actions(busy);
   let next: NextStep | null = shippedActions.next;
   const menu: MenuAction[] = [...shippedActions.menu];
   let message: string | undefined;

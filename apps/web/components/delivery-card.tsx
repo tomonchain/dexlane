@@ -153,7 +153,8 @@ export function DeliveryCard({ order, delivery: d }: { order: OrderDetail; deliv
           </p>
         )}
 
-        {delivered && (
+        {/* Une vente remboursée n'a plus d'avis à demander (#199). */}
+        {delivered && !order.refundedAt && (
           <section className="grid gap-3 border-t pt-4" aria-label={t("Demande d'avis")} data-testid="review-panel">
             <h3 className="flex items-center gap-2 text-sm font-semibold"><MessageSquareHeart className="size-4 text-brand" aria-hidden /> {t("Demande d'avis")}</h3>
             {shipment.reviewRequestedAt ? (

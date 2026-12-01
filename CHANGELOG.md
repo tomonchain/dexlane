@@ -22,6 +22,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+### Modifié
+- Vente remboursée : plus d'action de suivi du colis ni de demande d'avis (#199).
+
 ## [0.12.0] — 2026-12-01
 
 Publier ou planifier depuis Mises en ligne, carte par carte ou en groupe, et la photo de profil. L'interface se range :
