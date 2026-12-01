@@ -237,6 +237,18 @@ export const SHELL: Record<string, string> = {
   "Confirmer le nouveau": "Confirm new password",
   "Changer le mot de passe": "Change password",
 
+  // Photo de profil (#189)
+  "Photo de profil": "Profile photo",
+  "Elle remplace l'icône du compte dans le menu, et ton équipe la voit à côté de ton adresse. Recadrée au carré sur son centre.":
+    "It replaces the account icon in the menu, and your team sees it next to your address. Cropped to a square from its center.",
+  "Ajouter une photo": "Add a photo",
+  "Changer la photo": "Change photo",
+  "Photo de profil enregistrée.": "Profile photo saved.",
+  "Photo de profil retirée.": "Profile photo removed.",
+  "Photo trop lourde. Choisis une image plus petite.": "Photo too large. Choose a smaller image.",
+  "Format d'image non pris en charge. Choisis un JPEG, un PNG ou un WebP.": "Unsupported image format. Choose a JPEG, PNG or WebP.",
+  "Aucun stockage de photos n'est configuré sur ce serveur.": "No photo storage is configured on this server.",
+
   // Thème et champ secret
   "Thème": "Theme",
   "Thème {name}": "{name} theme",

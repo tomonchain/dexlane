@@ -14,6 +14,7 @@ import { MORE_PATHS, MoreSheet } from "./more-menu";
 import { ThemeSwitch } from "./theme";
 import { ServiceNotice } from "@/components/service-notice";
 import { EmailNotice } from "@/components/email-notice";
+import { UserAvatar, useMyAvatar } from "./user-avatar";
 
 /** Les quatre destinations. Tout le reste se trouve dans le parcours (ajout, fiche d'une carte) ou dans Réglages. */
 const NAV: { href: string; label: string; short?: string; icon: LucideIcon; match: string[] }[] = [
@@ -92,6 +93,8 @@ export function AppShell({ children, signedIn }: { children: ReactNode; signedIn
   const bare = NO_SHELL.includes(pathname) || (pathname === "/" && !signedIn);
   const navCompact = useCompactOnScroll(pathname);
   const [more, setMore] = useState(false);
+  // La photo de profil remplace l'icône du compte (#189).
+  const avatar = useMyAvatar();
 
   // Première utilisation : tant que l'assistant de démarrage n'a pas été terminé ou passé, il s'ouvre de lui-même. Sauf
   // sur une invitation : la personne qui vient de créer son compte pour rejoindre une équipe ne configure pas le sien.
@@ -154,7 +157,7 @@ export function AppShell({ children, signedIn }: { children: ReactNode; signedIn
             aria-label={t("Compte")}
             className="flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/30"
           >
-            <CircleUserRound className="size-[18px]" aria-hidden />
+            <UserAvatar src={avatar} className="size-6" fallback={<CircleUserRound className="size-[18px]" aria-hidden />} />
           </Link>
         </div>
       </aside>

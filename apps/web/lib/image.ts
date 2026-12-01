@@ -34,6 +34,36 @@ export async function prepareLogo(file: File): Promise<Blob> {
   return blob;
 }
 
+/** Côté de la photo de profil envoyée (#189) : assez pour un écran à haute densité, l'image pèse quelques dizaines de Ko. */
+export const AVATAR_SIZE = 256;
+
+/**
+ * Photo de profil : recadrée au carré sur son centre, ramenée à 256 × 256 px et envoyée en JPEG (fond blanc sous une
+ * image transparente). L'orientation EXIF est appliquée.
+ */
+export async function prepareAvatar(file: Blob): Promise<Blob> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    throw new Error(t("Format d'image non pris en charge. Choisis un JPEG, un PNG ou un WebP."));
+  }
+  const side = Math.min(bitmap.width, bitmap.height);
+  const size = Math.min(AVATAR_SIZE, side);
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, size, size);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+  if (!blob) throw new Error(t("Impossible de préparer la photo."));
+  return blob;
+}
+
 export async function prepareImage(file: Blob): Promise<Blob> {
   let bitmap: ImageBitmap;
   try {

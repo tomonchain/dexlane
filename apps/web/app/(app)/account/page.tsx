@@ -1,11 +1,13 @@
 "use client";
 
-import { Download, LogOut, Mail, ShieldCheck, Trash2, Undo2 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { CircleUserRound, Download, ImagePlus, LogOut, Mail, ShieldCheck, Trash2, Undo2 } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AccountInsights } from "@/components/insights/account-section";
 import { PasswordInput } from "@/components/password-input";
 import { ThemeSwitch } from "@/components/theme";
+import { UserAvatar, setMyAvatar, useMyAvatar } from "@/components/user-avatar";
+import { prepareAvatar } from "@/lib/image";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
@@ -24,6 +26,7 @@ export default function AccountPage() {
   return (
     <Page width="narrow" className="mx-auto w-full">
       <PageHeader back={<BackLink href="/settings">{t("Réglages")}</BackLink>} title={t("Compte")} description={t("Progression, démarrage et récaps ; accès à l'application et préférences de cet appareil.")} />
+      <ProfilePhoto />
       <AccountInsights />
       <ChangeEmail />
       <ChangePassword />
@@ -77,6 +80,86 @@ export default function AccountPage() {
       <YourData />
     </Page>
   );
+}
+
+/**
+ * Photo de profil (#189) : propre à la personne, pas à la boutique. Recadrée au carré et réduite dans le navigateur avant
+ * l'envoi ; elle remplace l'icône du compte dans le menu et s'affiche à côté de son nom pour l'équipe.
+ */
+function ProfilePhoto() {
+  const avatar = useMyAvatar();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<"upload" | "remove" | null>(null);
+
+  async function upload(file: File) {
+    setBusy("upload");
+    try {
+      const { avatar: url } = await api.setAvatar(await prepareAvatar(file));
+      setMyAvatar(url);
+      toast.success(t("Photo de profil enregistrée."));
+    } catch (e) {
+      toast.error(avatarError(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function remove() {
+    setBusy("remove");
+    try {
+      await api.removeAvatar();
+      setMyAvatar(null);
+      toast.success(t("Photo de profil retirée."));
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Card data-testid="profile-photo">
+      <CardContent className="flex flex-wrap items-center gap-4">
+        <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <UserAvatar src={avatar} className="size-16" fallback={<CircleUserRound className="size-8" aria-hidden />} />
+        </span>
+        <div className="grid min-w-48 flex-1 gap-1">
+          <CardTitle>{t("Photo de profil")}</CardTitle>
+          <CardDescription>{t("Elle remplace l'icône du compte dans le menu, et ton équipe la voit à côté de ton adresse. Recadrée au carré sur son centre.")}</CardDescription>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/png,image/webp,image/jpeg"
+            hidden
+            data-testid="avatar-input"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void upload(file);
+            }}
+          />
+          <Button variant="outline" disabled={busy !== null} onClick={() => inputRef.current?.click()} data-testid="avatar-upload">
+            {busy === "upload" ? <Spinner /> : <ImagePlus />} {avatar ? t("Changer la photo") : t("Ajouter une photo")}
+          </Button>
+          {avatar && (
+            <Button variant="ghost" disabled={busy !== null} onClick={() => void remove()} data-testid="avatar-remove">
+              {busy === "remove" ? <Spinner /> : <Trash2 />} {t("Retirer")}
+            </Button>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Message d'un envoi refusé, dans la langue de l'interface. */
+function avatarError(e: unknown): string {
+  if (e instanceof ApiError && e.code === "AVATAR_TOO_LARGE") return t("Photo trop lourde. Choisis une image plus petite.");
+  if (e instanceof ApiError && e.code === "UNSUPPORTED_MEDIA_TYPE") return t("Format d'image non pris en charge. Choisis un JPEG, un PNG ou un WebP.");
+  if (e instanceof ApiError && e.code === "PHOTO_STORAGE_UNAVAILABLE") return t("Aucun stockage de photos n'est configuré sur ce serveur.");
+  return (e as Error).message;
 }
 
 const formatDate = (iso: string) => new Intl.DateTimeFormat(intlLocale(), { day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
