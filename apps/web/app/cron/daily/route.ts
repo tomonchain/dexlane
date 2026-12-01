@@ -59,12 +59,14 @@ export async function GET(req: NextRequest): Promise<Response> {
     const notifications = await run("/api/notifications/digest", accountId);
     accounts.push({ accountId, prices, publications, channels, tracking, reviews, progression, edition, emails, notifications });
   }
+  // Sessions et liens échus, pour toute l'installation (#127).
+  const retention = await run("/api/system/retention");
   // Le rapport anonyme de l'installation : son échec ne fait pas échouer la tâche.
   const telemetry = await run("/api/system/telemetry/send");
-  const ok = accounts.every((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.emails, a.notifications].every((r) => r.status === 200));
+  const ok = retention.status === 200 && accounts.every((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.emails, a.notifications].every((r) => r.status === 200));
   // Le passage, pour la surveillance : combien de comptes, et lesquels ont eu une étape en erreur (sans autre détail).
   const failed = accounts.filter((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.emails, a.notifications].some((r) => r.status !== 200));
   const telemetryOutcome = (telemetry.body as { outcome?: string } | null)?.outcome ?? `HTTP ${telemetry.status}`;
-  await recordCronRun("daily", startedAt, ok, { accounts: accounts.length, failedAccounts: failed.length, telemetry: telemetryOutcome });
-  return Response.json({ accounts, telemetry: telemetry.body }, { status: ok ? 200 : 502 });
+  await recordCronRun("daily", startedAt, ok, { accounts: accounts.length, failedAccounts: failed.length, telemetry: telemetryOutcome, retention: retention.body });
+  return Response.json({ accounts, retention: retention.body, telemetry: telemetry.body }, { status: ok ? 200 : 502 });
 }

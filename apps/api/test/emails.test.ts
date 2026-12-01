@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { localTimeOn } from "@dexlane/email";
 import { testDatabaseUrl, useTestDb } from "@dexlane/db/testing";
 import { createApp } from "../src/app";
+import { apiEdition } from "../src/edition";
 import type { Mail } from "../src/mailer";
 
 /*
@@ -246,6 +247,40 @@ describe("account data", () => {
     expect(mails[0]!.text).toContain("Ton compte Dexlane sera supprimé le ");
     expect(mails[0]!.text).toContain(`Annuler la suppression : ${BASE}/account`);
     expect(scheduled.json.deleted).toBe("scheduled");
+  });
+
+  it("lets the edition close what it holds outside before erasing an account, and postpones the erasure if it cannot (#127)", async () => {
+    const u = await register("ferme@example.com");
+    await req("POST", "/api/account/delete", { body: { password: "un-bon-mot-de-passe", confirm: "SUPPRIMER" }, cookie: u.cookie });
+    await sql`update account_deletions set scheduled_for = now() - interval '1 minute' where account_id = ${u.accountId}`;
+    const original = apiEdition.accountErasing;
+    const seen: string[] = [];
+    try {
+      // L'édition n'arrive pas à clore l'abonnement : rien n'est effacé ni annoncé, et c'est retenté plus tard.
+      apiEdition.accountErasing = async ({ accountId }) => {
+        seen.push(accountId);
+        throw new Error("Stripe ne répond pas");
+      };
+      clock = new Date();
+      expect((await processQueue()).deletions).toBe(0);
+      expect(seen).toEqual([u.accountId]);
+      expect(await sql`select 1 from accounts where id = ${u.accountId}`).toHaveLength(1);
+      expect(subjects()).not.toContain("Ton compte a été supprimé");
+      const [later] = await sql<{ scheduledFor: Date }[]>`select scheduled_for from account_deletions where account_id = ${u.accountId}`;
+      expect(later!.scheduledFor.getTime()).toBeGreaterThan(Date.now() + 50 * 60_000);
+
+      // Une heure plus tard, l'édition y arrive : le compte est effacé, ses données encore lisibles au moment de l'appel.
+      apiEdition.accountErasing = async ({ root, accountId }) => {
+        expect(await root`select 1 from accounts where id = ${accountId}`).toHaveLength(1);
+        seen.push(accountId);
+      };
+      clock = new Date(Date.now() + 2 * 3_600_000);
+      expect((await processQueue()).deletions).toBe(1);
+      expect(seen).toEqual([u.accountId, u.accountId]);
+      expect(await sql`select 1 from accounts where id = ${u.accountId}`).toHaveLength(0);
+    } finally {
+      apiEdition.accountErasing = original;
+    }
   });
 
   it("announces a change of terms to every user, never less than 30 days ahead", async () => {

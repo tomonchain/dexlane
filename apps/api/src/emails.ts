@@ -34,6 +34,8 @@ export interface EmailRoutesDeps {
   exportAccount: (accountId: string, sql: Db) => Promise<unknown>;
   /** Efface un compte, photos comprises. */
   eraseAccount: (accountId: string) => Promise<void>;
+  /** Avant l'effacement, ce que l'édition doit clore (apiEdition.accountErasing, #127) ; une erreur le reporte. */
+  beforeErase: (accountId: string) => Promise<void>;
   /** Vérifie le mot de passe d'un utilisateur. */
   verifyPassword: (userId: string, password: string) => Promise<boolean>;
   /** Ferme toutes les sessions d'un utilisateur, rend son mot de passe inutilisable et lui envoie un lien de réinitialisation. */
@@ -122,15 +124,26 @@ export function registerEmailRoutes(app: Hono<Env>, deps: EmailRoutesDeps): void
 
   async function eraseDueAccounts(now: Date): Promise<number> {
     const due = await root<{ accountId: string }[]>`select account_id from account_deletions where scheduled_for <= ${now} order by scheduled_for limit 5`;
+    let erased = 0;
     for (const { accountId } of due) {
+      try {
+        // D'abord ce que l'édition tient au dehors (un abonnement) : s'il ne se clôt pas, rien n'est effacé ni annoncé,
+        // et l'effacement est retenté une heure plus tard (#127).
+        await deps.beforeErase(accountId);
+      } catch (e) {
+        deps.onError(e);
+        await root`update account_deletions set scheduled_for = ${new Date(now.getTime() + 3_600_000)} where account_id = ${accountId}`;
+        continue;
+      }
       // L'e-mail part avant que l'adresse ne soit effacée ; son échec n'empêche pas l'effacement demandé.
       const owner = await accountOwner(root, accountId);
       if (owner) {
         await emails.sendNow({ template: "account_deleted", key: accountId, accountId, userId: owner.id, vars: { at: now.toISOString() } }).catch(deps.onError);
       }
       await deps.eraseAccount(accountId);
+      erased++;
     }
-    return due.length;
+    return erased;
   }
 
   async function notifyEbayDisconnections(now: Date): Promise<number> {

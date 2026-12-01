@@ -32,6 +32,11 @@ Retiré), avec le numéro de l'issue qu'il traite.
   main depuis sa fiche du stock ; elle n'était plus publiable tant que TCGdex n'avait pas complété ses données
   (migration 0050) (#164).
 
+### Ajouté
+- Conservation des données : chaque nuit, les sessions expirées et les liens de vérification ou de réinitialisation
+  échus sont supprimés ; avant d'effacer un compte, l'édition peut clore ce qu'elle tient au dehors (un abonnement), et
+  l'effacement est reporté d'une heure si elle n'y arrive pas (#127).
+
 ## [0.11.0] — 2026-11-30
 
 Les notifications par e-mail : peu d'e-mails, tous utiles, par catégorie, avec une file d'envoi, la désinscription en

@@ -28,6 +28,7 @@ import { AGENT_TOKEN_PREFIX, createAgentToken, listAgentTokens, revokeAgentToken
 import { activeAccountIds, createAuth, ownerExists, publicBaseUrl, setupOwner, type Auth } from "./better-auth";
 import { createEmails, mailerFromEnv, type Mailer } from "./mailer";
 import { eraseAccountWithPhotos, registerAccountRoutes } from "./account";
+import { registerRetentionRoutes } from "./retention";
 import { describeUserAgent, enqueueQuotaEmail, registerEmailRoutes } from "./emails";
 import { exportAccount } from "./erasure";
 import { evaluateAfterChange, registerInsightsRoutes } from "./insights";
@@ -482,6 +483,7 @@ export function createApp(deps: AppDeps) {
     },
     exportAccount: (accountId, tx) => exportAccount(root, tx, accountId),
     eraseAccount: (accountId) => eraseAccountWithPhotos({ root, removePhoto, onError: deps.onError ?? console.error }, accountId),
+    beforeErase: (accountId) => apiEdition.accountErasing({ root, accountId }),
     // « Ce n'est pas moi » : sessions fermées, mot de passe inutilisable, lien de réinitialisation à l'adresse rétablie.
     lockAndReset: async (userId, email) => {
       const ctx = await auth().$context;
@@ -491,6 +493,9 @@ export function createApp(deps: AppDeps) {
       await auth().api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } });
     },
   });
+
+  // Conservation : sessions et liens échus purgés chaque jour (retention.ts, #127).
+  registerRetentionRoutes(app, { root });
 
   // Surveillance : passages des tâches planifiées, /health et /health/tasks (health.ts, #54).
   registerHealthRoutes(app, { root });

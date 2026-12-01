@@ -118,6 +118,11 @@ export interface ApiEdition {
    * peut le préparer (forfait de départ, période d'essai…). Base sans cloisonnement.
    */
   accountCreated(ctx: { root: Db; accountId: string }): Promise<void>;
+  /**
+   * Juste avant l'effacement d'un compte, ses données encore lisibles (#127) : l'édition clôt ce qu'elle tient au dehors
+   * (un abonnement, par exemple). Une erreur bloque l'effacement, qui sera retenté.
+   */
+  accountErasing(ctx: { root: Db; accountId: string }): Promise<void>;
   /** Clés propres à l'édition que l'administrateur peut saisir dans l'application, en plus de celles du cœur (#137). */
   secrets: SecretDefinition[];
   /** E-mails de l'édition : ses catégories, ses modèles, sa signature, sa ligne d'éditeur (#156). */
@@ -134,6 +139,7 @@ export const apiEdition: ApiEdition = {
   billingPortal: async () => null,
   daily: async () => ({}),
   accountCreated: async () => undefined,
+  accountErasing: async () => undefined,
   secrets: [],
   // Une installation n'a ni facturation ni lettre d'information.
   emails: { categories: [], templates: [], productSignature: null, publisher: null },
