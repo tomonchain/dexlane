@@ -185,6 +185,8 @@ describe("publishing", () => {
 
     const [item] = find("PUT", `/sell/inventory/v1/inventory_item/${o.sku}`);
     expect(item!.headers.get("content-language")).toBe("fr-FR");
+    // Jamais l'« Accept-Language: * » que le fetch de Node met par défaut : eBay le refuse (#175).
+    expect(item!.headers.get("accept-language")).toBe("fr-FR");
     expect(item!.headers.get("authorization")).toBe("Bearer access-1");
     expect(item!.body).toMatchObject({
       availability: { shipToLocationAvailability: { quantity: 2 } },
@@ -202,7 +204,9 @@ describe("publishing", () => {
       pricingSummary: { price: { value: "12.50", currency: "EUR" } },
       listingPolicies: { fulfillmentPolicyId: "F1", paymentPolicyId: "P1", returnPolicyId: "R1" }, merchantLocationKey: "DEXLANE",
     });
-    expect(find("POST", "/sell/inventory/v1/offer/OFFER-1/publish")).toHaveLength(1);
+    const publish = find("POST", "/sell/inventory/v1/offer/OFFER-1/publish");
+    expect(publish).toHaveLength(1);
+    expect(publish[0]!.headers.get("accept-language")).toBe("en-US");
   });
 
   it("revises a listing already online instead of publishing it again", async () => {
