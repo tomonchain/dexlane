@@ -74,11 +74,19 @@ const app = createApp({
 serve(
   {
     // Les e-mails ne partent nulle part : les tests lisent le dernier à /__test/mails. /__test/emails fait passer la file
-    // des e-mails tout de suite (en production, /cron/emails chaque minute).
-    fetch: (req: Request) => {
+    // des e-mails tout de suite (en production, /cron/emails chaque minute). /__test/beta ouvre ou ferme l'accès anticipé
+    // du compte d'installation (fonctionnalités en test, #97), comme le ferait l'administration ou le niveau 3.
+    fetch: async (req: Request) => {
       const path = new URL(req.url).pathname;
       if (path === "/__test/mails") return Response.json(mails);
       if (path === "/__test/emails") return app.request("/api/emails/process", { method: "POST", headers: { Authorization: `Bearer ${E2E_TOKEN}` } });
+      if (path === "/__test/beta" && req.method === "POST") {
+        const { beta } = (await req.json()) as { beta: boolean };
+        await sql`
+          insert into account_progress (account_id, beta) values (owner_account_id(), ${beta})
+          on conflict (account_id) do update set beta = excluded.beta`;
+        return Response.json({ beta });
+      }
       return app.fetch(req);
     },
     hostname: "127.0.0.1", port: E2E_API_PORT,

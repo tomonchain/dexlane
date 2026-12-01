@@ -1,4 +1,5 @@
 import type { Db } from "@dexlane/db";
+import { hasBetaAccess } from "@dexlane/insights";
 import { listWatched } from "@dexlane/pricing";
 import webpush from "web-push";
 
@@ -141,7 +142,8 @@ export async function collectDigest(sql: Db, preferences: NotificationPreference
       from scheduled_publications where done_at > ${since}`;
   const [supplies] = await sql<{ n: number }[]>`
     select count(*)::int as n from supplies where archived_at is null and ordered_at is null and on_hand <= reorder_point`;
-  const watched = preferences.watched ? (await listWatched(sql)).items.filter((w) => w.alerts.includes("TARGET_REACHED")) : [];
+  // Les cartes suivies sont dans Achats, en test (#185) : pas d'alerte pour un compte sans accès anticipé.
+  const watched = preferences.watched && (await hasBetaAccess(sql)) ? (await listWatched(sql)).items.filter((w) => w.alerts.includes("TARGET_REACHED")) : [];
   const reached = watched.map((w) => ({ id: w.id, name: w.card.name, cents: w.cardmarket.lowCents ?? 0 }));
   return {
     since,

@@ -44,6 +44,16 @@ async function login(page: Page) {
   expect((await page.request.put("/api/app-settings", { data: { onboardingDone: true } })).ok()).toBe(true);
 }
 
+/**
+ * Ouvre ou ferme l'accès anticipé du compte (fonctionnalités en test, #97 : Achats…), par l'API de test (e2e/harness.ts).
+ * À appeler avant de charger une page : l'interface le lit une fois par chargement.
+ */
+async function earlyAccess(page: Page, beta: boolean) {
+  expect((await page.request.post(`http://127.0.0.1:${E2E_API_PORT}/__test/beta`, { data: { beta } })).ok()).toBe(true);
+}
+// Chaque parcours part sans accès anticipé, même si le précédent l'a ouvert puis s'est arrêté en route.
+test.afterEach(async ({ page }) => earlyAccess(page, false));
+
 /** Choisit l'emplacement dans la feuille, en le créant s'il n'existe pas encore. */
 async function chooseLocation(page: Page, code: string) {
   const field = page.getByRole("button", { name: "Emplacement", exact: true });
@@ -1465,8 +1475,9 @@ test("page d'accueil : sans session, la connexion, puis « Aujourd'hui » avec c
   await tabs.getByRole("button", { name: "Plus" }).click();
   const more = page.getByTestId("more-sheet");
   await expect(more).toContainText("Ventes et chiffre d'affaires");
-  await more.getByRole("link", { name: "Achats" }).click();
-  await page.waitForURL(/\/buying$/);
+  await expect(more.getByRole("link", { name: "Achats" })).toHaveCount(0); // en test : accès anticipé seulement (#185)
+  await more.getByRole("link", { name: "Statistiques", exact: true }).click();
+  await page.waitForURL(/\/stats$/);
   await expect(more).toHaveCount(0);
   await expect(tabs.getByRole("button", { name: "Plus" })).toHaveAttribute("aria-current", "page");
   await page.goto("/");
@@ -1604,10 +1615,13 @@ test("préparation des envois : liste de prélèvement, bon de livraison et reç
 
 test("achats : suivre une carte avec un prix cible, ses prix sur Cardmarket et TCGplayer, alertes, et bonnes affaires sur les grosses cartes", async ({ page }) => {
   await login(page);
+  await earlyAccess(page, true); // Achats est en test (#185)
   await page.goto("/");
   await page.getByTestId("more-button").click();
   await page.getByTestId("more-sheet").getByRole("link", { name: "Achats" }).click();
   await expect(page.getByRole("heading", { name: "Achats" })).toBeVisible();
+  await expect(page.getByTestId("buying-beta")).toContainText("Achats est en test, ouvert en accès anticipé : la page peut encore changer.");
+  await expect(page.getByTestId("buying-beta")).toContainText("En test");
 
   // Suivre le Dracaufeu du Set de Base (impression illimitée) avec un prix cible de 100 €.
   const rows = page.getByTestId("watched-card");
@@ -1677,6 +1691,7 @@ test("achats : suivre une carte avec un prix cible, ses prix sur Cardmarket et T
 
 test("fiche d'une carte : variantes et prix, tous les exemplaires regroupés quels que soient l'état et la boîte, ventes", async ({ page }) => {
   await login(page);
+  await earlyAccess(page, true); // suivre une variante : Achats, en test (#185)
   // Trois exemplaires du même Fouinar : deux normaux « Mint » dans une boîte, un reverse « Excellent » dans une autre ; un vendu.
   const { candidates } = (await (await page.request.get("/api/catalog/cards?name=fouinar")).json()) as {
     candidates: { catalogCardId: string; variants: { id: string; finish: string }[] }[];
@@ -1734,10 +1749,11 @@ test("langue : l'interface passe en anglais depuis le compte, montants et dates 
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   const tabs = page.getByTestId("mobile-nav");
   for (const name of ["Home", "Stock", "Listings", "Sales"]) await expect(tabs.getByRole("link", { name })).toBeVisible();
-  // « Plus » range les écrans moins fréquents : achats, statistiques, réglages…
+  // « Plus » range les écrans moins fréquents : statistiques, réglages… (Achats, en test, sans accès anticipé : non, #185).
   await tabs.getByRole("button", { name: "More" }).click();
   const more = page.getByTestId("more-sheet");
-  for (const name of ["Buying", "Statistics", "Settings", "Account"]) await expect(more.getByRole("link", { name })).toBeVisible();
+  for (const name of ["Statistics", "Settings", "Account"]) await expect(more.getByRole("link", { name })).toBeVisible();
+  await expect(more.getByRole("link", { name: "Buying" })).toHaveCount(0);
   await more.getByRole("button", { name: "Close" }).click();
   await expect(more).toHaveCount(0);
 
@@ -2161,16 +2177,34 @@ test("progression : carte vendeur, classeur et accès anticipé expliqué, avec 
   const beta = page.getByTestId("beta-access");
   await expect(beta).toContainText("Au niveau 3, ton compte voit les fonctionnalités en test avant les autres.");
   await expect(beta).toContainText("Bonnes affaires eBay");
+  await expect(beta).toContainText("Achats");
 });
 
-test("achats : sans accès anticipé, les bonnes affaires eBay restent cachées et leur API refusée", async ({ page }) => {
+test("achats : sans accès anticipé, la page explique qu'elle est en test, son entrée est cachée et ses API refusées", async ({ page }) => {
   await login(page);
   await page.goto("/buying");
   await expect(page.getByRole("heading", { name: "Achats" })).toBeVisible();
+  // Pas d'erreur : un état vide qui dit pourquoi, et où voir l'accès anticipé.
+  const locked = page.getByTestId("buying-locked");
+  await expect(locked).toContainText("Achats est en test");
+  await expect(locked.getByRole("link", { name: "Voir l'accès anticipé" })).toHaveAttribute("href", "/progress");
+  await expect(page.getByTestId("buying-beta")).toHaveCount(0);
   await expect(page.getByTestId("ebay-deals-settings")).toHaveCount(0);
-  const res = await page.request.get("/api/buying/ebay");
-  expect(res.status()).toBe(403);
-  expect(((await res.json()) as { error: { code: string } }).error.code).toBe("BETA_ONLY");
+  for (const path of ["/api/watchlist", "/api/deals", "/api/buying/ebay"]) {
+    const res = await page.request.get(path);
+    expect(res.status()).toBe(403);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("BETA_ONLY");
+  }
+  // Ni dans « Plus », ni dans la recherche.
+  await page.getByTestId("more-button").click();
+  await expect(page.getByTestId("more-sheet").getByRole("link", { name: "Statistiques", exact: true })).toBeVisible();
+  await expect(page.getByTestId("more-sheet").getByRole("link", { name: "Achats" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByTestId("mobile-corner").getByRole("button", { name: "Rechercher" }).click();
+  await page.getByPlaceholder("Nom de carte, SKU, page…").fill("achats");
+  await expect(page.getByRole("option", { name: /Achats/ })).toHaveCount(0);
+  await page.getByPlaceholder("Nom de carte, SKU, page…").fill("statistiques");
+  await expect(page.getByRole("option", { name: /Statistiques/ })).toHaveCount(1);
 });
 
 test("réglages de l'installation : bandeau d'annonce vu dans l'application, statistiques anonymes lisibles", async ({ page }) => {

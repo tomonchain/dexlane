@@ -1,7 +1,7 @@
 "use client";
 
 import { Command } from "cmdk";
-import { Archive, BookOpen, Boxes, ChartColumn, CreditCard, House, Images, Layers, LifeBuoy, Megaphone, Package, Receipt, ScanLine, Search, Settings, Tags, ShoppingBasket, Users } from "lucide-react";
+import { Archive, BookOpen, Boxes, ChartColumn, CreditCard, House, Images, Layers, LifeBuoy, Megaphone, Package, Receipt, ScanLine, Search, Settings, Tags, ShoppingBasket, Users, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
@@ -11,14 +11,16 @@ import { t } from "@/lib/i18n";
 import type { Position } from "@/lib/types";
 import { Code, Spinner } from "./ui/misc";
 import { EDITION } from "@/config/edition";
+import { useBetaFilter } from "./beta";
 
-export const PAGES = [
+/** Les pages qu'on peut ouvrir ; une page `beta` (fonctionnalité en test, #97) n'est proposée qu'en accès anticipé. */
+export const PAGES: readonly { href: string; label: string; hint: string; icon: LucideIcon; beta?: string }[] = [
   { href: "/", label: "Accueil", hint: "Ce qu'il y a à faire aujourd'hui", icon: House },
   { href: "/stock", label: "Stock", hint: "Toutes les cartes à vendre : prix, annonce, statut", icon: Package },
   { href: "/add", label: "Ajouter une carte", hint: "Photo ou recherche, puis entrée en stock", icon: ScanLine },
   { href: "/scanner/batch", label: "Ajouter un lot d'images", hint: "Importer les images d'un scanner à défilement", icon: Images },
   { href: "/bulk", label: "Ajouter du vrac", hint: "Enregistrer un lot agrégé", icon: Layers },
-  { href: "/buying", label: "Achats", hint: "Cartes suivies, prix cibles, bonnes affaires", icon: ShoppingBasket },
+  { href: "/buying", label: "Achats", hint: "Cartes suivies, prix cibles, bonnes affaires", icon: ShoppingBasket, beta: "buying" },
   { href: "/sales", label: "Ventes", hint: "Vendre, préparer, remettre", icon: Receipt },
   { href: "/settings/shipping", label: "Frais d'envoi", hint: "Affranchissement, sleeve, top-loader, enveloppe", icon: Receipt },
   { href: "/stats", label: "Statistiques", hint: "Ce qui se vend, valeur du stock, variations de cote", icon: ChartColumn },
@@ -33,7 +35,7 @@ export const PAGES = [
   { href: "/settings/team", label: "Équipe", hint: "Inviter les personnes qui travaillent avec toi", icon: Users },
   { href: "/settings/support", label: "Support", hint: "Une question, un bug, une idée : écrire au support", icon: LifeBuoy },
   { href: "/settings", label: "Réglages", hint: "Prix, annonces, emplacements, catalogue, compte", icon: Settings },
-] as const;
+];
 
 const item =
   "flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm outline-none data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground";
@@ -44,6 +46,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Position[]>([]);
   const [searching, setSearching] = useState(false);
+  const visible = useBetaFilter();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -86,7 +89,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
     router.push(href);
   };
   // Les pages de l'édition (son forfait…) s'y ajoutent (#140).
-  const pages = [...PAGES, ...EDITION.settingsLinks.map((l) => ({ ...l, icon: CreditCard }))].filter((p) => !q || `${p.label} ${p.hint} ${t(p.label)} ${t(p.hint)}`.toLowerCase().includes(q.toLowerCase()));
+  const pages = [...PAGES.filter(visible), ...EDITION.settingsLinks.map((l) => ({ ...l, icon: CreditCard }))].filter((p) => !q || `${p.label} ${p.hint} ${t(p.label)} ${t(p.hint)}`.toLowerCase().includes(q.toLowerCase()));
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>

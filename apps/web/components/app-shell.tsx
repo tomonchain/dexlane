@@ -12,16 +12,20 @@ import { CommandMenu } from "./command-menu";
 import { AchievementNotifier } from "./insights/notifier";
 import { MORE_PATHS, MoreSheet } from "./more-menu";
 import { ThemeSwitch } from "./theme";
+import { useBetaFilter } from "@/components/beta";
 import { ServiceNotice } from "@/components/service-notice";
 import { EmailNotice } from "@/components/email-notice";
 import { UserAvatar, useMyAvatar } from "./user-avatar";
 
-/** Les quatre destinations. Tout le reste se trouve dans le parcours (ajout, fiche d'une carte) ou dans Réglages. */
-const NAV: { href: string; label: string; short?: string; icon: LucideIcon; match: string[] }[] = [
+/**
+ * Les destinations. Tout le reste se trouve dans le parcours (ajout, fiche d'une carte) ou dans Réglages. Une entrée
+ * `beta` (fonctionnalité en test, #97) n'apparaît qu'aux comptes en accès anticipé.
+ */
+const NAV: { href: string; label: string; short?: string; icon: LucideIcon; match: string[]; beta?: string }[] = [
   { href: "/", label: "Accueil", icon: House, match: [] },
   { href: "/stock", label: "Stock", icon: Package, match: ["/stock", "/inventory"] },
   { href: "/listings", label: "Mises en ligne", icon: CalendarClock, match: ["/listings"] },
-  { href: "/buying", label: "Achats", icon: ShoppingBasket, match: ["/buying"] },
+  { href: "/buying", label: "Achats", icon: ShoppingBasket, match: ["/buying"], beta: "buying" },
   { href: "/sales", label: "Ventes", icon: Receipt, match: ["/sales"] },
   { href: "/stats", label: "Statistiques", short: "Stats", icon: ChartColumn, match: ["/stats"] },
   { href: "/settings", label: "Réglages", icon: Settings, match: ["/settings", "/pricing", "/locations", "/catalog", "/account", "/lots", "/join"] },
@@ -95,6 +99,7 @@ export function AppShell({ children, signedIn }: { children: ReactNode; signedIn
   const [more, setMore] = useState(false);
   // La photo de profil remplace l'icône du compte (#189).
   const avatar = useMyAvatar(!bare); // sans session, rien à lire
+  const visible = useBetaFilter(!bare); // sans session, rien à lire
 
   // Première utilisation : tant que l'assistant de démarrage n'a pas été terminé ou passé, il s'ouvre de lui-même. Sauf
   // sur une invitation : la personne qui vient de créer son compte pour rejoindre une équipe ne configure pas le sien.
@@ -132,7 +137,7 @@ export function AppShell({ children, signedIn }: { children: ReactNode; signedIn
           </button>
         </div>
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3" aria-label={t("Navigation principale")}>
-          {NAV.map((item) => {
+          {NAV.filter(visible).map((item) => {
             const current = isCurrent(pathname, item);
             return (
               <Link

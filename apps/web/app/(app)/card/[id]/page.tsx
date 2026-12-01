@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { Beta } from "@/components/beta";
 import { OfferPhotos } from "@/components/offer-photos";
 import { PriceHistory } from "@/components/price-history";
 import { PageSkeleton } from "@/components/skeletons";
@@ -98,14 +99,17 @@ function VariantRow({ variant, selected, onChart, onWatch }: { variant: Variant;
         </span>
         <span className="flex items-center gap-1">
           <Button variant={selected ? "secondary" : "outline"} size="sm" onClick={onChart} aria-pressed={selected}>{t("Courbe")}</Button>
-          {variant.watched ? (
-            <Button asChild variant="ghost" size="sm"><Link href="/buying"><Star className="fill-current" /> {t("Suivie")}</Link></Button>
-          ) : (
-            <Button variant="outline" size="sm" disabled={busy} aria-label={t("Suivre {variant}", { variant: variantLabel(variant) })}
-              onClick={async () => { setBusy(true); await onWatch().finally(() => setBusy(false)); }}>
-              {busy ? <Spinner /> : <Star />} {t("Suivre")}
-            </Button>
-          )}
+          {/* Suivre une carte, c'est Achats : en test (#185). */}
+          <Beta feature="buying">
+            {variant.watched ? (
+              <Button asChild variant="ghost" size="sm"><Link href="/buying"><Star className="fill-current" /> {t("Suivie")}</Link></Button>
+            ) : (
+              <Button variant="outline" size="sm" disabled={busy} aria-label={t("Suivre {variant}", { variant: variantLabel(variant) })}
+                onClick={async () => { setBusy(true); await onWatch().finally(() => setBusy(false)); }}>
+                {busy ? <Spinner /> : <Star />} {t("Suivre")}
+              </Button>
+            )}
+          </Beta>
         </span>
       </div>
     </li>
