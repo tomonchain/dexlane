@@ -22,6 +22,11 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+### À faire en mettant à jour
+- Une édition qui lit encore `accounts.plan` ou `accounts.plan_changed_at` doit avoir repris ses forfaits avant la
+  migration 0052, qui retire ces colonnes ; ses propres migrations ne doivent plus y faire référence sur une base
+  neuve (#144).
+
 ### Modifié
 - Vente remboursée : plus d'action de suivi du colis ni de demande d'avis (#199).
 - Planifier toutes les cartes prêtes (Mises en ligne, stock sans sélection) ne prend que celles qui n'ont pas encore
@@ -31,6 +36,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 - Vente eBay : « Envoyer la demande d'avis » envoie le message affiché à l'acheteur par la messagerie eBay et note la
   demande, sans jamais l'envoyer deux fois ; un refus d'eBay est rapporté tel quel et ne note rien. La connexion eBay
   existante suffit. La copie du message reste dans le menu « Actions » ; vente directe inchangée (#201).
+
+### Retiré
+- Colonnes `accounts.plan` et `accounts.plan_changed_at`, plus lues depuis la migration 0048 (migration 0052) (#144).
 
 ## [0.12.0] — 2026-12-01
 
