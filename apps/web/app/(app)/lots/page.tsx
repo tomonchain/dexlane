@@ -9,7 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
-import { Code, EmptyState, Loading, Page, PageHeader, Spinner } from "@/components/ui/misc";
+import { BackLink, Code, EmptyState, Loading, Page, PageHeader, Spinner } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { api } from "@/lib/api";
 import { formatEuros, formatNumber, parseEuros } from "@/lib/format";
@@ -63,6 +63,7 @@ export default function LotsPage() {
   return (
     <Page width="narrow" className="mx-auto w-full">
       <PageHeader
+        back={<BackLink href="/settings">{t("Réglages")}</BackLink>}
         title={t("Lots de vente")}
         description={t("Regroupe tes communes et tes doubles : un lot, une annonce, une seule carte décomptée de ton forfait. Pour en créer un, coche des cartes dans le stock puis « Créer un lot ».")}
         actions={<Button asChild variant="outline"><Link href="/stock">{t("Choisir des cartes")}</Link></Button>}

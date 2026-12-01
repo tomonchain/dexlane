@@ -9,7 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
-import { Code, EmptyState, PageHeader } from "@/components/ui/misc";
+import { BackLink, Code, EmptyState, PageHeader } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { ApiError, api, createKeyring } from "@/lib/api";
@@ -94,6 +94,7 @@ export default function StoragePage() {
   return (
     <div className="grid gap-5">
       <PageHeader
+        back={<BackLink href="/settings">{t("Réglages")}</BackLink>}
         title={t("Rangement")}
         description={t("Où sont les cartes, et d'où elles viennent.")}
         actions={helpReady && helpHidden && <Button variant="ghost" size="sm" onClick={() => setHelpHidden(false)}><CircleHelp /> {t("Aide")}</Button>}

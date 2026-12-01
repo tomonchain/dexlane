@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Bot, CreditCard, LifeBuoy, Package, PackageOpen, Users, BellDot, BellRing, BookOpen, Boxes, ChevronRight, CircleUserRound, Mail, Megaphone, Printer, ScanLine, Sparkles, Store, Tags, type LucideIcon } from "lucide-react";
+import { Archive, Bot, CreditCard, LifeBuoy, Package, Users, BellDot, BellRing, BookOpen, Boxes, ChevronRight, CircleUserRound, Mail, Megaphone, Printer, ScanLine, Sparkles, Store, Tags, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { AdminRow } from "@/components/admin-row";
 import { ExportStockRow } from "@/components/export-stock";
@@ -29,7 +29,6 @@ const SECTIONS: { title: string; items: { href: string; label: string; hint: str
     title: "Expédier",
     items: [
       { href: "/settings/shop", label: "Boutique et documents", hint: "Nom, adresse et mention légale des bons et reçus, format de l'imprimante", icon: Printer },
-      { href: "/stock?section=supplies", label: "Fournitures", hint: "Stock de sleeves, top-loaders et enveloppes, seuils de commande", icon: PackageOpen },
       { href: "/settings/shipping", label: "Frais d'envoi", hint: "Affranchissement, sleeve, top-loader, enveloppe : déduits de la marge", icon: Mail },
     ],
   },
