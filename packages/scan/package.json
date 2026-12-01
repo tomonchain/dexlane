@@ -13,7 +13,7 @@
     "bench": "tsx src/bench-cli.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.8.0",
+    "@anthropic-ai/sdk": "^1.14.0",
     "@dexlane/catalog": "workspace:*",
     "@dexlane/db": "workspace:*",
     "@dexlane/inventory": "workspace:*",
