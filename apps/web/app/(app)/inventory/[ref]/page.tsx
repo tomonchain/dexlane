@@ -101,7 +101,7 @@ export default function PositionPage() {
   }, [ref]);
   useEffect(load, [load]);
 
-  const back = <BackLink href="/inventory">{t("Inventaire")}</BackLink>;
+  const back = <BackLink href="/stock?section=positions">{t("Stock")}</BackLink>;
 
   if (notFound) {
     return (

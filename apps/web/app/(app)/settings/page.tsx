@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Bot, CreditCard, LifeBuoy, Package, Users, BellDot, BellRing, BookOpen, Boxes, ChevronRight, CircleUserRound, Mail, Megaphone, Printer, ScanLine, Sparkles, Store, Tags, type LucideIcon } from "lucide-react";
+import { Archive, Bot, CreditCard, LifeBuoy, Package, Users, BellDot, BellRing, BookOpen, ChevronRight, CircleUserRound, Mail, Megaphone, Printer, ScanLine, Sparkles, Store, Tags, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { AdminRow } from "@/components/admin-row";
 import { ExportStockRow } from "@/components/export-stock";
@@ -37,7 +37,6 @@ const SECTIONS: { title: string; items: { href: string; label: string; hint: str
     items: [
       { href: "/settings/intake", label: "Saisie des cartes", hint: "Scanner à défilement, appareil photo ou fichiers", icon: ScanLine },
       { href: "/locations", label: "Emplacements", hint: "Boîtes, classeurs, lots d'acquisition", icon: Archive },
-      { href: "/inventory", label: "Positions physiques", hint: "Chaque position par code, pour retrouver ou corriger un exemplaire", icon: Boxes },
     ],
   },
   {

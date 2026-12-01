@@ -33,6 +33,7 @@ import { composeMissingVisuals } from "@/lib/visuals";
 import { exportStockCsv } from "@/lib/export";
 import { InspectorSkeleton, StockRowsSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
+import { StockPositions } from "@/components/stock-positions";
 import { StockTabs, stockCategory } from "@/components/stock-tabs";
 import { SuppliesView } from "@/components/supplies";
 import { MovementsView, RecentMovements } from "@/components/stock-movements";
@@ -323,7 +324,7 @@ export default function StockPage() {
   );
 }
 
-/** Le stock en trois rubriques : les cartes, les fournitures d'expédition, et le journal des mouvements. */
+/** Le stock en quatre rubriques : les cartes, leurs positions physiques, les fournitures d'expédition, et le journal des mouvements. */
 function StockSections() {
   const params = useSearchParams();
   const category = stockCategory(params.get("section"));
@@ -339,6 +340,21 @@ function StockSections() {
           <>
             <PageHeader title={t("Stock")} meta={meta} actions={actions} />
             <StockTabs current="supplies" badges={{ supplies: badge }} />
+          </>
+        )} />
+      </Page>
+    );
+  }
+  if (category === "positions") {
+    // Le lien « Voir le contenu » d'un emplacement arrive ici filtré (« ?location=BOX-03 ») : un autre emplacement
+    // demandé repart d'un filtre neuf.
+    const location = params.get("location") ?? "";
+    return (
+      <Page className="gap-4">
+        <StockPositions key={location} initialLocation={location} header={(meta) => (
+          <>
+            <PageHeader title={t("Stock")} meta={meta} description={t("Chaque ligne est une position physique : une carte (ou un lot) à un emplacement.")} />
+            {tabs}
           </>
         )} />
       </Page>

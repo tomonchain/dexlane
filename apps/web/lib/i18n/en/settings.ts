@@ -22,8 +22,6 @@ export const SETTINGS: Record<string, string> = {
   "Saisie des cartes": "Card intake",
   "Scanner à défilement, appareil photo ou fichiers": "Sheet-fed scanner, camera or files",
   "Boîtes, classeurs, lots d'acquisition": "Boxes, binders, purchase lots",
-  "Positions physiques": "Physical positions",
-  "Chaque position par code, pour retrouver ou corriger un exemplaire": "Every position by code, to find or fix a copy",
   "Séries importées et cotations": "Imported sets and market prices",
   "Assistant de démarrage": "Setup assistant",
   "Revoir les étapes : mode de scan, séries, emplacements, prix, canaux": "Go through the steps again: scan mode, sets, locations, prices, channels",

@@ -168,7 +168,7 @@ export default function StoragePage() {
                         <span className="flex size-8 items-center justify-center text-muted-foreground/40" aria-hidden>{n.depth > 0 ? "└" : "·"}</span>
                       )}
                     </span>
-                    <Link href={`/inventory?location=${encodeURIComponent(n.code)}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-2 pr-1 text-sm outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/30" title={t("Voir le contenu de {code}", { code: n.code })}>
+                    <Link href={`/stock?section=positions&location=${encodeURIComponent(n.code)}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-2 pr-1 text-sm outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/30" title={t("Voir le contenu de {code}", { code: n.code })}>
                       <span className="min-w-0 flex-1">
                         <Code className={cn("block truncate", n.depth === 0 && "font-semibold")}>{n.depth === 0 ? n.code : n.name}</Code>
                         {n.description && <span className="block truncate text-xs text-muted-foreground">{n.description}</span>}
@@ -183,7 +183,7 @@ export default function StoragePage() {
                       <DropdownMenu.Portal>
                         <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-56 rounded-xl border bg-popover p-1 text-sm text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95">
                           {[
-                            { icon: PackageSearch, label: t("Voir le contenu"), href: `/inventory?location=${encodeURIComponent(n.code)}` },
+                            { icon: PackageSearch, label: t("Voir le contenu"), href: `/stock?section=positions&location=${encodeURIComponent(n.code)}` },
                             { icon: FolderPlus, label: t("Ajouter des sous-emplacements"), onSelect: () => setModal({ kind: "location", parent: n.code }), disabled: n.depth >= 4 },
                             { icon: Pencil, label: t("Modifier la description"), onSelect: () => setModal({ kind: "describe", location: n }) },
                           ].map((item) => (
