@@ -49,7 +49,7 @@ import { HttpError, errorBody, idempotent, parse, parseJsonBody, secretEquals, s
 import {
   cancelPublications, getPublicationCalendar, getPublicationDay, reschedulePublication, endListing, getActivity, getCardDetail, getListingSettings, getSchedule, getStockDetail, listChannels, listStock, stockFacets, planPublications, publishNow, queuePublications, runDuePublications, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder,
   syncChannels, syncPrices, syncQuantities, stockSuggestions, hasFeature, requireFeature, useEntitlements, type EntitlementsSource, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
-  EBAY_MARKETPLACES, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbaySettings, missingEbaySettings,
+  EBAY_MARKETPLACES, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbaySettings, missingEbaySettings, sendReviewRequest,
   saveEbaySettings, ebayAppKeysFromEnv, ebayPublicKeys, type EbayClient, EbayBrowse, browseConfigFromEnv, type EbayMarketplaceId,
 } from "@dexlane/listings";
 import type { Env } from "./env";
@@ -1506,6 +1506,13 @@ export function createApp(deps: AppDeps) {
     const orderId = parse(s.orderId, c.req.param("id"));
     await markReviewRequested(sql, orderId, (await parseJsonBody(c, s.reviewBody)).requested);
     return c.json(await getOrderDetail(sql, orderId));
+  });
+  /** Envoie la demande d'avis par la messagerie du canal (eBay) et la note faite ; jamais deux fois (#201). */
+  app.post("/api/orders/:id/review-request", async (c) => {
+    const orderId = parse(s.orderId, c.req.param("id"));
+    const { message, subject } = await parseJsonBody(c, s.reviewRequestBody);
+    const { simulated } = await sendReviewRequest(sql, live, { orderId, message, subject: subject ?? "Votre commande", actor: c.var.actor });
+    return c.json({ ...(await getOrderDetail(sql, orderId)), reviewRequest: { simulated } });
   });
 
   /** Remboursement complet d'une vente déjà remise : elle ne compte plus (statistiques, niveau). */

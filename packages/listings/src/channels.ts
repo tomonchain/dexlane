@@ -69,6 +69,19 @@ export interface ChannelAdapter {
   fetchOrderUpdates?(since: Date | null): Promise<ChannelOrderUpdate[]>;
   /** Le connecteur peut-il servir (compte connecté, réglages faits) ? Sans cette méthode : toujours. */
   status?(): Promise<{ ready: boolean; reason?: string }>;
+  /**
+   * Écrit à l'acheteur d'une commande par la messagerie du canal (demande d'avis, #201). Facultatif : un canal sans
+   * cette méthode ne sait pas écrire à l'acheteur.
+   */
+  messageBuyer?(input: BuyerMessage): Promise<void>;
+}
+
+/** Message à l'acheteur d'une commande de canal, en texte brut. */
+export interface BuyerMessage {
+  /** Référence de la commande sur le canal. */
+  orderExternalId: string;
+  subject: string;
+  body: string;
 }
 /** Connecteurs réels disponibles (identifiants configurés). */
 export type ChannelAdapters = Partial<Record<ChannelId, ChannelAdapter>>;
@@ -79,6 +92,7 @@ export const simulationAdapter = (channel: ChannelId): ChannelAdapter => ({
   setQuantity: async () => undefined,
   end: async () => undefined,
   fetchOrders: async () => [],
+  messageBuyer: async () => undefined,
 });
 
 export interface ChannelState {

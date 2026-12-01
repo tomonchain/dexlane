@@ -7,3 +7,4 @@ export * from "./activity";
 export * from "./card";
 export * from "./ebay";
 export * from "./quota";
+export * from "./review";

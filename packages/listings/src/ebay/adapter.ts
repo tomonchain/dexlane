@@ -1,7 +1,7 @@
 import type { Db } from "@dexlane/db";
 import type { CardCondition, ShippingMode } from "@dexlane/inventory";
 import { DomainError } from "@dexlane/shared";
-import type { ChannelAdapter, ChannelOrder, ChannelOrderUpdate, PublishInput } from "../channels";
+import type { BuyerMessage, ChannelAdapter, ChannelOrder, ChannelOrderUpdate, PublishInput } from "../channels";
 import { describeErrors, type EbayClient, type EbayErrorDetail } from "./api";
 import { buildAspects, categoryAspects, missingAspects } from "./aspects";
 import { EBAY_MARKETPLACES, getEbaySettings, missingEbaySettings, type EbaySettings } from "./setup";
@@ -229,7 +229,38 @@ export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
       }
       return updates;
     },
+
+    async messageBuyer(message) {
+      if (!(await client.account())) throw new DomainError("EBAY_NOT_CONNECTED", "aucun compte eBay n'est connecté : connectez-le dans Réglages › Canaux de vente");
+      const settings = await getEbaySettings(sql);
+      // La commande telle qu'eBay la connaît : le pseudo de l'acheteur et le numéro de l'annonce vendue (ItemID). Ni l'un
+      // ni l'autre n'est gardé à l'import, et l'annonce a pu être remise en ligne sous un autre numéro depuis.
+      const order = await client.request<EbayOrder>("GET", `/sell/fulfillment/v1/order/${encodeURIComponent(message.orderExternalId)}`, { step: "lecture de la commande" });
+      await client.trading("AddMemberMessageAAQToPartner", EBAY_MARKETPLACES[settings.marketplaceId].siteId, buyerMessageXml(order, message));
+    },
   };
+}
+
+/** Limites d'un message à l'acheteur sur eBay (AddMemberMessageAAQToPartner) : texte brut, 2 000 caractères. */
+export const EBAY_MESSAGE_MAX_LENGTH = 2000;
+export const EBAY_SUBJECT_MAX_LENGTH = 100;
+
+const xmlText = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * Corps de l'appel Trading `AddMemberMessageAAQToPartner` : message du vendeur à l'acheteur d'une commande (possible
+ * jusqu'à 90 jours après la vente), rattaché à une annonce vendue. `CustomizedSubject` : eBay garde notre objet, sans
+ * l'en-tête « Ce membre a une question ». Une copie part au vendeur.
+ */
+export function buyerMessageXml(order: EbayOrder, message: Pick<BuyerMessage, "subject" | "body">): string {
+  const buyer = order.buyer?.username?.trim();
+  // Une ligne publiée par Dexlane de préférence, sinon la première : les annonces d'une commande ont le même acheteur.
+  const line = order.lineItems?.find((l) => l.sku && l.legacyItemId) ?? order.lineItems?.find((l) => l.legacyItemId);
+  if (!buyer || !line?.legacyItemId) throw new DomainError("EBAY_REJECTED", "eBay : la commande ne donne pas l'acheteur ou l'annonce vendue");
+  const body = message.body.trim().slice(0, EBAY_MESSAGE_MAX_LENGTH);
+  const subject = message.subject.trim().slice(0, EBAY_SUBJECT_MAX_LENGTH);
+  return `<ItemID>${xmlText(line.legacyItemId)}</ItemID><MemberMessage><Body>${xmlText(body)}</Body><EmailCopyToSender>true</EmailCopyToSender>`
+    + `<QuestionType>CustomizedSubject</QuestionType><RecipientID>${xmlText(buyer)}</RecipientID><Subject>${xmlText(subject)}</Subject></MemberMessage>`;
 }
 
 /** Ce qu'une commande eBay dit de ses frais, de son remboursement et de son annulation ; null si elle n'est pas de Dexlane. */
@@ -259,6 +290,8 @@ export interface EbayOrder {
   fulfillmentStartInstructions?: { shippingStep?: { shippingServiceCode?: string; shipTo?: { fullName?: string; contactAddress?: EbayAddress } } }[];
   lineItems?: {
     lineItemId: string;
+    /** Numéro de l'annonce vendue (l'ItemID des API Trading). */
+    legacyItemId?: string;
     sku?: string;
     quantity: number;
     lineItemCost?: EbayAmount;

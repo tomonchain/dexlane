@@ -269,7 +269,10 @@ export class EbayClient {
     }
   }
 
-  /** Appel à l'ancienne API Trading (XML), pour ce que les API REST n'exposent pas (liste des services d'envoi). */
+  /**
+   * Appel à l'ancienne API Trading (XML), pour ce que les API REST n'exposent pas (liste des services d'envoi, message à
+   * l'acheteur). Elle n'a pas de portées OAuth : le jeton d'accès du compte vendeur suffit.
+   */
   async trading(call: string, siteId: number, xmlBody: string): Promise<string> {
     const res = await this.fetcher(`${this.hosts.api}/ws/api.dll`, {
       method: "POST",
@@ -285,8 +288,19 @@ export class EbayClient {
     });
     const xml = await res.text();
     if (!res.ok || /<Ack>Failure<\/Ack>/.test(xml)) {
-      const message = /<LongMessage>([^<]*)<\/LongMessage>/.exec(xml)?.[1] ?? `HTTP ${res.status}`;
-      throw new DomainError("EBAY_REJECTED", `eBay : ${message}`);
+      // Les erreurs bloquantes d'abord (une réponse peut aussi porter des avertissements), avec leur numéro.
+      const errors = [...xml.matchAll(/<Errors>([\s\S]*?)<\/Errors>/g)].map((m) => ({
+        code: /<ErrorCode>([^<]*)<\/ErrorCode>/.exec(m[1]!)?.[1],
+        message: xmlDecode(/<LongMessage>([^<]*)<\/LongMessage>/.exec(m[1]!)?.[1] ?? /<ShortMessage>([^<]*)<\/ShortMessage>/.exec(m[1]!)?.[1] ?? ""),
+        severity: /<SeverityCode>([^<]*)<\/SeverityCode>/.exec(m[1]!)?.[1],
+      }));
+      const blocking = errors.filter((e) => e.severity !== "Warning" && e.message);
+      const shown = blocking.length > 0 ? blocking : errors.filter((e) => e.message);
+      console.warn(`[ebay] ${call} → HTTP ${res.status}`, JSON.stringify(shown.map(({ code, message }) => ({ code, message }))));
+      if (res.status >= 500 && shown.length === 0) throw new DomainError("EBAY_UNAVAILABLE", `eBay ne répond pas (HTTP ${res.status}) : réessayez plus tard`);
+      const codes = [...new Set(shown.map((e) => e.code).filter(Boolean))];
+      const message = [...new Set(shown.map((e) => e.message.trim()))].join(" ; ") || `HTTP ${res.status}`;
+      throw new DomainError("EBAY_REJECTED", `eBay : ${message}${codes.length > 0 ? ` (erreur ${codes.join(", ")})` : ""}`, { status: res.status, codes });
     }
     return xml;
   }
@@ -296,5 +310,10 @@ export class EbayClient {
 export function describeErrors(errors: EbayErrorDetail[]): string {
   return [...new Set(errors.map((e) => (e.longMessage || e.message || "").trim()).filter(Boolean))].join(" ; ");
 }
+
+/** Texte d'un élément XML de l'API Trading, entités décodées. */
+const xmlDecode = (s: string) => s
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'")
+  .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n))).replace(/&amp;/g, "&");
 
 const expiry = (seconds: number | undefined) => (seconds ? new Date(Date.now() + seconds * 1000) : null);
