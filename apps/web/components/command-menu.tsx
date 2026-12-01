@@ -23,7 +23,7 @@ export const PAGES = [
   { href: "/settings/shipping", label: "Frais d'envoi", hint: "Affranchissement, sleeve, top-loader, enveloppe", icon: Receipt },
   { href: "/stats", label: "Statistiques", hint: "Ce qui se vend, valeur du stock, variations de cote", icon: ChartColumn },
   { href: "/listings", label: "Mises en ligne", hint: "Planning de publication sur eBay et CardTrader", icon: Megaphone },
-  { href: "/inventory", label: "Positions", hint: "Chaque position physique, par code et emplacement", icon: Boxes },
+  { href: "/stock?section=positions", label: "Positions", hint: "Chaque position physique, par code et emplacement", icon: Boxes },
   { href: "/pricing", label: "Règles de prix", hint: "File de revue et règles de calcul", icon: Tags },
   { href: "/settings/listing", label: "Modèle d'annonce et photos", hint: "Titre, description, fond des photos, image de fin", icon: Megaphone },
   { href: "/settings/channels", label: "Canaux de vente", hint: "eBay, CardTrader : simulation ou réel", icon: Megaphone },

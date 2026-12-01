@@ -72,7 +72,7 @@ const errorBanner = (page: Page) => page.locator('[data-slot="alert"][data-varia
 
 test("première utilisation : l'assistant crée le compte, la boutique, règle le scan, importe une série, crée les emplacements, les envois et la stratégie de prix", async ({ page }) => {
   test.setTimeout(60_000);
-  await page.goto("/inventory");
+  await page.goto("/stock?section=positions");
   await page.waitForURL(/\/welcome$/);
   await expect(page.getByRole("heading", { name: "Crée ton compte" })).toBeVisible();
 
@@ -142,8 +142,9 @@ test("première utilisation : l'assistant crée le compte, la boutique, règle l
   await page.request.put("/api/shipping-costs", { data: { postage: { LETTER_UNTRACKED: null, LETTER_TRACKED: null, PARCEL_TRACKED: null }, supplies: (await json("/api/shipping-costs")).supplies } });
   await page.request.put("/api/app-settings", { data: { seller: { name: "", address: "", legal: "" } } });
   await page.request.put("/api/pricing/settings", { data: { ...(await json("/api/pricing/settings")), strategy: "BALANCED" } });
-  await page.goto("/inventory");
-  await expect(page.getByRole("heading", { name: "Inventaire" })).toBeVisible();
+  await page.goto("/stock?section=positions");
+  await expect(page.getByRole("heading", { name: "Stock" })).toBeVisible();
+  await expect(page.getByTestId("stock-tabs").getByRole("link", { name: "Positions" })).toHaveAttribute("aria-current", "page");
 
   // Déconnexion depuis le compte, puis retour par l'adresse e-mail et le mot de passe.
   await page.getByTestId("more-button").click();
@@ -203,7 +204,10 @@ test("photo lisible : la carte entre en stock et se retrouve dans l'inventaire",
   expect(sku).toMatch(/^SI-\d{6}$/);
   await expect(page.getByText("OF-SWSH3-136-FR-R-NM")).toBeVisible();
 
+  // L'ancienne adresse des positions mène à la rubrique du stock, filtre d'emplacement compris (#188).
   await page.goto("/inventory?location=BOX-A");
+  await page.waitForURL(/\/stock\?section=positions&location=BOX-A$/);
+  await expect(page.getByLabel("Emplacement", { exact: true })).toHaveValue("BOX-A");
   await expect(page.getByRole("status").filter({ hasText: "position" })).toHaveText("1 position");
   await page.getByRole("link", { name: /Fouinar/ }).click();
   await expect(onHand(page)).toHaveText("2");
@@ -410,7 +414,7 @@ test("prix : estimation à la saisie, prix posé à l'entrée, décision manuell
   await expect(offer).toContainText("2,50 €");
   await expect(offer).toContainText("Lot");
 
-  await page.goto("/inventory?location=BOX-P");
+  await page.goto("/stock?section=positions&location=BOX-P");
   await page.getByRole("link", { name: /Fouinar/ }).click();
   const pricing = page.getByTestId("offer-pricing");
   await expect(pricing).toContainText("2,50 €");
@@ -500,7 +504,7 @@ test("ventes : vente directe réservée, prélevée par code, emballée, dépos�
   await expect(page.getByRole("button", { name: "Annuler la vente" })).toHaveCount(0);
 
   // Le stock physique a baissé, la vente figure dans les ventes remises.
-  await page.goto("/inventory?location=BOX-V");
+  await page.goto("/stock?section=positions&location=BOX-V");
   await page.getByRole("link", { name: /Fouinar/ }).click();
   await expect(onHand(page)).toHaveText("1");
   await page.goto("/sales");

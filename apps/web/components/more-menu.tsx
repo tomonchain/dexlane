@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, BookOpen, Boxes, ChartColumn, CircleUserRound, CreditCard, Monitor, Moon, Package, Settings, ShoppingBasket, Sun, Tags, X, type LucideIcon } from "lucide-react";
+import { Archive, BookOpen, ChartColumn, CircleUserRound, CreditCard, Monitor, Moon, Package, Settings, ShoppingBasket, Sun, Tags, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { Dialog } from "radix-ui";
@@ -28,7 +28,6 @@ const SECTIONS: { title: string; items: { href: string; label: string; icon: Luc
       { href: "/catalog", label: "Catalogue", icon: BookOpen },
       { href: "/locations", label: "Emplacements", icon: Archive },
       { href: "/lots", label: "Lots de vente", icon: Package },
-      { href: "/inventory", label: "Positions", icon: Boxes },
       { href: "/pricing", label: "Règles de prix", icon: Tags },
     ],
   },
@@ -42,7 +41,7 @@ const SECTIONS: { title: string; items: { href: string; label: string; icon: Luc
 ];
 
 /** Préfixes des écrans de « Plus » : l'onglet est surligné quand l'un d'eux est ouvert. */
-export const MORE_PATHS = ["/buying", "/stats", "/catalog", "/locations", "/inventory", "/pricing", "/settings", "/account"];
+export const MORE_PATHS = ["/buying", "/stats", "/catalog", "/locations", "/pricing", "/settings", "/account"];
 
 const THEMES = [
   { value: "light", label: "Clair", icon: Sun },

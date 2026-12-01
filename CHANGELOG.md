@@ -23,6 +23,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Modifié
+- Les positions physiques sont un onglet du Stock (« Positions ») et non plus une page de Réglages ; l'ancienne adresse
+  /inventory y mène, filtre d'emplacement compris (#188).
 - Réglages : Règles de prix, Lots de vente et Rangement ont un retour vers Réglages dans leur en-tête ; l'entrée
   « Fournitures », qui renvoyait au stock, quitte Réglages (elle reste dans Stock › Fournitures) (#187).
 - Téléphone : « Ajouter des cartes » devient un bouton rond « + » en haut à droite de l'accueil et du stock, à côté de
