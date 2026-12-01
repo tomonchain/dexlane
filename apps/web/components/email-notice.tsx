@@ -17,7 +17,7 @@ export function EmailNotice() {
   }, []);
   if (!invalid) return null;
   return (
-    <Alert variant="warning" className="mb-4 max-lg:mr-12" data-testid="email-notice">
+    <Alert variant="warning" className="mb-4 max-lg:mr-12 max-lg:[[data-corner-add]_&]:mr-24" data-testid="email-notice">
       {t("Ton adresse e-mail ne reçoit plus nos e-mails : ta messagerie les refuse. Tu ne serais prévenu ni d'une connexion inhabituelle, ni d'une coupure avec eBay.")}{" "}
       <Link href="/account" className="font-medium underline underline-offset-2">{t("Corriger mon adresse")}</Link>
     </Alert>
