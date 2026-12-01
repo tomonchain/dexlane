@@ -225,19 +225,21 @@ export class EbayClient {
 
   /**
    * Appel REST au nom du compte vendeur. Renvoie le corps JSON (null pour une réponse vide), ou `undefined` pour un
-   * 404 quand `allowNotFound` est demandé. Un jeton refusé est renouvelé une fois.
+   * 404 quand `allowNotFound` est demandé. Un jeton refusé est renouvelé une fois. `language` : langue du site visé
+   * (fr-FR pour eBay.fr), à donner pour tout appel lié à un site. `step` nomme l'étape dans le message d'un refus.
    */
   async request<T>(
     method: string,
     path: string,
-    opts: { body?: unknown; language?: string; allowNotFound?: boolean; host?: "api" | "apiz" } = {},
+    opts: { body?: unknown; language?: string; allowNotFound?: boolean; host?: "api" | "apiz"; step?: string } = {},
   ): Promise<T> {
     for (let attempt = 1; ; attempt++) {
       const headers: Record<string, string> = { Authorization: `Bearer ${await this.accessToken(attempt > 1)}`, Accept: "application/json" };
       if (opts.body !== undefined) headers["Content-Type"] = "application/json";
       // Langue du contenu envoyé (titres, descriptions) : exigée par l'API Inventory.
-      if (opts.language) headers["Content-Language"] = opts.language;
-      // Sans cet en-tête, le fetch de Node envoie « Accept-Language: * », que l'API Inventory refuse (#175).
+      if (opts.language && opts.body !== undefined) headers["Content-Language"] = opts.language;
+      // Sans cet en-tête, le fetch de Node envoie « Accept-Language: * », que l'API Inventory refuse (#175) ; celle du
+      // site pour tout appel qui en dépend, pour ne pas mêler deux langues autour d'une même annonce (#181).
       headers["Accept-Language"] = opts.language ?? "en-US";
       const res = await this.fetcher(`${this.hosts[opts.host ?? "api"]}${path}`, {
         method,
@@ -256,8 +258,14 @@ export class EbayClient {
       if (res.ok) return body as T;
       if (res.status === 404 && opts.allowNotFound) return undefined as T;
       const errors = ((body as { errors?: EbayErrorDetail[] } | null)?.errors ?? []).slice(0, 5);
-      if (res.status >= 500 && errors.length === 0) throw new DomainError("EBAY_UNAVAILABLE", `eBay ne répond pas (HTTP ${res.status}) : réessayez plus tard`);
-      throw new DomainError("EBAY_REJECTED", `eBay : ${describeErrors(errors) || `HTTP ${res.status}`}`, { status: res.status, errors });
+      // Le détail d'eBay (numéros d'erreur, paramètres, identifiant de requête) dans les journaux du serveur : une erreur
+      // générique comme 25001 ne s'explique qu'avec lui (#181). Jamais le jeton ni le corps envoyé.
+      console.warn(`[ebay] ${method} ${path.split("?")[0]} → HTTP ${res.status} (rlogid ${res.headers.get("rlogid") ?? "?"})`, JSON.stringify(errors));
+      const where = opts.step ? `eBay (${opts.step})` : "eBay";
+      if (res.status >= 500 && errors.length === 0) throw new DomainError("EBAY_UNAVAILABLE", `${where} ne répond pas (HTTP ${res.status}) : réessayez plus tard`);
+      const ids = [...new Set(errors.map((e) => e.errorId).filter((id) => id !== undefined))];
+      throw new DomainError("EBAY_REJECTED", `${where} : ${describeErrors(errors) || `HTTP ${res.status}`}${ids.length > 0 ? ` (erreur ${ids.join(", ")})` : ""}`,
+        { status: res.status, errors });
     }
   }
 
