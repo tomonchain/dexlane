@@ -20,13 +20,36 @@ const DETECT_EDGE = 900;
 const OUTPUT_HEIGHT = 1400;
 
 /*
+ * OpenCV.js est servi tel que publié (13 Mo, wasm compris), comme ressource statique : le regrouper avec le reste du
+ * code le gonflait à 24,5 Mo, le bundler réécrivant en séquences d'échappement le wasm qu'il contient (#178).
+ * `new URL(…, import.meta.url)` fait copier le fichier au build sous un nom haché, donc mis en cache pour de bon.
+ */
+const OPENCV_URL = new URL("@techstark/opencv-js/dist/opencv.js", import.meta.url).href;
+
+/** Charge un script classique ; OpenCV.js s'y déclare dans `globalThis.cv`. */
+function loadScript(src: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      script.remove();
+      reject(new Error(`chargement de ${src} impossible`));
+    };
+    document.head.appendChild(script);
+  });
+}
+
+/*
  * Le module OpenCV est un objet « thenable » (Emscripten) : le rendre tel quel depuis une promesse ferait appeler sa
  * méthode `then`, qui échoue dans le navigateur. Il circule donc emballé dans `{ cv }`.
  */
 let loading: Promise<{ cv: Cv }> | null = null;
 export function loadOpenCv(): Promise<{ cv: Cv }> {
-  return (loading ??= import("./opencv-box").then(async ({ box }) => {
-    const candidate = box.cv as any;
+  return (loading ??= loadScript(OPENCV_URL).then(async () => {
+    const candidate = (globalThis as { cv?: any }).cv;
+    if (!candidate) throw new Error("OpenCV.js chargé sans déclarer cv");
     if (candidate instanceof Promise) return { cv: await candidate };
     if (!candidate.Mat) {
       await new Promise<void>((resolve) => {

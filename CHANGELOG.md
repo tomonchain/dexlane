@@ -26,6 +26,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 - Prix : les frais d'eBay (statut particulier ou professionnel, réglable dans Règles de prix) et les fournitures d'un
   envoi entrent dans un prix minimum rentable pour une vente à l'unité ; une carte qui ne le couvre pas est proposée en
   lot, et la mise en ligne planifiée la laisse de côté (#162).
+- Recadrage des photos : OpenCV.js est servi tel que publié (13 Mo au lieu de 24,5 une fois regroupé avec le reste du
+  code) ; il se charge et démarre environ deux fois plus vite après la photo (#178).
 
 ### Corrigé
 - eBay : la publication n'échoue plus sur « Invalid value for header Accept-Language » ; chaque appel indique sa
