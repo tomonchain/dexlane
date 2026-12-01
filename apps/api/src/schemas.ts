@@ -265,6 +265,8 @@ export const stockQuery = z.object({
   condition: z.enum(["MT", "NM", "EX", "GD", "LP", "PL", "PO"]).optional(),
   minCents: z.coerce.number().int().min(0).optional(),
   maxCents: z.coerce.number().int().min(1).optional(),
+  /** Mise en ligne planifiée ou non (#184) ; les compteurs suivent le filtre. */
+  planned: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -308,6 +310,7 @@ export const planBody = z.strictObject({
   startOn: day,
   perDay: z.number().int().min(1).max(500),
 });
+export const publishNowBody = z.strictObject({ offerIds: z.array(z.uuid()).min(1).max(200), channel: channelId });
 export const cancelPlanBody = z.strictObject({ plannedOn: day.optional(), channel: channelId.optional(), offerId: z.uuid().optional() });
 
 export const appSettingsBody = z.strictObject({

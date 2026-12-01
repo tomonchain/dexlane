@@ -47,7 +47,7 @@ import { trackingFromEnv, type TrackingAdapters } from "./tracking";
 import rootPackage from "../../../package.json";
 import { HttpError, errorBody, idempotent, parse, parseJsonBody, secretEquals, statusOfDomainError } from "./http";
 import {
-  cancelPublications, getPublicationCalendar, getPublicationDay, reschedulePublication, endListing, getActivity, getCardDetail, getListingSettings, getSchedule, getStockDetail, listChannels, listStock, stockFacets, planPublications, queuePublications, runDuePublications, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder,
+  cancelPublications, getPublicationCalendar, getPublicationDay, reschedulePublication, endListing, getActivity, getCardDetail, getListingSettings, getSchedule, getStockDetail, listChannels, listStock, stockFacets, planPublications, publishNow, queuePublications, runDuePublications, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder,
   syncChannels, syncPrices, syncQuantities, stockSuggestions, hasFeature, requireFeature, useEntitlements, type EntitlementsSource, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
   EBAY_MARKETPLACES, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbaySettings, missingEbaySettings,
   saveEbaySettings, ebayAppKeysFromEnv, ebayPublicKeys, type EbayClient, EbayBrowse, browseConfigFromEnv, type EbayMarketplaceId,
@@ -397,7 +397,7 @@ export function createApp(deps: AppDeps) {
         await withTx(sql, () => syncPrices(sql, live, c.var.actor)).catch(deps.onError ?? console.error);
       }
       // Une publication peut franchir 80 % puis 100 % du quota du mois : l'alerte part une fois par seuil.
-      if (c.req.method === "POST" && c.res.ok && /^\/api\/(listings\/offers\/[^/]+\/publish|publications\/run|scan-batches\/[^/]+\/autopilot)$/.test(c.req.path)) {
+      if (c.req.method === "POST" && c.res.ok && /^\/api\/(listings\/offers\/[^/]+\/publish|publications\/(run|publish)|scan-batches\/[^/]+\/autopilot)$/.test(c.req.path)) {
         await withTx(sql, async () => {
           const alert = await takeQuotaAlert(sql);
           if (alert && alert.state.limit !== null) {
@@ -705,6 +705,12 @@ export function createApp(deps: AppDeps) {
     const id = parse(s.publicationId, c.req.param("id"));
     await reschedulePublication(sql, id, (await parseJsonBody(c, s.rescheduleBody)).plannedOn);
     return c.json({ ok: true });
+  });
+
+  /** Publie tout de suite une sélection de cartes, planifiées ou non (#184). */
+  app.post("/api/publications/publish", async (c) => {
+    const body = await parseJsonBody(c, s.publishNowBody);
+    return c.json(await publishNow(sql, live, { ...body, actor: c.var.actor }));
   });
 
   app.post("/api/publications/cancel", async (c) => c.json({ cancelled: await cancelPublications(sql, await parseJsonBody(c, s.cancelPlanBody)) }));

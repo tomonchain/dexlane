@@ -79,6 +79,8 @@ export interface StockQuery {
   condition?: string;
   minCents?: number;
   maxCents?: number;
+  /** true : seulement les cartes dont une mise en ligne est planifiée ; false : seulement celles qui n'en ont pas. */
+  planned?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -154,6 +156,8 @@ export async function listStock(sql: Db, query: StockQuery = {}): Promise<StockP
                 and (fl.code = ${query.location} or fl.code like ${likeEscape(query.location)} || '/%'))` : sql``}
          ${query.minCents !== undefined ? sql`and coalesce(o.target_price_cents, o.suggested_price_cents) >= ${query.minCents}` : sql``}
          ${query.maxCents !== undefined ? sql`and coalesce(o.target_price_cents, o.suggested_price_cents) < ${query.maxCents}` : sql``}
+         ${query.planned === undefined ? sql`` : sql`and ${query.planned ? sql`` : sql`not`} exists (
+             select 1 from scheduled_publications fp where fp.offer_id = o.id and fp.status = 'PENDING')`}
          ${q ? sql`and (upper(o.offer_sku) like '%' || upper(${likeEscape(q)}) || '%'
                     or f_unaccent(lower(c.name)) like '%' || f_unaccent(lower(${likeEscape(q)})) || '%'
                     or f_unaccent(lower(coalesce(st.name, ''))) like '%' || f_unaccent(lower(${likeEscape(q)})) || '%'

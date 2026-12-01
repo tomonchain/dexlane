@@ -3,7 +3,7 @@ import type {
   Location, Photo, PositionDetail, Received,
   OfferPricing, OrderDetail, PriceHistory, OrderList, OrderStage, PricingSettings, ShippingCosts, ShippingRun, ReceivedBulkLot, ScanResult, SellableOffer, SetSyncReport,
   AccountSummary, DataExport, EmailPreferences, Grading, SaleLot, StockSuggestions, SupportRequest, TeamView,
-  PlanResult, ScanBatch, ScanItem, Schedule, ShippingMode, StockDetail, StockFacets, StockPage, StockStatus, StoredPhoto, VariantQuote, SupplyDetail, SupplyInput, SupplyList, ShippingCostsView, CatalogImportStatus, PublicationCalendar, PublicationDay, AgentToken, Carrier, MovementPage, MovementKind, MovementCategory,
+  PlanResult, PublishNowResult, ScanBatch, ScanItem, Schedule, ShippingMode, StockDetail, StockFacets, StockPage, StockStatus, StoredPhoto, VariantQuote, SupplyDetail, SupplyInput, SupplyList, ShippingCostsView, CatalogImportStatus, PublicationCalendar, PublicationDay, AgentToken, Carrier, MovementPage, MovementKind, MovementCategory,
 } from "./types";
 import { clearCache } from "./cache";
 import { t } from "./i18n";
@@ -152,6 +152,8 @@ export const api = {
   cancelPublications: (filter: { plannedOn?: string; channel?: ChannelId; offerId?: string }) =>
     request<{ cancelled: number }>("POST", "/publications/cancel", { json: filter }),
   runPublications: () => request<{ published: number; failed: number }>("POST", "/publications/run"),
+  /** Publie tout de suite des cartes, planifiées ou non (#184). Une seule : son erreur telle quelle ; plusieurs : le détail. */
+  publishNow: (input: { offerIds: string[]; channel: ChannelId }) => request<PublishNowResult>("POST", "/publications/publish", { json: input }),
   publicationCalendar: (from: string, to: string) => request<PublicationCalendar>("GET", "/publications/calendar", { query: { from, to } }),
   publicationDay: (date: string) => request<PublicationDay>("GET", `/publications/day/${date}`),
   reschedulePublication: (id: string, plannedOn: string) => request<{ ok: true }>("PATCH", `/publications/${id}`, { json: { plannedOn } }),
@@ -182,7 +184,9 @@ export const api = {
   stock: (q: {
     q?: string; status?: StockStatus | "ALL"; sort?: "value" | "recent" | "name"; limit?: number; offset?: number;
     setId?: string; location?: string; condition?: string; minCents?: number; maxCents?: number;
-  }) => request<StockPage>("GET", "/stock", { query: q }),
+    /** true : mise en ligne planifiée ; false : sans (les compteurs suivent le filtre). */
+    planned?: boolean;
+  }) => request<StockPage>("GET", "/stock", { query: { ...q, planned: q.planned === undefined ? undefined : String(q.planned) } }),
   stockFacets: () => request<StockFacets>("GET", "/stock/facets"),
   /** Action groupée sur des cartes du stock ; renvoie le nombre de positions ou d'offres réellement modifiées. */
   stockBulk: (body: { action: "ACCEPT_PRICE" | "ACTIVATE"; offerIds: string[] } | { action: "MOVE"; offerIds: string[]; locationCode: string }) =>

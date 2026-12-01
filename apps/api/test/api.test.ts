@@ -1014,6 +1014,46 @@ describe("scheduled publications", () => {
     expect([stock.status, stock.planned, stock.offerId]).toEqual(["LISTED", null, received.json.offer.id]);
     expect((await call("POST", "/api/publications/cancel", { body: {} })).json).toEqual({ cancelled: 0 });
   });
+
+  it("publishes a selection right away, planned or not: a planned publication is done today, the rest is reported card by card (#184)", async () => {
+    await call("POST", "/api/locations", { body: { code: "BOX-01" } });
+    const offers: string[] = [];
+    for (const condition of ["NM", "EX", "GD"]) {
+      const scanned = await scan();
+      // La troisième entre en stock sans photo : elle ne peut pas être publiée.
+      const photoIds = condition === "GD" ? [] : [scanned.json.photo.id];
+      offers.push((await call("POST", "/api/inventory/receive", {
+        body: { variantId: scanned.json.suggestedVariantId, condition, quantity: 1, locationCode: "BOX-01", unitCostCents: 0, photoIds },
+      })).json.offer.id);
+    }
+    const [planned, free, nophoto] = offers as [string, string, string];
+    for (const id of [planned, free]) await call("POST", `/api/pricing/offers/${id}/price`, { body: { targetPriceCents: 1000 }, key: null });
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+    const later = (() => { const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 5); return d.toISOString().slice(0, 10); })();
+
+    // Canal coupé : la sélection est refusée d'emblée.
+    expect((await call("POST", "/api/publications/publish", { body: { offerIds: [planned, free], channel: "ebay" } })).json.error.code).toBe("CHANNEL_DISABLED");
+    await call("PUT", "/api/channels/ebay", { body: { mode: "SIMULATION" } });
+    expect((await call("POST", "/api/publications/plan", { body: { offerIds: [planned], channel: "ebay", startOn: later, perDay: 10 } })).json).toMatchObject({ planned: 1 });
+
+    // Les cartes prêtes sans mise en ligne planifiée, et leur nombre.
+    const ready = (await call("GET", "/api/stock?status=READY&planned=false")).json;
+    expect([ready.items.map((r: { offerId: string }) => r.offerId).sort(), ready.total, ready.counts.READY]).toEqual([[free, nophoto].sort(), 2, 2]);
+    expect((await call("GET", "/api/stock?status=READY&planned=true")).json.items.map((r: { offerId: string }) => r.offerId)).toEqual([planned]);
+
+    // Une carte sans photo ne passe pas ; les autres partent, celle qui était planifiée est faite aujourd'hui.
+    const run = await call("POST", "/api/publications/publish", { body: { offerIds: [planned, free, nophoto, free], channel: "ebay" } });
+    expect(run.json).toEqual({ published: 2, postponed: 0, failed: [{ offerId: nophoto, code: "LISTING_NOT_READY", message: expect.any(String) }], packsAdded: 0 });
+    expect((await call("GET", "/api/publications")).json).toMatchObject({ pending: 0, days: [] });
+    const day = (await call("GET", `/api/publications/day/${today}`)).json.entries as { offerId: string; status: string }[];
+    expect(day.map((e) => [e.offerId, e.status]).sort()).toEqual([[planned, "DONE"], [free, "PUBLISHED"]].sort());
+    expect((await call("GET", `/api/publications/calendar?from=${today}&to=${later}`)).json.days).toEqual([{ date: today, planned: {}, published: 2, failed: 0 }]);
+
+    // Une carte seule : l'erreur telle quelle, comme depuis la fiche.
+    const one = await call("POST", "/api/publications/publish", { body: { offerIds: [nophoto], channel: "ebay" } });
+    expect([one.status, one.json.error.code]).toEqual([422, "LISTING_NOT_READY"]);
+    expect((await call("POST", "/api/publications/publish", { body: { offerIds: [], channel: "ebay" } })).status).toBe(400);
+  });
 });
 
 describe("publication calendar", () => {
@@ -1968,6 +2008,10 @@ describe("plans", () => {
     expect([bulk.status, bulk.json.error.code, bulk.json.error.details.requiredPlan]).toEqual([403, "FEATURE_NOT_IN_PLAN", "solo"]);
     // Une carte à la fois reste possible.
     expect((await as(id, "POST", "/api/publications/plan", { channel: "ebay", startOn: today, perDay: 5, offerIds: [offers[0]] })).status).toBe(200);
+    // Publier tout de suite une sélection, c'est aussi la publication en masse (#184).
+    const now = await as(id, "POST", "/api/publications/publish", { channel: "ebay", offerIds: offers });
+    expect([now.status, now.json.error.code]).toEqual([403, "FEATURE_NOT_IN_PLAN"]);
+    expect(sent).toEqual([]);
     const suggestions = await as(id, "GET", `/api/stock/${offers[0]}/suggestions`);
     expect([suggestions.status, suggestions.json.error.details.requiredPlan]).toEqual([403, "pro"]);
 

@@ -48,6 +48,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
   (migration 0050) (#164).
 
 ### Ajouté
+- Mises en ligne : un onglet « Prêtes » liste les cartes prêtes non planifiées, à publier tout de suite ou à planifier,
+  une par une ou en groupe, sans passer par le stock ; une mise en ligne prévue (calendrier ou liste) se publie aussi
+  tout de suite, et une carte publiée avant son jour n'est plus republiée à la date prévue (#184).
 - Photo de profil : chacun ajoute, change ou retire la sienne depuis Compte (recadrée au carré) ; elle remplace l'icône
   du compte dans le menu et s'affiche à côté des membres de l'équipe (#189).
 - Édition : le code d'offre saisi à l'inscription arrive à `apiEdition.accountCreated`, qui peut l'appliquer (#170).

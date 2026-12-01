@@ -180,7 +180,7 @@ export const STOCK: Record<string, string> = {
   "Planifiées": "Scheduled",
   "Rien n'est planifié": "Nothing is scheduled",
   "Planifier les {n} cartes prêtes": "Schedule ready cards ({n})",
-  "Planifie les cartes prêtes pour les publier quelques-unes par jour, ou coche-en dans le stock pour choisir lesquelles.": "Schedule your ready cards to publish a few each day, or check some in Stock to choose which ones.",
+  "Planifie les cartes prêtes pour les publier quelques-unes par jour, ou choisis lesquelles publier ou planifier dans l'onglet « Prêtes ».": "Schedule your ready cards to publish a few each day, or pick which ones to publish or schedule in the “Ready” tab.",
 
   // Planning
   "Planning des mises en ligne": "Listing schedule",
@@ -274,4 +274,28 @@ export const STOCK: Record<string, string> = {
   "Mise en ligne déplacée": "Listing moved",
   "Nouvelle date": "New date",
   "Replanifier": "Reschedule",
+
+  // Publier tout de suite (#184)
+  "Publier maintenant": "Publish now",
+  "Publier maintenant ces {n} cartes": "Publish these {n} cards now",
+  "Publier maintenant les mises en ligne du {day}": "Publish listings for {day} now",
+  "Réessayer de publier {name}": "Retry publishing {name}",
+  "Non publiée : {reason}.": "Not published: {reason}.",
+  ", {n} reportée au mois prochain": ", {n} postponed to next month",
+  ", {n} reportées au mois prochain": ", {n} postponed to next month",
+  "{n} carte non publiée : {reasons}.": "{n} card not published: {reasons}.",
+  "{n} cartes non publiées : {reasons}.": "{n} cards not published: {reasons}.",
+  "Simulation sur {channel} : l'annonce est créée ici, rien n'est publié pour de vrai.": "Simulation on {channel}: the listing is created here, nothing is actually published.",
+  "La carte part tout de suite sur {channel}.": "The card goes live on {channel} right away.",
+  "Les {n} cartes partent tout de suite sur {channel}.": "The {n} cards go live on {channel} right away.",
+  "Publier les {n} cartes sur {channel}": "Publish {n} cards on {channel}",
+  "Aucune carte prête en attente": "No ready cards waiting",
+  "Les cartes prêtes à vendre (prix fixé, exemplaire validé) qui ne sont pas encore planifiées apparaissent ici, pour les publier tout de suite ou les planifier.": "Cards ready to sell (price set, copy confirmed) that aren't scheduled yet show up here, to publish right away or schedule.",
+  "Cartes prêtes, non planifiées": "Ready cards, not scheduled",
+  "Sélectionner toutes les cartes affichées": "Select all cards shown",
+  "{n} carte prête, non planifiée": "{n} ready card, not scheduled",
+  "{n} cartes prêtes, non planifiées": "{n} ready cards, not scheduled",
+  "Afficher {n} de plus": "Show {n} more",
+  "{n} autre carte prête dans le stock": "{n} more ready card in Stock",
+  "{n} autres cartes prêtes dans le stock": "{n} more ready cards in Stock",
 };
