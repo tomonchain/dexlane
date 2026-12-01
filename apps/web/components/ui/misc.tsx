@@ -70,7 +70,7 @@ export function PageHeader({ title, description, actions, back, meta, testId }: 
   return (
     <div className="grid gap-3">
       {/* Sur téléphone, la première ligne laisse la place à l'icône de recherche (et au « + » d'ajout), en haut à droite. */}
-      {back && <div className="flex max-lg:pr-20">{back}</div>}
+      {back && <div className="flex max-lg:pr-20 max-lg:[[data-corner-add]_&]:pr-26">{back}</div>}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className={cn("grid min-w-0 flex-1 basis-64 gap-1", !back && "max-lg:pr-12 max-lg:[[data-corner-add]_&]:pr-26")}>
           <h1 className="text-xl leading-tight font-semibold tracking-tight sm:text-2xl" data-testid={testId}>{title}</h1>

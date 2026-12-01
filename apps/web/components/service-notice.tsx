@@ -38,7 +38,7 @@ export function ServiceNotice() {
     setNotice(null);
   }
   return (
-    <Alert variant={notice.level === "warning" ? "warning" : "info"} className="relative mb-4 pr-10 max-lg:mr-12" data-testid="service-notice">
+    <Alert variant={notice.level === "warning" ? "warning" : "info"} className="relative mb-4 pr-10 max-lg:mr-12 max-lg:[[data-corner-add]_&]:mr-24" data-testid="service-notice">
       <span className="whitespace-pre-line">{notice.message}</span>
       <button type="button" onClick={dismiss} aria-label={t("Fermer l'annonce")}
         className="absolute top-2.5 right-2.5 rounded-md p-1 opacity-70 outline-none hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/30">
