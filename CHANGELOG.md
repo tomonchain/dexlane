@@ -23,6 +23,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Modifié
+- Vente : l'étape suivante en bouton principal en haut à droite (emballer, confirmer le dépôt ou la remise, noter la
+  livraison, noter la demande d'avis quand elle est due) et un menu « Actions » avec les autres actions de la vente
+  (suivi du colis, message d'avis, annulation ou remboursement à part, en rouge) (#186).
 - Les positions physiques sont un onglet du Stock (« Positions ») et non plus une page de Réglages ; l'ancienne adresse
   /inventory y mène, filtre d'emplacement compris (#188).
 - Réglages : Règles de prix, Lots de vente et Rangement ont un retour vers Réglages dans leur en-tête ; l'entrée

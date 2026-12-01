@@ -492,6 +492,10 @@ test("ventes : vente directe réservée, prélevée par code, emballée, dépos�
 
   await page.getByRole("button", { name: "Marquer comme emballée" }).click();
   await expect(page.getByTestId("order-stage")).toHaveText("Emballée");
+  // En haut à droite : l'étape suivante en bouton principal, l'annulation dans le menu « Actions » (une icône sur téléphone).
+  await page.getByTestId("sale-actions").click();
+  await expect(page.getByRole("menuitem", { name: "Annuler la vente" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Confirmer le dépôt" }).click();
   await page.getByLabel("Numéro de suivi").fill("1A23456789");
   // L'affranchissement habituel est prérempli ; celui réellement payé le remplace.
@@ -502,6 +506,11 @@ test("ventes : vente directe réservée, prélevée par code, emballée, dépos�
   await expect(page.getByTestId("order-margin")).toHaveText("2,66 €"); // 5,00 − 0,40 − 1,49 − 0,45
   await expect(page.getByText("Marge estimée")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Annuler la vente" })).toHaveCount(0);
+  // Remise : plus d'annulation, le remboursement à la place.
+  await page.getByTestId("sale-actions").click();
+  await expect(page.getByRole("menuitem", { name: "Rembourser" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Annuler la vente" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   // Le stock physique a baissé, la vente figure dans les ventes remises.
   await page.goto("/stock?section=positions&location=BOX-V");
@@ -1983,14 +1992,28 @@ test("ventes : suivi du colis, livraison notée et demande d'avis ; extension da
   await expect(card.getByTestId("delivery-status")).toHaveText("Déposée");
   await expect(card.getByTestId("delivery-tracking")).toHaveText("6A12345678901");
   await expect(card).toContainText("La Poste / Colissimo");
-  await expect(card.getByRole("link", { name: "Suivre le colis" })).toHaveAttribute("href", "https://www.laposte.fr/outils/suivre-vos-envois?code=6A12345678901");
-  await card.getByTestId("mark-delivered").click();
+  // Les actions de la vente sont en haut à droite : suivre le colis et modifier le suivi dans le menu « Actions ».
+  const actions = page.getByTestId("sale-actions");
+  await actions.click();
+  await expect(page.getByRole("menuitem", { name: "Suivre le colis" })).toHaveAttribute("href", "https://www.laposte.fr/outils/suivre-vos-envois?code=6A12345678901");
+  await page.getByRole("menuitem", { name: "Modifier le suivi" }).click();
+  await expect(card.getByLabel("Numéro de suivi")).toBeFocused();
+  await card.getByRole("button", { name: "Annuler" }).click();
+  // L'étape suivante, en bouton principal : noter la livraison.
+  await page.getByTestId("mark-delivered").click();
   await expect(card.getByTestId("delivery-status")).toHaveText("Livrée");
   const review = card.getByTestId("review-panel");
   await expect(review).toContainText("24 h après la livraison");
   await expect(review.getByTestId("review-message")).toHaveValue(/^Bonjour Camille Suivi,/);
-  await review.getByTestId("review-requested").click();
+  // Avant les 24 h, la demande d'avis n'est pas l'étape suivante : elle se note depuis le menu.
+  await expect(page.getByTestId("review-requested")).toHaveCount(0);
+  await actions.click();
+  await expect(page.getByRole("menuitem", { name: "Copier le message d'avis" })).toBeVisible();
+  await page.getByTestId("review-requested").click();
   await expect(review).toContainText("Demandé le");
+  await actions.click();
+  await expect(page.getByRole("menuitem", { name: "Annuler la demande d'avis" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Le code d'extension en colonne du stock.
   await page.goto("/stock");
