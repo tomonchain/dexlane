@@ -37,7 +37,9 @@ async function user(db: Db, opts: { email?: string; timezone?: string } = {}) {
 }
 
 /** Un mardi à 10 h, heure de Paris. */
-const MORNING = new Date("2026-12-01T09:00:00Z");
+// Bien après l'heure réelle : un e-mail mis en file sans date est dû tout de suite, et la file, réglée sur ces heures,
+// doit le trouver dû (#172). Seuls les écarts entre les heures comptent.
+const MORNING = new Date("2036-12-01T09:00:00Z");
 const run = (transport: EmailTransport, now = MORNING) => processEmailQueue({ root: sql, transport, settings, now: () => now });
 
 describe("file d'envoi", () => {
@@ -65,7 +67,7 @@ describe("file d'envoi", () => {
     expect(prefs.categories.product).toBe(true);
     expect(prefs.categories.digest).toBe(false);
 
-    const skipped = await enqueueEmail(sql, { template: "quota_80", key: "m1", accountId: u.accountId, userId: u.userId, vars: { used: 8, quota: 10, reserve: 0, renewsOn: "2026-12-01" } });
+    const skipped = await enqueueEmail(sql, { template: "quota_80", key: "m1", accountId: u.accountId, userId: u.userId, vars: { used: 8, quota: 10, reserve: 0, renewsOn: "2036-12-01" } });
     expect(skipped).toEqual({ status: "skipped", reason: "preference" });
     await enqueueEmail(sql, { template: "password_changed", key: "e1", accountId: u.accountId, userId: u.userId, vars: { at: MORNING.toISOString() } });
     // Désactivée après la mise en file : vérifiée encore à l'envoi.
@@ -106,27 +108,27 @@ describe("file d'envoi", () => {
     expect(report.deferred).toBe(1);
     const [later] = await sql<{ sendAfter: Date }[]>`select send_after from email_log where status = 'queued'`;
     // Le lendemain, 8 h à Paris (7 h UTC en hiver).
-    expect(later!.sendAfter.toISOString()).toBe("2026-12-02T07:00:00.000Z");
-    await run(transport, new Date("2026-12-02T07:01:00Z"));
+    expect(later!.sendAfter.toISOString()).toBe("2036-12-02T07:00:00.000Z");
+    await run(transport, new Date("2036-12-02T07:01:00Z"));
     expect(sent).toHaveLength(4);
   });
 
   it("plages d'envoi : un e-mail non urgent attend 8 h locale ; la sécurité et la connexion eBay perdue partent tout de suite", async () => {
     const u = await user(sql, { timezone: "America/New_York" });
-    const night = new Date("2026-12-01T09:00:00Z"); // 4 h à New York
-    await enqueueEmail(sql, { template: "ebay_token_expiring", key: "t", accountId: u.accountId, userId: u.userId, vars: { expiresAt: "2026-12-30T00:00:00Z" } });
+    const night = new Date("2036-12-01T09:00:00Z"); // 4 h à New York
+    await enqueueEmail(sql, { template: "ebay_token_expiring", key: "t", accountId: u.accountId, userId: u.userId, vars: { expiresAt: "2036-12-30T00:00:00Z" } });
     await enqueueEmail(sql, { template: "ebay_disconnected", key: "d", accountId: u.accountId, userId: u.userId, vars: { since: night.toISOString(), cause: "expired" } });
     await enqueueEmail(sql, { template: "new_device_login", key: "n", accountId: u.accountId, userId: u.userId, vars: { at: night.toISOString(), browser: "Firefox", system: "Linux", country: "US" } });
     const { transport, sent } = fakeTransport();
     await run(transport, night);
     expect(sent.map((m) => m.tags[0]!.value).sort()).toEqual(["ebay_disconnected", "new_device_login"]);
     const [waiting] = await sql<{ sendAfter: Date }[]>`select send_after from email_log where status = 'queued'`;
-    expect(waiting!.sendAfter.toISOString()).toBe("2026-12-01T13:00:00.000Z"); // 8 h à New York
+    expect(waiting!.sendAfter.toISOString()).toBe("2036-12-01T13:00:00.000Z"); // 8 h à New York
     // Après 21 h : le lendemain matin, celui qui attendait déjà compris.
-    await enqueueEmail(sql, { template: "ebay_token_expiring", key: "t2", accountId: u.accountId, userId: u.userId, vars: { expiresAt: "2026-12-30T00:00:00Z" } });
-    await run(transport, new Date("2026-12-02T03:00:00Z")); // 22 h à New York
+    await enqueueEmail(sql, { template: "ebay_token_expiring", key: "t2", accountId: u.accountId, userId: u.userId, vars: { expiresAt: "2036-12-30T00:00:00Z" } });
+    await run(transport, new Date("2036-12-02T03:00:00Z")); // 22 h à New York
     const rows = await sql<{ dedupKey: string; sendAfter: Date }[]>`select dedup_key, send_after from email_log where status = 'queued' order by dedup_key`;
-    expect(rows.map((r) => [r.dedupKey, r.sendAfter.toISOString()])).toEqual([["t", "2026-12-02T13:00:00.000Z"], ["t2", "2026-12-02T13:00:00.000Z"]]);
+    expect(rows.map((r) => [r.dedupKey, r.sendAfter.toISOString()])).toEqual([["t", "2036-12-02T13:00:00.000Z"], ["t2", "2036-12-02T13:00:00.000Z"]]);
   });
 
   it("un échec d'envoi est réessayé plus tard, puis abandonné ; le lien à jeton n'est jamais gardé", async () => {
@@ -203,7 +205,7 @@ describe("rebonds et plaintes", () => {
   it("signature du webhook (format Svix)", () => {
     const secret = `whsec_${Buffer.from("cle-du-webhook").toString("base64")}`;
     const body = JSON.stringify({ type: "email.bounced" });
-    const now = new Date("2026-12-01T09:00:00Z");
+    const now = new Date("2036-12-01T09:00:00Z");
     const timestamp = String(Math.floor(now.getTime() / 1000));
     const sign = (k: string) => createHmac("sha256", Buffer.from(k)).update(`msg_1.${timestamp}.${body}`).digest("base64");
     const headers = { id: "msg_1", timestamp, signature: `v1,${sign("autre")} v1,${sign("cle-du-webhook")}` };
