@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarClock } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ApiError, api } from "@/lib/api";
 import { dayLabel, formatNumber } from "@/lib/format";
@@ -16,7 +16,8 @@ import { Modal } from "./ui/modal";
 const message = (e: unknown) => (e instanceof ApiError && e.code === "CHANNEL_DISABLED" ? t("Ce canal est désactivé.") : (e as Error).message);
 
 /**
- * Répartit des cartes sur des jours de mise en ligne. `selected` vide : toutes les cartes prêtes.
+ * Répartit des cartes sur des jours de mise en ligne. `selected` vide : toutes les cartes prêtes qui n'ont pas encore
+ * leur jour ; celles déjà planifiées le gardent (#200).
  * Les visuels d'annonce manquants sont composés au passage : la tâche quotidienne n'a plus qu'à publier.
  */
 export function PlanModal({ channels, selected, readyCount, scope, onClose, onPlanned }: {
@@ -39,7 +40,14 @@ export function PlanModal({ channels, selected, readyCount, scope, onClose, onPl
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const count = selected.length || readyCount;
+  // Sans sélection : les cartes prêtes non planifiées, comptées ici (le compteur de l'appelant peut les inclure).
+  const [unplanned, setUnplanned] = useState<number | null>(null);
+  const all = selected.length === 0;
+  useEffect(() => {
+    if (!all) return;
+    api.stock({ status: "READY", planned: false, limit: 1 }).then((r) => setUnplanned(r.total)).catch(() => undefined);
+  }, [all]);
+  const count = all ? unplanned ?? readyCount : selected.length;
   const pace = Number(perDay);
   const valid = Number.isInteger(pace) && pace >= 1 && pace <= 500 && !!startOn;
   const days = valid ? Math.ceil(count / pace) : 0;
@@ -54,7 +62,7 @@ export function PlanModal({ channels, selected, readyCount, scope, onClose, onPl
     setBusy(true);
     setError(null);
     try {
-      const offerIds = selected.length ? selected : (await api.stock({ status: "READY", limit: 200 })).items.map((row) => row.offerId);
+      const offerIds = selected.length ? selected : (await api.stock({ status: "READY", planned: false, limit: 200 })).items.map((row) => row.offerId);
       await composeMissingVisuals(offerIds, (done, total) => setPreparing({ done, total })).catch(() => 0);
       setPreparing(null);
       const r = await api.planPublications({ offerIds: selected.length ? selected : undefined, channel, startOn, perDay: pace });
@@ -80,7 +88,7 @@ export function PlanModal({ channels, selected, readyCount, scope, onClose, onPl
       title={t("Planifier la mise en ligne")}
       description={scope ?? (selected.length
         ? t("Les {n} cartes sélectionnées, dans l'ordre de la sélection.", { n: formatNumber(selected.length) })
-        : t("Toutes les cartes prêtes ({n}), dans l'ordre d'entrée en stock.", { n: formatNumber(readyCount) }))}
+        : t("Les cartes prêtes non planifiées ({n}), dans l'ordre d'entrée en stock. Celles déjà planifiées gardent leur jour.", { n: formatNumber(count) }))}
       onClose={onClose}
     >
       {channels.length > 1 && (
