@@ -25,6 +25,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ### Modifié
 - Réglages : Règles de prix, Lots de vente et Rangement ont un retour vers Réglages dans leur en-tête ; l'entrée
   « Fournitures », qui renvoyait au stock, quitte Réglages (elle reste dans Stock › Fournitures) (#187).
+- Téléphone : « Ajouter des cartes » devient un bouton rond « + » en haut à droite de l'accueil et du stock, à côté de
+  la recherche (#183).
 - Prix : les frais d'eBay (statut particulier ou professionnel, réglable dans Règles de prix) et les fournitures d'un
   envoi entrent dans un prix minimum rentable pour une vente à l'unité ; une carte qui ne le couvre pas est proposée en
   lot, et la mise en ligne planifiée la laisse de côté (#162).

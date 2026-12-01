@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n";
+import { setMobileCornerSlot } from "@/lib/page-actions";
 import { cn } from "@/lib/utils";
 import { CommandMenu } from "./command-menu";
 import { AchievementNotifier } from "./insights/notifier";
@@ -26,7 +27,7 @@ const NAV: { href: string; label: string; short?: string; icon: LucideIcon; matc
 ];
 /**
  * Sur téléphone, quatre onglets et « Plus » (achats, statistiques, réglages et le reste) ; la recherche est en haut
- * à droite. L'ajout de cartes se fait depuis l'accueil et le stock.
+ * à droite, avec le bouton rond « + » d'ajout de cartes sur l'accueil et le stock.
  */
 const MOBILE_NAV = ["/", "/stock", "/listings", "/sales"].map((href) => NAV.find((n) => n.href === href)!);
 const NO_SHELL = ["/login", "/welcome"];
@@ -163,10 +164,11 @@ export function AppShell({ children, signedIn }: { children: ReactNode; signedIn
           Sur téléphone, pas de barre d'en-tête : la page commence directement par son titre, et la recherche et les
           réglages tiennent en deux icônes en haut à droite (le titre des pages leur laisse la place).
         */}
-        <div className="absolute top-[calc(env(safe-area-inset-top)+0.625rem)] right-2 z-20 flex items-center lg:hidden print:hidden" data-testid="mobile-corner">
+        <div className="absolute top-[calc(env(safe-area-inset-top)+0.625rem)] right-2 z-20 flex items-center gap-1 lg:hidden print:hidden" data-testid="mobile-corner">
           <button type="button" onClick={() => setSearching(true)} aria-label={t("Rechercher")} className="flex size-10 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/30">
             <Search className="size-5" aria-hidden />
           </button>
+          <div ref={setMobileCornerSlot} className="contents" />
         </div>
         <main className="mx-auto w-full max-w-[92rem] px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-nav lg:px-8 lg:pt-6 lg:pb-10 print:!m-0 print:!max-w-none print:!p-0"><ServiceNotice /><EmailNotice />{children}</main>
       </div>
