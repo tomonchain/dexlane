@@ -19,7 +19,8 @@ export function setMyAvatar(url: string | null) {
   for (const listener of listeners) listener();
 }
 
-export function useMyAvatar(): string | null {
+/** `enabled` : faux sur les écrans sans session (connexion, assistant), où il n'y a rien à lire. */
+export function useMyAvatar(enabled = true): string | null {
   const value = useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
@@ -29,14 +30,14 @@ export function useMyAvatar(): string | null {
     () => null,
   );
   useEffect(() => {
-    if (mine !== undefined || loading) return;
+    if (!enabled || mine !== undefined || loading) return;
     loading = true;
     api.account()
       .then((a) => setMyAvatar(a.avatar ?? null))
       .catch(() => undefined)
       .finally(() => (loading = false));
-  }, []);
-  return value;
+  }, [enabled]);
+  return enabled ? value : null;
 }
 
 /** La photo, ronde ; sans photo (ou si elle ne se charge pas), `fallback`. */

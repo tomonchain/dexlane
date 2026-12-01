@@ -94,7 +94,7 @@ export function AppShell({ children, signedIn }: { children: ReactNode; signedIn
   const navCompact = useCompactOnScroll(pathname);
   const [more, setMore] = useState(false);
   // La photo de profil remplace l'icône du compte (#189).
-  const avatar = useMyAvatar();
+  const avatar = useMyAvatar(!bare); // sans session, rien à lire
 
   // Première utilisation : tant que l'assistant de démarrage n'a pas été terminé ou passé, il s'ouvre de lui-même. Sauf
   // sur une invitation : la personne qui vient de créer son compte pour rejoindre une équipe ne configure pas le sien.
