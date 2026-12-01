@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/input";
-import { Code, EmptyState, Loading, PageHeader, Spinner } from "@/components/ui/misc";
+import { BackLink, Code, EmptyState, Loading, PageHeader, Spinner } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { StrategyPicker } from "@/components/strategy-picker";
 import { Pagination, SegmentedTabs } from "@/components/ui/tabs";
@@ -98,6 +98,7 @@ export default function PricingPage() {
   return (
     <div className="grid gap-5">
       <PageHeader
+        back={<BackLink href="/settings">{t("Réglages")}</BackLink>}
         title={t("Prix")}
         description={t("Chaque offre reçoit une estimation à partir des cotations importées. Tu décides du prix ; il ne change jamais tout seul.")}
         actions={

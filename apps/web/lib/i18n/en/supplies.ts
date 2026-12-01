@@ -46,7 +46,6 @@ export const SUPPLIES: Record<string, string> = {
   "Alerte à ce niveau": "Alert at this level",
   "Quantité commandée": "Order quantity",
   "Lien du fournisseur": "Supplier link",
-  "Stock de sleeves, top-loaders et enveloppes, seuils de commande": "Stock of sleeves, top-loaders and envelopes, reorder points",
   "fourniture à commander": "supply to reorder",
   "fournitures à commander": "supplies to reorder",
   "Voir les fournitures": "See supplies",
