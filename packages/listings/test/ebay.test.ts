@@ -5,6 +5,7 @@ import {
   ebayCondition,
   EbayClient, buildAspects, createEbayDefaults, descriptionHtml, ebayAdapter, ebayConfigFromEnv, getEbaySettings, listChannels, listListingOffers,
   parseShippingServices, publishListing, saveEbaySettings, setChannelMode, shippingModeOf, syncChannels, syncQuantities, toChannelOrder,
+  buyerMessageXml, ingestChannelOrder, sendReviewRequest,
   type CategoryAspect, type EbayConfig, type EbayOrder,
 } from "../src";
 
@@ -419,5 +420,99 @@ describe("graded cards", () => {
     expect(() => ebayCondition({ condition: "NM", details: { name: "x", number: "1", set: "s", language: "fr", rarity: "", finish: "normal", grader: "PSA", grade: "11" } })).toThrow(/note de gradation/);
     // Non gradée : l'état de la carte.
     expect(ebayCondition({ condition: "EX" })).toEqual({ condition: "USED_VERY_GOOD", conditionDescriptors: [{ name: "40001", values: ["400011"] }] });
+  });
+});
+
+describe("review request (#201)", () => {
+  const SOLD: EbayOrder = {
+    orderId: "27-11111-22222", creationDate: "2026-11-20T10:00:00.000Z", orderPaymentStatus: "PAID", buyer: { username: "buyer_camille" },
+    lineItems: [
+      { lineItemId: "L0", legacyItemId: "110000000999", quantity: 1 },
+      { lineItemId: "L1", legacyItemId: "110000000001", sku: "OF-X", quantity: 1, lineItemCost: { value: "12.50" } },
+    ],
+  };
+  const ACK = (ack: string, errors = "") =>
+    `<?xml version="1.0" encoding="UTF-8"?><AddMemberMessageAAQToPartnerResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>${ack}</Ack>${errors}</AddMemberMessageAAQToPartnerResponse>`;
+
+  /** Une commande importée du canal, remise et livrée. */
+  async function deliveredOrder(externalId: string) {
+    const o = await offer(1);
+    const { orderId } = await ingestChannelOrder(sql, "ebay", {
+      externalId, orderedAt: new Date(), buyerName: "Camille Martin", buyerUsername: "buyer_camille", shippingChargedCents: 0,
+      shippingMode: "LETTER_TRACKED", lines: [{ externalLineId: "L1", offerSku: o.sku, qty: 1, unitPriceCents: 1250 }],
+    }, ACTOR);
+    await sql`
+      update shipments set status = 'DELIVERED', tracking = '6A12345678901', handover_confirmed_at = now() - interval '4 days', delivered_at = now() - interval '2 days'
+       where order_id = ${orderId}`;
+    return orderId;
+  }
+  const requestedAt = async (orderId: string) => (await sql<{ at: Date | null }[]>`select review_requested_at as at from shipments where order_id = ${orderId}`)[0]!.at;
+
+  it("writes to the buyer through eBay, about the item sold, then notes the request once", async () => {
+    const { client, find } = fakeEbay(({ method, url }) => {
+      if (method === "GET" && url.pathname === `/sell/fulfillment/v1/order/${SOLD.orderId}`) return { json: SOLD };
+      if (url.pathname === "/ws/api.dll") return { text: ACK("Success") };
+      return undefined;
+    });
+    await connect(client);
+    const live = { ebay: ebayAdapter(sql, client) };
+    const orderId = await deliveredOrder(SOLD.orderId);
+
+    const message = "Bonjour Camille,\n\nLes cartes <holo> & le reste vous plaisent ?\n";
+    expect(await sendReviewRequest(sql, live, { orderId, subject: "Un petit avis ?", message, actor: ACTOR })).toEqual({ simulated: false });
+    const [trading] = find("POST", "/ws/api.dll");
+    expect(trading!.headers.get("x-ebay-api-call-name")).toBe("AddMemberMessageAAQToPartner");
+    expect(trading!.headers.get("x-ebay-api-siteid")).toBe("71"); // eBay.fr
+    expect(trading!.headers.get("x-ebay-api-iaf-token")).toBe("access-1");
+    expect(trading!.body).toContain(
+      "<ItemID>110000000001</ItemID><MemberMessage><Body>Bonjour Camille,\n\nLes cartes &lt;holo&gt; &amp; le reste vous plaisent ?</Body>"
+      + "<EmailCopyToSender>true</EmailCopyToSender><QuestionType>CustomizedSubject</QuestionType><RecipientID>buyer_camille</RecipientID>"
+      + "<Subject>Un petit avis ?</Subject></MemberMessage>");
+    expect(await requestedAt(orderId)).toBeInstanceOf(Date);
+
+    // Jamais deux fois : la demande est notée, eBay n'est plus appelé.
+    await expect(sendReviewRequest(sql, live, { orderId, subject: "x", message, actor: ACTOR })).rejects.toMatchObject({ code: "REVIEW_ALREADY_REQUESTED" });
+    expect(find("POST", "/ws/api.dll")).toHaveLength(1);
+  });
+
+  it("reports eBay's refusal in its own words, and notes nothing", async () => {
+    const refusal = "<Errors><ShortMessage>Too late.</ShortMessage><LongMessage>Vous ne pouvez plus contacter ce membre au sujet de cet objet &apos;vendu&apos;.</LongMessage>"
+      + "<ErrorCode>21919</ErrorCode><SeverityCode>Error</SeverityCode></Errors>";
+    const { client } = fakeEbay(({ method, url }) => {
+      if (method === "GET" && url.pathname === `/sell/fulfillment/v1/order/${SOLD.orderId}`) return { json: SOLD };
+      if (url.pathname === "/ws/api.dll") return { text: ACK("Failure", refusal) };
+      return undefined;
+    });
+    await connect(client);
+    const live = { ebay: ebayAdapter(sql, client) };
+    const orderId = await deliveredOrder(SOLD.orderId);
+    await expect(sendReviewRequest(sql, live, { orderId, subject: "Avis", message: "Merci !", actor: ACTOR })).rejects.toMatchObject({
+      code: "EBAY_REJECTED", message: "eBay : Vous ne pouvez plus contacter ce membre au sujet de cet objet 'vendu'. (erreur 21919)",
+    });
+    expect(await requestedAt(orderId)).toBeNull();
+  });
+
+  it("sends nothing for a simulated order, refuses a direct sale, an undelivered sale and a message too long", async () => {
+    const { client, calls } = fakeEbay();
+    const live = { ebay: ebayAdapter(sql, client) };
+    const simulated = await deliveredOrder("SIM-000001");
+    expect(await sendReviewRequest(sql, live, { orderId: simulated, subject: "Avis", message: "Merci !", actor: ACTOR })).toEqual({ simulated: true });
+    expect(calls).toHaveLength(0);
+    expect(await requestedAt(simulated)).toBeInstanceOf(Date);
+
+    const [direct] = await sql<{ id: string }[]>`
+      insert into orders (channel, external_id, payment_status, gross_cents, currency, ordered_at) values ('direct', 'D-1', 'PAID', 100, 'EUR', now()) returning id`;
+    await expect(sendReviewRequest(sql, live, { orderId: direct!.id, subject: "Avis", message: "Merci !", actor: ACTOR })).rejects.toMatchObject({ code: "REVIEW_NOT_SENDABLE" });
+
+    const undelivered = await deliveredOrder("SIM-000002");
+    await sql`update shipments set status = 'IN_TRANSIT', delivered_at = null where order_id = ${undelivered}`;
+    await expect(sendReviewRequest(sql, live, { orderId: undelivered, subject: "Avis", message: "Merci !", actor: ACTOR })).rejects.toMatchObject({ code: "NOT_DELIVERED" });
+    await expect(sendReviewRequest(sql, live, { orderId: undelivered, subject: "Avis", message: "a".repeat(2001), actor: ACTOR })).rejects.toMatchObject({ code: "REVIEW_MESSAGE_TOO_LONG" });
+    expect(await requestedAt(undelivered)).toBeNull();
+  });
+
+  it("needs the buyer and an item sold in eBay's answer", () => {
+    expect(() => buyerMessageXml({ ...SOLD, buyer: {} }, { subject: "s", body: "b" })).toThrow(/acheteur/);
+    expect(() => buyerMessageXml({ ...SOLD, lineItems: [{ lineItemId: "L1", quantity: 1 }] }, { subject: "s", body: "b" })).toThrow(/annonce vendue/);
   });
 });

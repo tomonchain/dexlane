@@ -402,6 +402,8 @@ export const agentTokenId = z.uuid();
 export const setCodeBody = z.strictObject({ language: z.string().regex(/^[a-z]{2}(-[a-z]{2})?$/), code: z.string().trim().max(20).nullable() });
 export const trackingBody = z.strictObject({ carrier: z.enum(CARRIERS).nullable().optional(), tracking: z.string().trim().max(80).nullable().optional() });
 export const reviewBody = z.strictObject({ requested: z.boolean() });
+/** Demande d'avis envoyée par la messagerie du canal (#201) : texte brut, dans les limites d'eBay. */
+export const reviewRequestBody = z.strictObject({ message: z.string().trim().min(1).max(2000), subject: z.string().trim().min(1).max(100).optional() });
 export const catalogImportBody = z.strictObject({ language: z.string().regex(/^[a-z]{2}(-[a-z]{2})?$/).default("fr"), budgetSeconds: z.number().int().min(5).max(280).default(50) });
 export const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const calendarQuery = z.object({ from: calendarDate, to: calendarDate })

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, ExternalLink, MessageSquareHeart, Pencil, RefreshCw, Truck, Undo2 } from "lucide-react";
+import { Check, Copy, ExternalLink, MessageSquareHeart, Pencil, RefreshCw, Send, Truck, Undo2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
@@ -10,7 +10,7 @@ import { Card, CardContent, Eyebrow } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Code, Spinner } from "@/components/ui/misc";
 import type { MenuAction } from "@/components/ui/actions-menu";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { CARRIERS, CARRIER_LABEL, DELIVERY_LABEL, DELIVERY_VARIANT, detectCarrier, reviewMessage, trackingUrl } from "@/lib/sales";
@@ -27,6 +27,12 @@ export interface NextStep {
   busy?: boolean;
   testId?: string;
 }
+
+/** Longueur d'un message à l'acheteur sur eBay (texte brut). */
+const REVIEW_MAX_LENGTH = 2000;
+
+/** La demande d'avis part par la messagerie du canal : les ventes eBay (#201). Les autres se copient. */
+const canSendReview = (order: OrderDetail) => order.channel === "ebay";
 
 /**
  * Suivi d'une vente remise : état partagé entre la carte Livraison (ce qu'on lit et ce qu'on édite : suivi, message
@@ -57,6 +63,8 @@ export function useDelivery(order: OrderDetail | null | undefined, onChange: (or
       return true;
     } catch (e) {
       toast.error((e as Error).message);
+      // Demande déjà faite (depuis un autre onglet, par exemple) : la vente se met à jour.
+      if (e instanceof ApiError && e.code === "REVIEW_ALREADY_REQUESTED") void api.order(order.id).then(onChange).catch(() => undefined);
       return false;
     } finally {
       setBusy(null);
@@ -79,7 +87,15 @@ export function useDelivery(order: OrderDetail | null | undefined, onChange: (or
       onSelect: () => void run("delivered", () => api.markDelivered(order.id), t("Livraison notée")) };
     const markReview = { key: "review", label: t("Noter la demande d'avis"), icon: <MessageSquareHeart />, testId: "review-requested", disabled: off, busy: busy === "review",
       onSelect: () => void run("review", () => api.markReviewRequested(order.id, true), t("Demande d'avis notée")) };
-    const next = !delivered ? markDelivered : !requested && reviewDue ? markReview : null;
+    // Vente eBay : le message affiché part à l'acheteur par la messagerie eBay, et la demande est notée (#201).
+    const sendable = canSendReview(order);
+    const simulated = order.externalId.startsWith("SIM-");
+    const sendReview = { key: "send-review", label: t("Envoyer la demande d'avis"), icon: <Send />, testId: "review-send", busy: busy === "review",
+      disabled: off || !message?.trim() || (message?.trim().length ?? 0) > REVIEW_MAX_LENGTH,
+      onSelect: () => void run("review", () => api.sendReviewRequest(order.id, message ?? "", t("Un petit avis sur votre commande ?")),
+        simulated ? t("Demande d'avis notée (simulation : rien n'est envoyé)") : t("Demande d'avis envoyée sur eBay")) };
+    const reviewAction = sendable ? sendReview : markReview;
+    const next = !delivered ? markDelivered : !requested && reviewDue ? reviewAction : null;
 
     const menu: MenuAction[] = [];
     if (url && !inPerson) menu.push({ key: "track", label: delivered ? t("Voir le suivi") : t("Suivre le colis"), icon: <ExternalLink />, href: url });
@@ -88,7 +104,9 @@ export function useDelivery(order: OrderDetail | null | undefined, onChange: (or
     if (delivered && !requested) {
       menu.push({ key: "copy", label: t("Copier le message d'avis"), icon: <Copy />, disabled: message === null,
         onSelect: () => { void navigator.clipboard.writeText(message ?? "").then(() => toast.success(t("Message copié"))); } });
-      if (!reviewDue) menu.push(markReview);
+      if (!reviewDue) menu.push(reviewAction);
+      // Déjà écrit à l'acheteur depuis eBay : la demande se note sans rien envoyer.
+      if (sendable) menu.push(markReview);
     }
     if (requested) menu.push({ key: "unreview", label: t("Annuler la demande d'avis"), icon: <Undo2 />, disabled: off,
       onSelect: () => void run("review", () => api.markReviewRequested(order.id, false), t("Demande d'avis annulée")) });
@@ -102,7 +120,8 @@ export type Delivery = ReturnType<typeof useDelivery>;
 
 /**
  * Après la remise : où en est le colis (transporteur, numéro, dernier événement, livraison), et la demande d'avis à
- * l'acheteur, due 24 h après la livraison, avec un message prêt à copier. Les actions sont en haut de la page.
+ * l'acheteur, due 24 h après la livraison, avec un message modifiable : envoyé par la messagerie eBay pour une vente
+ * eBay, à copier sinon. Les actions sont en haut de la page.
  */
 export function DeliveryCard({ order, delivery: d }: { order: OrderDetail; delivery: Delivery }) {
   const shipment = order.shipment!;
@@ -165,7 +184,12 @@ export function DeliveryCard({ order, delivery: d }: { order: OrderDetail; deliv
                   ? <Alert variant="info">{t("Livrée depuis plus de 24 h : c'est le bon moment pour demander un avis.")}</Alert>
                   : reviewFrom && <p className="text-xs text-muted-foreground">{t("À demander à partir du {date}, 24 h après la livraison.", { date: formatDateTime(reviewFrom.toISOString()) })}</p>}
                 {d.message !== null && (
-                  <Field label={t("Message à envoyer")} hint={order.channel === "direct" ? t("Par message ou e-mail à l'acheteur.") : t("Par la messagerie de {channel}.", { channel: order.channel === "ebay" ? "eBay" : order.channel === "cardtrader" ? "CardTrader" : order.channel })}>
+                  <Field label={t("Message à envoyer")}
+                    hint={canSendReview(order)
+                      ? d.message.trim().length > REVIEW_MAX_LENGTH
+                        ? t("{n} caractères : eBay en accepte 2 000 au plus.", { n: d.message.trim().length })
+                        : t("Envoyé à l'acheteur par la messagerie eBay : texte simple, sans lien ni coordonnées.")
+                      : order.channel === "direct" ? t("Par message ou e-mail à l'acheteur.") : t("Par la messagerie de {channel}.", { channel: order.channel === "cardtrader" ? "CardTrader" : order.channel })}>
                     <Textarea value={d.message} onChange={(e) => d.setMessage(e.target.value)} className="min-h-32 text-sm" data-testid="review-message" />
                   </Field>
                 )}

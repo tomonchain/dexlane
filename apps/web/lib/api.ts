@@ -62,6 +62,7 @@ async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", p
     if (e?.code === "SCAN_QUOTA_EXCEEDED") {
       throw new ApiError(res.status, e.code, t("Scans du mois épuisés : ajoute un pack ou change de forfait (Réglages › Forfait). La carte peut se rechercher à la main."), e.details);
     }
+    if (e?.code === "REVIEW_ALREADY_REQUESTED") throw new ApiError(res.status, e.code, t("La demande d'avis a déjà été faite."), e.details);
     if (e?.code === "SCAN_RATE_LIMITED") throw new ApiError(res.status, e.code, t("Trop de scans en une minute. Patiente un instant, puis reprends."), e.details);
     if (e?.code === "QUOTA_EXCEEDED") {
       throw new ApiError(res.status, e.code, t("Quota du mois atteint : ajoute un pack de cartes ou change de forfait (Réglages › Forfait). Tes annonces en ligne ne bougent pas."), e.details);
@@ -250,6 +251,9 @@ export const api = {
   updateTracking: (orderId: string, input: { carrier?: Carrier | null; tracking?: string | null }) => request<OrderDetail>("PATCH", `/orders/${orderId}/tracking`, { json: input }),
   markDelivered: (orderId: string) => request<OrderDetail>("POST", `/orders/${orderId}/delivered`),
   markReviewRequested: (orderId: string, requested: boolean) => request<OrderDetail>("POST", `/orders/${orderId}/review`, { json: { requested } }),
+  /** Envoie la demande d'avis à l'acheteur par la messagerie du canal (eBay), puis la note faite (#201). */
+  sendReviewRequest: (orderId: string, message: string, subject: string) =>
+    request<OrderDetail & { reviewRequest: { simulated: boolean } }>("POST", `/orders/${orderId}/review-request`, { json: { message, subject } }),
   order: (id: string) => request<OrderDetail>("GET", `/orders/${id}`),
   shippingCosts: () => request<ShippingCostsView>("GET", "/shipping-costs"),
   saveShippingCosts: (costs: ShippingCosts) => request<ShippingCosts>("PUT", "/shipping-costs", { json: costs }),

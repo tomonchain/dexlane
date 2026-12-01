@@ -4,7 +4,7 @@ import { OWNER_ACCOUNT_ID } from "@dexlane/db";
 import { testDatabaseUrl, useTestDb } from "@dexlane/db/testing";
 import { RecognitionError, type CardReadingRaw, type CardRecognizer } from "@dexlane/scan";
 import { card, fakeClient } from "../../../packages/catalog/test/fixtures";
-import { UNLIMITED, type Entitlements, type Feature } from "@dexlane/shared";
+import { DomainError, UNLIMITED, type Entitlements, type Feature } from "@dexlane/shared";
 import type { EntitlementsSource } from "@dexlane/listings";
 import { createApp } from "../src/app";
 import type { Mail } from "../src/mailer";
@@ -336,6 +336,64 @@ describe("delivery tracking and reviews", () => {
     expect((await tcall("POST", `/api/orders/${relay.id}/delivered`)).json.delivery).toMatchObject({ status: "DELIVERED" });
     const pending = (await tcall("POST", "/api/orders", { lines: [{ offerId: received.offer.id, qty: 1, unitPriceCents: 100 }], shippingMode: "LETTER_TRACKED" })).json;
     expect((await tcall("POST", `/api/orders/${pending.id}/delivered`)).json.error.code).toBe("NOT_SHIPPED");
+
+    // Une vente directe n'a pas de messagerie : son message d'avis se copie (#201).
+    const refused = await tcall("POST", `/api/orders/${letter.id}/review-request`, { message: "Merci !" });
+    expect([refused.status, refused.json.error.code]).toEqual([409, "REVIEW_NOT_SENDABLE"]);
+  });
+
+  it("sends the review request to an eBay buyer through the channel, once, and notes nothing when eBay refuses (#201)", async () => {
+    const messages: { orderExternalId: string; subject: string; body: string }[] = [];
+    let refuse = true;
+    await call("POST", "/api/locations", { body: { code: "BOX-01" } });
+    const variantId = await fouinarReverse();
+    const received = (await call("POST", "/api/inventory/receive", { body: { variantId, condition: "NM", quantity: 2, locationCode: "BOX-01", unitCostCents: 20 } })).json;
+    const ebayApp = createApp({
+      sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), photos: createMemoryPhotoStore(), tcgdex: () => tcgdex, onError: (e) => errors.push(e),
+      channels: {
+        ebay: {
+          publish: async () => ({ externalId: "EB-1", url: null }), setQuantity: async () => undefined, end: async () => undefined,
+          fetchOrders: async () => [{
+            externalId: "12-34567-89012", orderedAt: new Date(), buyerName: "Camille Martin", buyerUsername: "buyer1", shippingChargedCents: 0,
+            shippingMode: "LETTER_TRACKED", lines: [{ externalLineId: "L1", offerSku: received.offer.offerSku, qty: 1, unitPriceCents: 900 }],
+          }],
+          messageBuyer: async (m) => {
+            if (refuse) throw new DomainError("EBAY_REJECTED", "eBay : Vous ne pouvez plus contacter ce membre. (erreur 21919)");
+            messages.push(m);
+          },
+        },
+      },
+    });
+    const ecall = async (method: string, path: string, body?: unknown) => {
+      const res = await ebayApp.request(path, { method, headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: res.status, json: (await res.json()) as any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+    await ecall("PUT", "/api/channels/ebay", { mode: "LIVE" });
+    expect((await ecall("POST", "/api/channels/sync")).json.orders).toBe(1);
+    const order = (await ecall("GET", "/api/orders")).json.items.find((o: { externalId: string }) => o.externalId === "12-34567-89012");
+    const detail = (await ecall("GET", `/api/orders/${order.id}`)).json;
+    await ecall("POST", `/api/orders/${order.id}/pick`, { allocationId: detail.lines[0].allocations[0].id, unitSku: detail.lines[0].allocations[0].unitSku });
+    await ecall("POST", `/api/orders/${order.id}/pack`);
+    await ecall("POST", `/api/orders/${order.id}/handover`, { tracking: "6A12345678901" });
+
+    // Pas encore livrée : rien ne part.
+    expect((await ecall("POST", `/api/orders/${order.id}/review-request`, { message: "Merci !" })).json.error.code).toBe("NOT_DELIVERED");
+    await ecall("POST", `/api/orders/${order.id}/delivered`);
+    // eBay refuse : son message est rapporté, et la demande n'est pas notée.
+    const rejected = await ecall("POST", `/api/orders/${order.id}/review-request`, { message: "Merci !" });
+    expect([rejected.status, rejected.json.error]).toEqual([422, { code: "EBAY_REJECTED", message: "eBay : Vous ne pouvez plus contacter ce membre. (erreur 21919)" }]);
+    expect((await ecall("GET", `/api/orders/${order.id}`)).json.shipment.reviewRequestedAt).toBeNull();
+    expect((await ecall("POST", `/api/orders/${order.id}/review-request`, { message: "x".repeat(2001) })).status).toBe(400);
+
+    refuse = false;
+    const done = await ecall("POST", `/api/orders/${order.id}/review-request`, { message: "  Bonjour Camille,\n\nUn petit avis ?  ", subject: "Votre commande" });
+    expect(done.status).toBe(200);
+    expect(done.json).toMatchObject({ reviewRequest: { simulated: false }, shipment: { reviewRequestedAt: expect.any(String) } });
+    expect(messages).toEqual([{ orderExternalId: "12-34567-89012", subject: "Votre commande", body: "Bonjour Camille,\n\nUn petit avis ?" }]);
+    // Jamais deux fois.
+    const again = await ecall("POST", `/api/orders/${order.id}/review-request`, { message: "Merci !" });
+    expect([again.status, again.json.error.code]).toEqual([409, "REVIEW_ALREADY_REQUESTED"]);
+    expect(messages).toHaveLength(1);
   });
 });
 

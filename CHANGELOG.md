@@ -27,6 +27,11 @@ Retiré), avec le numéro de l'issue qu'il traite.
 - Planifier toutes les cartes prêtes (Mises en ligne, stock sans sélection) ne prend que celles qui n'ont pas encore
   de jour : les cartes déjà planifiées gardent le leur (#200).
 
+### Ajouté
+- Vente eBay : « Envoyer la demande d'avis » envoie le message affiché à l'acheteur par la messagerie eBay et note la
+  demande, sans jamais l'envoyer deux fois ; un refus d'eBay est rapporté tel quel et ne note rien. La connexion eBay
+  existante suffit. La copie du message reste dans le menu « Actions » ; vente directe inchangée (#201).
+
 ## [0.12.0] — 2026-12-01
 
 Publier ou planifier depuis Mises en ligne, carte par carte ou en groupe, et la photo de profil. L'interface se range :

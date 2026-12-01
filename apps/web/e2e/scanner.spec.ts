@@ -2071,6 +2071,29 @@ test("ventes : suivi du colis, livraison notée et demande d'avis ; extension da
   await expect(page.getByRole("menuitem", { name: "Annuler la demande d'avis" })).toBeVisible();
   await page.keyboard.press("Escape");
 
+  // Vente eBay (simulée) : la demande d'avis part par la messagerie eBay au lieu d'être copiée (#201).
+  await page.request.put("/api/channels/ebay", { data: { mode: "SIMULATION" } });
+  const ebayStock = (await (await page.request.post("/api/inventory/receive", {
+    data: { variantId: candidates[0]!.variants[0]!.id, condition: "NM", quantity: 1, locationCode: "BOX-TR", unitCostCents: 10 },
+    headers: { "Idempotency-Key": `e2e-tr-ebay-${Date.now()}` },
+  })).json()) as { offer: { id: string } };
+  await page.request.post(`/api/stock/${ebayStock.offer.id}/photos`, { data: png(CLEAR), headers: { "Content-Type": "image/png" } });
+  const listing = (await (await page.request.post(`/api/listings/offers/${ebayStock.offer.id}/publish`, { data: { channel: "ebay" } })).json()) as { id: string };
+  const ebaySale = (await (await page.request.post(`/api/listings/${listing.id}/simulate-order`, { data: { qty: 1 } })).json()) as typeof order;
+  const ebayAllocation = ebaySale.lines[0]!.allocations[0]!;
+  await page.request.post(`/api/orders/${ebaySale.id}/pick`, { data: { allocationId: ebayAllocation.id, unitSku: ebayAllocation.unitSku } });
+  await page.request.post(`/api/orders/${ebaySale.id}/pack`);
+  await page.request.post(`/api/orders/${ebaySale.id}/handover`, { data: { tracking: "6A 1234 5678 902" } });
+  await page.request.post(`/api/orders/${ebaySale.id}/delivered`);
+  await page.goto(`/sales/${ebaySale.id}`);
+  await expect(review).toContainText("par la messagerie eBay");
+  await review.getByTestId("review-message").fill("Bonjour,\n\nUn petit avis sur eBay ?");
+  await actions.click();
+  await expect(page.getByRole("menuitem", { name: "Copier le message d'avis" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Noter la demande d'avis" })).toBeVisible();
+  await page.getByTestId("review-send").click();
+  await expect(review).toContainText("Demandé le");
+
   // Le code d'extension en colonne du stock.
   await page.goto("/stock");
   await page.getByLabel("Rechercher dans le stock").fill(received.offer.offerSku);
