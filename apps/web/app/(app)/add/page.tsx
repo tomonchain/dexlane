@@ -21,7 +21,7 @@ import { api, createKeyring } from "@/lib/api";
 import { formatEuros, parseEuros, reviewReason, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { CATEGORY_LABEL, CATEGORY_VARIANT, reasonLabel } from "@/lib/pricing";
-import { preloadOpenCv, scanCardPhoto } from "@/lib/card-scan";
+import { preloadOpenCv, scanCardPhoto, type CropOutcome } from "@/lib/card-scan";
 import { prepareImage } from "@/lib/image";
 import { DEFAULT_SCAN_SESSION, LANGUAGES, SCAN_SESSION_KEY, scanErrorMessage, submitErrorMessage, type ScanSession } from "@/lib/scan";
 import { useStored } from "@/lib/storage";
@@ -89,9 +89,13 @@ function Scanner() {
   const [session, setSession, sessionReady] = useStored<ScanSession>(SCAN_SESSION_KEY, DEFAULT_SCAN_SESSION);
   const [phase, setPhase] = useState<Phase>("idle");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-  /** La carte a été repérée sur la photo, redressée et recadrée. */
-  const [cropped, setCropped] = useState(false);
-  const [cropping, setCropping] = useState(false);
+  /**
+   * Recadrage de la dernière photo : en cours, fait (carte repérée, redressée et recadrée), ou la raison pour
+   * laquelle la photo d'origine est gardée. Exposé sur la photo (`data-crop`) pour les parcours de test.
+   */
+  const [crop, setCrop] = useState<CropOutcome | "pending" | null>(null);
+  const cropped = crop === "cropped";
+  const cropping = crop === "pending";
   const [scan, setScan] = useState<ScanResult | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
@@ -200,16 +204,12 @@ function Scanner() {
   async function onPhoto(file: File) {
     resetCard();
     setPhotoUrl(URL.createObjectURL(file));
-    setCropped(false);
-    setCropping(true);
+    setCrop("pending");
     setPhase("reading");
     // La photo est « scannée » : carte repérée, redressée et recadrée ; à défaut, la photo d'origine part telle quelle.
     const scanned = await scanCardPhoto(file);
-    if (scanned.cropped) {
-      setPhotoUrl(URL.createObjectURL(scanned.blob));
-      setCropped(true);
-    }
-    setCropping(false);
+    if (scanned.cropped) setPhotoUrl(URL.createObjectURL(scanned.blob));
+    setCrop(scanned.outcome);
     try {
       const result = await api.scan(await prepareImage(scanned.blob), session.language);
       setScan(result);
@@ -512,7 +512,7 @@ function Scanner() {
         <Card className="overflow-hidden">
           {photoUrl && (
             <div className="relative bg-muted">
-              <img className="mx-auto max-h-[52dvh] w-full object-contain" src={photoUrl} alt={t("Photo prise")} />
+              <img className="mx-auto max-h-[52dvh] w-full object-contain" src={photoUrl} alt={t("Photo prise")} data-crop={crop ?? undefined} />
               <div className="absolute inset-x-0 top-0 h-full animate-pulse bg-gradient-to-b from-primary/20 via-transparent to-transparent" aria-hidden />
             </div>
           )}
@@ -551,7 +551,7 @@ function Scanner() {
           <Step n={1} title={t("Carte")} done={!!card} id="etape-carte" attention={attention === "etape-carte"}>
             {(photoUrl || reading) && (
               <div className="flex items-start gap-3 rounded-lg bg-muted/50 p-2.5">
-                {photoUrl && <img className="aspect-[63/88] w-16 shrink-0 rounded-md object-cover ring-1 ring-border" src={photoUrl} alt={t("Photo prise")} />}
+                {photoUrl && <img className="aspect-[63/88] w-16 shrink-0 rounded-md object-cover ring-1 ring-border" src={photoUrl} alt={t("Photo prise")} data-crop={crop ?? undefined} />}
                 {reading && (
                   <div className="grid gap-1 py-0.5">
                     <Eyebrow>{t("Lu sur la photo")}</Eyebrow>

@@ -1807,10 +1807,18 @@ function cardPhoto(): Buffer {
 test("photo au téléphone : la carte est repérée, redressée et recadrée au format carte avant la lecture", async ({ page }) => {
   await login(page);
   await page.request.put("/api/app-settings", { data: { intakeMode: "CAMERA" } });
+  // Les messages du recadrage (OpenCV trop long à charger ou en échec, carte non repérée) passent dans le journal du test.
+  page.on("console", (message) => {
+    if (message.text().startsWith("dexlane:")) console.log(`[navigateur] ${message.text()}`);
+  });
   await page.goto("/add");
   await page.getByTestId("photo-input").setInputFiles({ name: "carte.png", mimeType: "image/png", buffer: cardPhoto() });
-  const badge = page.getByTestId("photo-cropped");
-  await expect(badge).toBeVisible({ timeout: 30_000 });
+  // `data-crop` suit le recadrage : « pending » pendant le traitement, puis « cropped » ou la raison pour laquelle la photo
+  // d'origine est gardée (« opencv-timeout » après 20 s d'attente d'OpenCV, « opencv-failed », « not-found »…).
+  const photo = page.getByRole("img", { name: "Photo prise" }).first();
+  await expect(photo).toHaveAttribute("data-crop", /^(?!pending$)/, { timeout: 30_000 });
+  expect(await photo.getAttribute("data-crop"), "issue du recadrage").toBe("cropped");
+  await expect(page.getByTestId("photo-cropped")).toBeVisible();
   const ratio = await page.getByRole("img", { name: "Photo prise" }).first().evaluate((img: HTMLImageElement) => img.naturalWidth / img.naturalHeight);
   expect(ratio).toBeCloseTo(63 / 88, 2);
 });
