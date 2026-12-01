@@ -117,7 +117,7 @@ export interface ApiEdition {
    * Un compte vient d'être créé (inscription, ou membre retiré d'une équipe qui repart sur un compte vide) : l'édition
    * peut le préparer (forfait de départ, période d'essai…). Base sans cloisonnement.
    */
-  accountCreated(ctx: { root: Db; accountId: string }): Promise<void>;
+  accountCreated(ctx: { root: Db; accountId: string; signupCode: string | null }): Promise<void>;
   /**
    * Juste avant l'effacement d'un compte, ses données encore lisibles (#127) : l'édition clôt ce qu'elle tient au dehors
    * (un abonnement, par exemple). Une erreur bloque l'effacement, qui sera retenté.
