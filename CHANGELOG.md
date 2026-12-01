@@ -33,6 +33,7 @@ Retiré), avec le numéro de l'issue qu'il traite.
   (migration 0050) (#164).
 
 ### Ajouté
+- Édition : le code d'offre saisi à l'inscription arrive à `apiEdition.accountCreated`, qui peut l'appliquer (#170).
 - Conservation des données : chaque nuit, les sessions expirées et les liens de vérification ou de réinitialisation
   échus sont supprimés ; avant d'effacer un compte, l'édition peut clore ce qu'elle tient au dehors (un abonnement), et
   l'effacement est reporté d'une heure si elle n'y arrive pas (#127).

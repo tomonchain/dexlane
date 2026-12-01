@@ -126,7 +126,7 @@ export function createAuth(deps: AuthDeps) {
             const existing = (user as { accountId?: string | null }).accountId;
             if (existing) return { data: user };
             const [account] = await sql<{ id: string }[]>`insert into accounts default values returning id`;
-            await initializeAccount(sql, account!.id);
+            await initializeAccount(sql, account!.id, { signupCode: (user as { signupCode?: string | null }).signupCode ?? null });
             return { data: { ...user, accountId: account!.id } };
           },
         },
