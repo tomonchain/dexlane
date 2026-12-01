@@ -200,28 +200,48 @@ export function warpCard(cv: Cv, rgba: Mat, corners: [Point, Point, Point, Point
 }
 
 /**
- * Photo prise au téléphone → carte redressée et recadrée (JPEG). `cropped` dit si le recadrage a eu lieu ; sinon
- * le fichier d'origine est rendu tel quel (carte introuvable, image trop petite, OpenCV indisponible).
+ * Issue du recadrage : `cropped`, ou la raison pour laquelle la photo d'origine est gardée (image illisible ou trop
+ * petite, OpenCV trop long à charger ou en échec, carte non repérée, erreur pendant le traitement).
  */
-export async function scanCardPhoto(file: Blob): Promise<{ blob: Blob; cropped: boolean }> {
-  const original = { blob: file, cropped: false };
+export type CropOutcome = "cropped" | "unreadable" | "too-small" | "opencv-timeout" | "opencv-failed" | "not-found" | "failed";
+
+/** Attente maximale d'OpenCV pour une photo : au-delà, la photo part non recadrée plutôt que de faire attendre. */
+const OPENCV_WAIT_MS = 20_000;
+
+/**
+ * Photo prise au téléphone → carte redressée et recadrée (JPEG). `cropped` dit si le recadrage a eu lieu ; sinon
+ * le fichier d'origine est rendu tel quel, et `outcome` dit pourquoi.
+ */
+export async function scanCardPhoto(file: Blob): Promise<{ blob: Blob; cropped: boolean; outcome: CropOutcome }> {
+  const original = (outcome: Exclude<CropOutcome, "cropped">) => ({ blob: file, cropped: false, outcome });
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   } catch {
-    return original;
+    return original("unreadable");
   }
   if (Math.min(bitmap.width, bitmap.height) < MIN_EDGE) {
     bitmap.close();
-    return original;
+    return original("too-small");
   }
   let cv: Cv;
+  const waitStart = performance.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    ({ cv } = await Promise.race([loadOpenCv(), new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 20_000))]));
+    ({ cv } = await Promise.race([
+      loadOpenCv(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timeout")), OPENCV_WAIT_MS);
+      }),
+    ]));
   } catch (e) {
-    console.warn("dexlane: recadrage indisponible (OpenCV)", e);
+    const waited = Math.round(performance.now() - waitStart);
+    const timedOut = e instanceof Error && e.message === "timeout";
+    console.warn(`dexlane: recadrage indisponible (OpenCV ${timedOut ? "trop long à charger" : "en échec"} après ${waited} ms)`, e);
     bitmap.close();
-    return original;
+    return original(timedOut ? "opencv-timeout" : "opencv-failed");
+  } finally {
+    clearTimeout(timer);
   }
   // Les photos de téléphone dépassent souvent 4000 px : 2400 suffisent largement pour une carte nette.
   const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
@@ -236,17 +256,17 @@ export async function scanCardPhoto(file: Blob): Promise<{ blob: Blob; cropped: 
     const corners = findCardCorners(cv, src);
     if (!corners) {
       console.info("dexlane: carte non repérée sur la photo, photo d'origine gardée");
-      return original;
+      return original("not-found");
     }
     const card = warpCard(cv, src, corners);
     const out = document.createElement("canvas");
     cv.imshow(out, card);
     card.delete();
     const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, "image/jpeg", 0.92));
-    return blob ? { blob, cropped: true } : original;
+    return blob ? { blob, cropped: true, outcome: "cropped" } : original("failed");
   } catch (e) {
     console.warn("dexlane: recadrage en échec", e);
-    return original;
+    return original("failed");
   } finally {
     src.delete();
   }
