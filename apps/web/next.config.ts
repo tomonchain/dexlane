@@ -31,14 +31,6 @@ const config: NextConfig = {
   poweredByHeader: false,
   // Deux layouts racine (site marketing et application) : la page 404 de tout le site est app/global-not-found.tsx.
   experimental: { globalNotFound: true },
-  // OpenCV.js (recadrage des photos de cartes, dans le navigateur) mentionne `fs` et `crypto` pour son usage sous
-  // Node : côté navigateur, ils sont remplacés par un module vide.
-  turbopack: {
-    resolveAlias: {
-      fs: { browser: "./lib/empty-module.ts" },
-      crypto: { browser: "./lib/empty-module.ts" },
-    },
-  },
   async redirects() {
     // Production : une seule adresse pour les moteurs. Les domaines *.vercel.app mènent à dexlane.app, sauf les routes
     // machine (API, MCP, tâches planifiées) que des clients ou Vercel appellent encore à ces adresses.
