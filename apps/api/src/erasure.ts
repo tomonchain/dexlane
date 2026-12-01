@@ -77,7 +77,7 @@ export async function exportAccount(root: Db, sql: Db, accountId: string): Promi
     if (rows.length === 0) continue;
     data[table] = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => !SECRET_COLUMN.test(k))));
   }
-  const [account] = await root`select id, plan, plan_changed_at, created_at from accounts where id = ${accountId}`;
+  const [account] = await root`select id, created_at from accounts where id = ${accountId}`;
   const users = await root`
     select u.id, u.name, u.email, u."emailVerified" as email_verified, u."createdAt" as created_at, a.url as avatar_url
       from auth_users u left join user_avatars a on a.user_id = u.id
