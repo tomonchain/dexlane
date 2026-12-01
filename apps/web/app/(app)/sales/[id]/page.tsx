@@ -13,6 +13,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { BackLink, Code, EmptyState, PageHeader, Spinner } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { ActionBar } from "@/components/ui/action-bar";
+import { ActionsMenu, type MenuAction } from "@/components/ui/actions-menu";
 import type { ApiError } from "@/lib/api";
 import { api } from "@/lib/api";
 import { formatDateTime, formatEuros, parseEuros, variantLabel } from "@/lib/format";
@@ -22,7 +23,7 @@ import { CARRIERS, CARRIER_LABEL, SHIPPING_LABEL, STAGE_LABEL, STAGE_VARIANT, de
 import type { Carrier, OrderDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { OrderSkeleton } from "@/components/skeletons";
-import { DeliveryCard } from "@/components/delivery-card";
+import { DeliveryCard, useDelivery, type NextStep } from "@/components/delivery-card";
 import { useCachedState } from "@/lib/cache";
 
 type Allocation = OrderDetail["lines"][number]["allocations"][number];
@@ -35,6 +36,7 @@ export default function SalePage() {
   const [notFound, setNotFound] = useState(false);
   const [busy, setBusy] = useState(false);
   const [modal, setModal] = useState<"handover" | "cancel" | "refund" | null>(null);
+  const delivery = useDelivery(order, setOrder);
 
   const load = useCallback(() => {
     api.order(id).then(setOrder).catch((e: ApiError) => (e.status === 404 || e.status === 400 ? setNotFound(true) : setError(e.message)));
@@ -68,6 +70,25 @@ export default function SalePage() {
   const inPerson = order.shipment?.mode === "HAND_DELIVERY";
   const remaining = allocations.filter((a) => a.status === "RESERVED").length;
 
+  // En haut à droite : l'étape suivante en bouton principal, les autres actions de cet état dans le menu « Actions ».
+  const shippedActions = delivery.actions(busy);
+  let next: NextStep | null = shippedActions.next;
+  const menu: MenuAction[] = [...shippedActions.menu];
+  let message: string | undefined;
+  if (order.stage === "TO_PREPARE") {
+    next = { key: "pack", label: t("Marquer comme emballée"), icon: <PackageCheck />, disabled: !allPicked, busy,
+      onSelect: () => void run(() => api.packOrder(order.id), t("Vente emballée")) };
+    message = allPicked ? t("Toutes les cartes sont prélevées : la vente peut être emballée.") : tn(remaining, "Prélève {n} carte pour pouvoir emballer.", "Prélève {n} cartes pour pouvoir emballer.");
+  } else if (order.stage === "PACKED") {
+    next = { key: "handover", label: inPerson ? t("Confirmer la remise") : t("Confirmer le dépôt"), icon: <Send />, onSelect: () => setModal("handover") };
+    message = inPerson ? t("Emballée : à remettre à l'acheteur.") : order.shipment ? t("Emballée : à déposer ({mode}).", { mode: t(SHIPPING_LABEL[order.shipment.mode]).toLowerCase() }) : t("Emballée : à déposer.");
+  }
+  if (order.stage === "TO_PREPARE" || order.stage === "PACKED") {
+    menu.push({ key: "cancel", label: t("Annuler la vente"), icon: <X />, destructive: true, testId: "cancel-sale", onSelect: () => setModal("cancel") });
+  } else if (order.stage === "SHIPPED" && !order.refundedAt) {
+    menu.push({ key: "refund", label: t("Rembourser"), icon: <Undo2 />, destructive: true, testId: "refund-sale", onSelect: () => setModal("refund") });
+  }
+
   return (
     <div className="grid gap-5">
       <PageHeader
@@ -79,11 +100,6 @@ export default function SalePage() {
           {order.refundedAt && <Badge variant="destructive" data-testid="order-refunded">{t("Remboursée")}</Badge>}
           <span>{[order.buyerName, formatDateTime(order.orderedAt)].filter(Boolean).join(" · ")}</span>
         </>}
-        actions={order.stage !== "SHIPPED" && order.stage !== "CANCELLED" ? (
-          <Button variant="destructive" size="sm" onClick={() => setModal("cancel")} disabled={busy}><X /> {t("Annuler la vente")}</Button>
-        ) : order.stage === "SHIPPED" && !order.refundedAt ? (
-          <Button variant="outline" size="sm" onClick={() => setModal("refund")} disabled={busy}><Undo2 /> {t("Rembourser")}</Button>
-        ) : null}
       />
 
       {order.stage !== "CANCELLED" && (
@@ -154,20 +170,16 @@ export default function SalePage() {
         </Card>
       </div>
 
-      {order.stage === "SHIPPED" && order.shipment && <DeliveryCard order={order} onChange={setOrder} />}
+      {order.stage === "SHIPPED" && order.shipment && <DeliveryCard order={order} delivery={delivery} />}
 
-      {order.stage === "TO_PREPARE" && (
-        <ActionBar message={allPicked ? t("Toutes les cartes sont prélevées : la vente peut être emballée.") : tn(remaining, "Prélève {n} carte pour pouvoir emballer.", "Prélève {n} cartes pour pouvoir emballer.")}>
-          <Button disabled={busy || !allPicked} onClick={() => run(() => api.packOrder(order.id), t("Vente emballée"))}>
-            {busy ? <Spinner className="text-primary-foreground" /> : <PackageCheck />} {t("Marquer comme emballée")}
-          </Button>
-        </ActionBar>
-      )}
-      {order.stage === "PACKED" && (
-        <ActionBar message={inPerson ? t("Emballée : à remettre à l'acheteur.") : order.shipment ? t("Emballée : à déposer ({mode}).", { mode: t(SHIPPING_LABEL[order.shipment.mode]).toLowerCase() }) : t("Emballée : à déposer.")}>
-          <Button disabled={busy} onClick={() => setModal("handover")}>
-            <Send /> {inPerson ? t("Confirmer la remise") : t("Confirmer le dépôt")}
-          </Button>
+      {(next || menu.length > 0) && (
+        <ActionBar message={message}>
+          <ActionsMenu actions={menu} disabled={busy || delivery.busy !== null} testId="sale-actions" />
+          {next && (
+            <Button disabled={busy || next.disabled} onClick={next.onSelect} data-testid={next.testId}>
+              {next.busy ? <Spinner className="text-primary-foreground" /> : next.icon} {next.label}
+            </Button>
+          )}
         </ActionBar>
       )}
 
