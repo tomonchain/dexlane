@@ -206,7 +206,8 @@ describe("publishing", () => {
     });
     const publish = find("POST", "/sell/inventory/v1/offer/OFFER-1/publish");
     expect(publish).toHaveLength(1);
-    expect(publish[0]!.headers.get("accept-language")).toBe("en-US");
+    expect(publish[0]!.headers.get("accept-language")).toBe("fr-FR");
+    expect(publish[0]!.headers.get("content-language")).toBeNull();
   });
 
   it("revises a listing already online instead of publishing it again", async () => {
@@ -233,7 +234,7 @@ describe("publishing", () => {
     await setChannelMode(sql, live, "ebay", "LIVE", ACTOR);
     const o = await offer();
     await expect(publishListing(sql, live, { offerId: o.id, channel: "ebay", actor: ACTOR })).rejects.toMatchObject({
-      code: "EBAY_REJECTED", message: "eBay : The shipping service is not valid.",
+      code: "EBAY_REJECTED", message: "eBay (mise en ligne de l'offre) : The shipping service is not valid. (erreur 25002)",
     });
   });
 });

@@ -30,6 +30,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
   code) ; il se charge et démarre environ deux fois plus vite après la photo (#178).
 
 ### Corrigé
+- eBay : un refus d'eBay dit à quelle étape il survient (objet, offre, mise en ligne…) et donne son numéro d'erreur ;
+  le détail part dans les journaux du serveur. Chaque appel lié à un site parle la langue de ce site (#181).
 - eBay : la publication n'échoue plus sur « Invalid value for header Accept-Language » ; chaque appel indique sa
   langue au lieu de l'« Accept-Language: * » que Node envoie par défaut (#175).
 - Publication : une carte d'une série récente dont la variante est « à confirmer » au catalogue se confirme carte en

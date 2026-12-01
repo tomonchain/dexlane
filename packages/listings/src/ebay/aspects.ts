@@ -107,10 +107,11 @@ export async function categoryAspects(sql: Db, client: EbayClient, marketplaceId
   const cached = await readEbayConfig<Cached>(sql, "aspects");
   if (cached?.key === key && Date.now() - Date.parse(cached.fetchedAt) < CACHE_DAYS * 86_400_000) return cached.aspects;
 
+  const opts = { language: EBAY_MARKETPLACES[marketplaceId].language, step: "caractéristiques de la catégorie" };
   const { categoryTreeId } = await client.request<{ categoryTreeId: string }>(
-    "GET", `/commerce/taxonomy/v1/get_default_category_tree_id?marketplace_id=${encodeURIComponent(marketplaceId)}`);
+    "GET", `/commerce/taxonomy/v1/get_default_category_tree_id?marketplace_id=${encodeURIComponent(marketplaceId)}`, opts);
   const r = await client.request<{ aspects?: RawAspect[] }>(
-    "GET", `/commerce/taxonomy/v1/category_tree/${encodeURIComponent(categoryTreeId)}/get_item_aspects_for_category?category_id=${encodeURIComponent(categoryId)}`);
+    "GET", `/commerce/taxonomy/v1/category_tree/${encodeURIComponent(categoryTreeId)}/get_item_aspects_for_category?category_id=${encodeURIComponent(categoryId)}`, opts);
   const aspects = (r?.aspects ?? [])
     .filter((a) => a.aspectConstraint?.aspectRequired || sourceOf(a.localizedAspectName))
     .map((a) => ({

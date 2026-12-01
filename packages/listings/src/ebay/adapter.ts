@@ -99,9 +99,12 @@ export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
     return settings;
   }
 
+  const language = (settings: EbaySettings) => EBAY_MARKETPLACES[settings.marketplaceId].language;
+
   async function offerOf(sku: string, settings: EbaySettings): Promise<EbayOffer | null> {
     const r = await client.request<{ offers?: EbayOffer[] } | undefined>(
-      "GET", `${INVENTORY}/offer?sku=${encodeURIComponent(sku)}&marketplace_id=${settings.marketplaceId}&format=FIXED_PRICE`, { allowNotFound: true },
+      "GET", `${INVENTORY}/offer?sku=${encodeURIComponent(sku)}&marketplace_id=${settings.marketplaceId}&format=FIXED_PRICE`,
+      { allowNotFound: true, language: language(settings), step: "recherche de l'offre" },
     ).catch((e: unknown) => {
       // Référence jamais envoyée : eBay répond « offre introuvable » (25713) au lieu d'une liste vide.
       if (e instanceof DomainError && e.code === "EBAY_REJECTED" && (e.details?.errors as EbayErrorDetail[] | undefined)?.some((x) => x.errorId === 25713)) return undefined;
@@ -111,7 +114,8 @@ export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
   }
 
   async function publishOffer(offerId: string, settings: EbaySettings) {
-    const { listingId } = await client.request<{ listingId: string }>("POST", `${INVENTORY}/offer/${encodeURIComponent(offerId)}/publish`);
+    const { listingId } = await client.request<{ listingId: string }>(
+      "POST", `${INVENTORY}/offer/${encodeURIComponent(offerId)}/publish`, { language: language(settings), step: "mise en ligne de l'offre" });
     return { externalId: listingId, url: ebayListingUrl(client, settings, listingId) };
   }
 
@@ -136,6 +140,7 @@ export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
       // 1. L'objet (référence, état, texte, photos, quantité) ; une annonce déjà en ligne est révisée d'office.
       await client.request("PUT", `${INVENTORY}/inventory_item/${sku}`, {
         language: market.language,
+        step: "création de l'objet",
         body: {
           availability: { shipToLocationAvailability: { quantity: input.quantity } },
           ...condition,
@@ -157,11 +162,11 @@ export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
       let offerId: string;
       if (existing) {
         offerId = existing.offerId;
-        await client.request("PUT", `${INVENTORY}/offer/${encodeURIComponent(offerId)}`, { language: market.language, body: offer });
+        await client.request("PUT", `${INVENTORY}/offer/${encodeURIComponent(offerId)}`, { language: market.language, body: offer, step: "mise à jour de l'offre" });
         const listingId = existing.status === "PUBLISHED" ? existing.listing?.listingId : undefined;
         if (listingId) return { externalId: listingId, url: ebayListingUrl(client, settings, listingId) };
       } else {
-        offerId = (await client.request<{ offerId: string }>("POST", `${INVENTORY}/offer`, { language: market.language, body: offer })).offerId;
+        offerId = (await client.request<{ offerId: string }>("POST", `${INVENTORY}/offer`, { language: market.language, body: offer, step: "création de l'offre" })).offerId;
       }
       // 3. La mise en ligne.
       return publishOffer(offerId, settings);
@@ -172,6 +177,7 @@ export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
       const offer = await offerOf(offerSku, settings);
       if (!offer) throw new DomainError("EBAY_OFFER_MISSING", `l'offre ${offerSku} n'existe plus sur eBay : publiez-la à nouveau`);
       const r = await client.request<{ responses?: { statusCode: number; errors?: EbayErrorDetail[] }[] }>("POST", `${INVENTORY}/bulk_update_price_quantity`, {
+        language: language(settings), step: "mise à jour de la quantité",
         body: { requests: [{ sku: offerSku, shipToLocationAvailability: { quantity }, offers: [{ offerId: offer.offerId, availableQuantity: quantity }] }] },
       });
       const failed = (r?.responses ?? []).filter((x) => x.statusCode >= 300);
@@ -183,7 +189,7 @@ export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
     async end(_externalId, offerSku) {
       const settings = await ready();
       const offer = await offerOf(offerSku, settings);
-      if (offer?.status === "PUBLISHED") await client.request("POST", `${INVENTORY}/offer/${encodeURIComponent(offer.offerId)}/withdraw`);
+      if (offer?.status === "PUBLISHED") await client.request("POST", `${INVENTORY}/offer/${encodeURIComponent(offer.offerId)}/withdraw`, { language: language(settings), step: "retrait de l'annonce" });
     },
 
     async fetchOrders(since) {
