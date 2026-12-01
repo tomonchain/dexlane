@@ -22,6 +22,12 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+## [0.13.0] — 2026-12-01
+
+La demande d'avis part à l'acheteur par la messagerie eBay. Une vente remboursée n'a plus d'action de suivi, et
+planifier toutes les cartes prêtes ne déplace plus celles qui ont déjà leur jour. Les anciennes colonnes de forfait
+des comptes sont retirées.
+
 ### À faire en mettant à jour
 - Une édition qui lit encore `accounts.plan` ou `accounts.plan_changed_at` doit avoir repris ses forfaits avant la
   migration 0052, qui retire ces colonnes ; ses propres migrations ne doivent plus y faire référence sur une base
@@ -285,7 +291,8 @@ sans facturation (Stripe à venir avec la 1.0).
 - Statistiques des ventes et des mises en vente, notifications push.
 - Serveur MCP pour les agents.
 
-[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.12.0...HEAD
+[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/tomonchain/dexlane/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/tomonchain/dexlane/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/tomonchain/dexlane/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/tomonchain/dexlane/compare/v0.9.0...v0.10.0
