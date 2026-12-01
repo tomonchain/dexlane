@@ -237,6 +237,8 @@ export class EbayClient {
       if (opts.body !== undefined) headers["Content-Type"] = "application/json";
       // Langue du contenu envoyé (titres, descriptions) : exigée par l'API Inventory.
       if (opts.language) headers["Content-Language"] = opts.language;
+      // Sans cet en-tête, le fetch de Node envoie « Accept-Language: * », que l'API Inventory refuse (#175).
+      headers["Accept-Language"] = opts.language ?? "en-US";
       const res = await this.fetcher(`${this.hosts[opts.host ?? "api"]}${path}`, {
         method,
         headers,

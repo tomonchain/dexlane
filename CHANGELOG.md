@@ -28,6 +28,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
   lot, et la mise en ligne planifiée la laisse de côté (#162).
 
 ### Corrigé
+- eBay : la publication n'échoue plus sur « Invalid value for header Accept-Language » ; chaque appel indique sa
+  langue au lieu de l'« Accept-Language: * » que Node envoie par défaut (#175).
 - Publication : une carte d'une série récente dont la variante est « à confirmer » au catalogue se confirme carte en
   main depuis sa fiche du stock ; elle n'était plus publiable tant que TCGdex n'avait pas complété ses données
   (migration 0050) (#164).
