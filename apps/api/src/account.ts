@@ -12,6 +12,7 @@ import { addressStatus, emailConfig } from "@dexlane/email";
 import type { Emails } from "./mailer";
 import * as s from "./schemas";
 import { initializeAccount } from "./new-account";
+import { avatarsOf } from "./avatars";
 
 /*
  * Le compte : son forfait (quota du mois, packs, changement de forfait), son équipe (invitations, membres) et le support.
@@ -84,7 +85,9 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
   });
 
   async function summary(c: { var: Env["Variables"] }) {
-    const [limits, quota, scans, members] = await Promise.all([entitlements(sql), quotaState(sql), scanQuotaState(sql), membersOf(root, c.var.accountId)]);
+    const [limits, quota, scans, members, avatars] = await Promise.all([
+      entitlements(sql), quotaState(sql), scanQuotaState(sql), membersOf(root, c.var.accountId), avatarsOf(root, c.var.user ? [c.var.user.id] : []),
+    ]);
     // Pour chaque fonctionnalité fermée, le forfait de l'édition qui l'ouvre (pour le dire à l'écran).
     const closed = FEATURES.filter((f) => !limits.features.includes(f));
     const upgrades = Object.fromEntries(await Promise.all(closed.map(async (f) => [f, await planWith(sql, f)] as const))) as Partial<Record<Feature, PlanRef | null>>;
@@ -92,6 +95,8 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
     return {
       accountId: c.var.accountId,
       email: user?.email ?? null,
+      /** Photo de profil de l'utilisateur (#189) : son adresse dans l'API, ou null. */
+      avatar: user ? (avatars.get(user.id) ?? null) : null,
       role: user?.role ?? "user",
       /** Forfait choisi sur le site avant l'inscription (proposé au changement de forfait). */
       requestedPlan: user?.plan ?? null,
@@ -136,8 +141,9 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
         select id, email, invited_by, created_at, expires_at from account_invitations
          where accepted_at is null and revoked_at is null and expires_at > now() order by created_at desc`,
     ]);
+    const avatars = await avatarsOf(root, members.map((m) => m.id));
     return c.json({
-      members: members.map((m, i) => ({ ...m, isOwner: i === 0, isYou: m.id === user?.id })),
+      members: members.map((m, i) => ({ ...m, avatar: avatars.get(m.id) ?? null, isOwner: i === 0, isYou: m.id === user?.id })),
       invitations,
       canManage: !user || members[0]?.id === user.id,
     });
@@ -271,7 +277,9 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
         values (${c.var.accountId}, ${user.email}, 'account_deletion_requested', 'account', ${c.var.accountId}, ${root.json({ scheduledFor: scheduled!.scheduledFor.toISOString() })})`;
       return c.json({ ok: true, deleted: "scheduled", scheduledFor: scheduled!.scheduledFor });
     }
-    await eraseUser(root, user.id);
+    const { avatarUrls } = await eraseUser(root, user.id);
+    // Sa photo de profil quitte aussi le stockage.
+    if (deps.removePhoto) for (const url of avatarUrls) await deps.removePhoto(url).catch(deps.onError);
     const res = c.json({ ok: true, deleted: "user" });
     for (const cookie of CLEAR_SESSION) res.headers.append("Set-Cookie", cookie);
     return res;

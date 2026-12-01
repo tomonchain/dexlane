@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { LockedFeature, hasFeature, useAccount } from "@/components/plan";
 import { Alert } from "@/components/ui/alert";
+import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
@@ -65,7 +66,13 @@ export default function TeamPage() {
               <ul className="divide-y rounded-lg border" data-testid="team-members">
                 {team.members.map((m) => (
                   <li key={m.id} className="flex items-center gap-3 px-3 py-2.5">
-                    {m.isOwner ? <Crown className="size-4 shrink-0 text-brand" aria-hidden /> : <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+                    <span className="flex size-8 shrink-0 items-center justify-center">
+                      <UserAvatar
+                        src={m.avatar}
+                        className="size-8"
+                        fallback={m.isOwner ? <Crown className="size-4 text-brand" aria-hidden /> : <UserRound className="size-4 text-muted-foreground" aria-hidden />}
+                      />
+                    </span>
                     <span className="grid min-w-0 flex-1">
                       <span className="truncate text-sm font-medium">{m.email}{m.isYou && <span className="font-normal text-muted-foreground"> · {t("toi")}</span>}</span>
                       <span className="text-xs text-muted-foreground">{m.isOwner ? t("Propriétaire du compte") : t("Membre depuis le {date}", { date: formatDateTime(m.createdAt) })}</span>

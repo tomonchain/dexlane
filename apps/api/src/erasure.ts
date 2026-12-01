@@ -79,8 +79,9 @@ export async function exportAccount(root: Db, sql: Db, accountId: string): Promi
   }
   const [account] = await root`select id, plan, plan_changed_at, created_at from accounts where id = ${accountId}`;
   const users = await root`
-    select id, name, email, "emailVerified" as email_verified, "createdAt" as created_at from auth_users
-     where "accountId" = ${accountId} order by "createdAt"`;
+    select u.id, u.name, u.email, u."emailVerified" as email_verified, u."createdAt" as created_at, a.url as avatar_url
+      from auth_users u left join user_avatars a on a.user_id = u.id
+     where u."accountId" = ${accountId} order by u."createdAt"`;
   return { format: "dexlane-export/1", exportedAt: new Date().toISOString(), account, users, data };
 }
 
@@ -93,6 +94,9 @@ export async function eraseAccount(root: Db, accountId: string): Promise<{ photo
     // Seule exception aux journaux en ajout seul : l'effacement d'un compte (migration 0037).
     await tx`select set_config('app.erasing_account', ${accountId}, true)`;
     const photoUrls = (await tx<{ url: string }[]>`select url from photos where account_id = ${accountId}`).map((p) => p.url);
+    // Les photos de profil de ses utilisateurs (#189) : leurs lignes partent avec eux (on delete cascade), pas leurs fichiers.
+    photoUrls.push(...(await tx<{ url: string }[]>`
+      select a.url from user_avatars a join auth_users u on u.id = a.user_id where u."accountId" = ${accountId}`).map((a) => a.url));
     const selfRefs = await selfReferences(tx);
     let rows = 0;
     for (const table of await deletionOrder(tx, await accountTables(tx))) {
@@ -112,8 +116,12 @@ export async function eraseAccount(root: Db, accountId: string): Promise<{ photo
   });
 }
 
-/** Un membre d'une équipe quitte le compte en supprimant son utilisateur : le compte et ses données restent. */
-export async function eraseUser(root: Db, userId: string): Promise<void> {
+/**
+ * Un membre d'une équipe quitte le compte en supprimant son utilisateur : le compte et ses données restent. Renvoie
+ * l'adresse de sa photo de profil, à supprimer du stockage.
+ */
+export async function eraseUser(root: Db, userId: string): Promise<{ avatarUrls: string[] }> {
+  const avatarUrls = (await root<{ url: string }[]>`select url from user_avatars where user_id = ${userId}`).map((a) => a.url);
   // Ses réglages personnels (progression, e-mail du récap) partent avec lui.
   await root`delete from user_preferences where user_id = ${userId}`;
   // Ses préférences d'e-mails, consentements, appareils connus et changements d'adresse aussi (#156).
@@ -121,5 +129,7 @@ export async function eraseUser(root: Db, userId: string): Promise<void> {
     await root`delete from ${root(table)} where user_id = ${userId}`;
   }
   await root`delete from email_suppressions where address = (select lower(email) from auth_users where id = ${userId})`;
+  // Sa photo de profil (user_avatars) suit (on delete cascade).
   await root`delete from auth_users where id = ${userId}`;
+  return { avatarUrls };
 }

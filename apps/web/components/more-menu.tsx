@@ -12,6 +12,7 @@ import { t } from "@/lib/i18n";
 import type { SalesInsights } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { EDITION } from "@/config/edition";
+import { UserAvatar, useMyAvatar } from "./user-avatar";
 
 /** Les écrans rangés derrière « Plus » sur téléphone : ce qu'on ouvre moins souvent que le stock ou les ventes. */
 const SECTIONS: { title: string; items: { href: string; label: string; icon: LucideIcon }[] }[] = [
@@ -49,10 +50,11 @@ const THEMES = [
   { value: "system", label: "Système", icon: Monitor },
 ] as const;
 
-function Tile({ icon: Icon, label, href, onClick, testId }: { icon: LucideIcon; label: string; href?: string; onClick?: () => void; testId?: string }) {
+function Tile({ icon: Icon, image = null, label, href, onClick, testId }: { icon: LucideIcon; image?: string | null; label: string; href?: string; onClick?: () => void; testId?: string }) {
   const className =
     "flex flex-col items-center gap-2 rounded-2xl px-1 py-3 text-center text-[13px] text-muted-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/30 active:bg-accent";
-  const body = <><Icon className="size-6 stroke-[1.6] text-foreground/80" aria-hidden /><span className="leading-tight">{label}</span></>;
+  const icon = <Icon className="size-6 stroke-[1.6] text-foreground/80" aria-hidden />;
+  const body = <><UserAvatar src={image} className="size-6" fallback={icon} /><span className="leading-tight">{label}</span></>;
   return href
     ? <Link href={href} onClick={onClick} className={className} data-testid={testId}>{body}</Link>
     : <button type="button" onClick={onClick} className={className} data-testid={testId}>{body}</button>;
@@ -65,6 +67,8 @@ export function MoreSheet({ open, onClose }: { open: boolean; onClose: () => voi
   useEffect(() => setMounted(true), []);
   // Le chiffre d'affaires des 30 derniers jours, en tête : la même donnée que l'écran Statistiques, gardée en mémoire.
   const [sales, setSales] = useCachedState<SalesInsights>("stats:sales:30");
+  // La photo de profil remplace l'icône du compte (#189).
+  const avatar = useMyAvatar();
   useEffect(() => {
     if (open) api.salesInsights(30).then(setSales).catch(() => undefined);
   }, [open, setSales]);
@@ -101,7 +105,7 @@ export function MoreSheet({ open, onClose }: { open: boolean; onClose: () => voi
             <section key={section.title} className="mt-5 grid gap-1.5" aria-label={t(section.title)}>
               <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t(section.title)}</h2>
               <div className="grid grid-cols-4 gap-1">
-                {section.items.map((item) => <Tile key={item.href} icon={item.icon} label={t(item.label)} href={item.href} onClick={onClose} />)}
+                {section.items.map((item) => <Tile key={item.href} icon={item.icon} image={item.href === "/account" ? avatar : null} label={t(item.label)} href={item.href} onClick={onClose} />)}
                 {/* Les pages de l'édition (son forfait…) rejoignent la section Application (#140). */}
                 {section.title === "Application" && EDITION.settingsLinks.map((l) => <Tile key={l.href} icon={CreditCard} label={l.label} href={l.href} onClick={onClose} />)}
                 {section.title === "Application" && (

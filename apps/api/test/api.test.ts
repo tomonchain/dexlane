@@ -1436,8 +1436,9 @@ describe("scan upload", () => {
 describe("accounts", () => {
   const mails: Mail[] = [];
   const BASE = "https://dexlane.test";
+  const accountPhotos = createMemoryPhotoStore();
   const accountsApp = createApp({
-    sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), tcgdex: () => tcgdex, photos: createMemoryPhotoStore(),
+    sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), tcgdex: () => tcgdex, photos: accountPhotos,
     databaseUrl: testDatabaseUrl("api"), baseUrl: BASE,
     mailer: { send: async (mail) => void mails.push(mail) }, onError: (e) => errors.push(e),
     now: () => clock ?? new Date(),
@@ -1764,6 +1765,88 @@ describe("accounts", () => {
     await expect(sql`delete from audit_events where account_id = ${other.accountId}`).rejects.toThrow(/append-only/);
     // L'autre compte n'a rien perdu.
     expect((await req("GET", "/api/locations", { cookie: other.cookie })).json.locations.map((l: { code: string }) => l.code)).toEqual(["AUTRE"]);
+    expect(errors).toEqual([]);
+  });
+
+  it("lets each user set, replace and remove their own profile photo, which only their team sees", async () => {
+    const owner = await register("photo-gerant@example.com");
+    const clerk = await register("photo-vendeur@example.com");
+    const outsider = await register("photo-autre@example.com");
+    const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 1, 2, 3]);
+    const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4, 5, 6]);
+    /** Requête binaire du serveur web pour un navigateur (`cookie`), ou en son nom propre. */
+    async function raw(method: string, path: string, opts: { cookie?: string; body?: Uint8Array; type?: string } = {}) {
+      const headers: Record<string, string> = { Authorization: `Bearer ${TOKEN}`, Origin: BASE };
+      if (opts.cookie !== undefined) Object.assign(headers, { Cookie: opts.cookie, "X-Dexlane-Browser": "1" });
+      if (opts.body) headers["Content-Type"] = opts.type ?? "image/jpeg";
+      const res = await accountsApp.request(path, { method, headers, body: opts.body as RequestInit["body"] });
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let json: any = null;
+      try {
+        json = JSON.parse(new TextDecoder().decode(bytes));
+      } catch {
+        // contenu binaire
+      }
+      return { status: res.status, type: res.headers.get("Content-Type"), bytes, json };
+    }
+    const avatarOf = async (who: { cookie: string }) => (await req("GET", "/api/account", { cookie: who.cookie })).json.avatar;
+    expect(await avatarOf(owner)).toBeNull();
+
+    // Envoi : l'adresse revient, et le compte la donne.
+    const files = accountPhotos.count();
+    const first = await raw("PUT", "/api/account/avatar", { cookie: owner.cookie, body: JPEG });
+    expect(first.status).toBe(200);
+    expect(first.json.avatar).toMatch(/^\/api\/users\/[^/]+\/avatar\?v=\d+$/);
+    expect(await avatarOf(owner)).toBe(first.json.avatar);
+    const content = await raw("GET", first.json.avatar, { cookie: owner.cookie });
+    expect([content.status, content.type, [...content.bytes]]).toEqual([200, "image/jpeg", [...JPEG]]);
+
+    // Le contenu est vérifié, pas seulement le type annoncé ; vide, trop lourde ou sans session : refusée.
+    expect((await raw("PUT", "/api/account/avatar", { cookie: owner.cookie, body: new TextEncoder().encode("<svg onload=alert(1)>"), type: "image/png" })).json.error.code).toBe("UNSUPPORTED_MEDIA_TYPE");
+    expect((await raw("PUT", "/api/account/avatar", { cookie: owner.cookie, body: new Uint8Array(0) })).status).toBe(400);
+    const heavy = new Uint8Array(512 * 1024 + 1);
+    heavy.set(JPEG);
+    expect((await raw("PUT", "/api/account/avatar", { cookie: owner.cookie, body: heavy })).status).toBe(413);
+    expect((await raw("PUT", "/api/account/avatar", { body: JPEG })).status).toBe(403);
+    expect(await avatarOf(owner)).toBe(first.json.avatar);
+
+    // Une nouvelle photo remplace l'ancienne, dont le fichier quitte le stockage. Le type retenu est celui du contenu.
+    const second = await raw("PUT", "/api/account/avatar", { cookie: owner.cookie, body: PNG, type: "image/webp" });
+    expect(second.status).toBe(200);
+    expect(second.json.avatar).not.toBe(first.json.avatar);
+    expect(accountPhotos.count()).toBe(files + 1);
+    expect((await raw("GET", second.json.avatar, { cookie: owner.cookie })).type).toBe("image/png");
+
+    // L'équipe la voit ; une personne d'un autre compte, non.
+    testPlans.set(owner.accountId, "boutique");
+    await req("POST", "/api/team/invitations", { body: { email: "photo-vendeur@example.com" }, cookie: owner.cookie });
+    const token = new URL(mails.at(-1)!.text.match(/https:\/\/\S+/)![0]).searchParams.get("token")!;
+    expect((await req("POST", "/api/team/invitations/accept", { body: { token }, cookie: clerk.cookie })).status).toBe(200);
+    const team = (await req("GET", "/api/team", { cookie: clerk.cookie })).json;
+    expect(team.members.map((m: { email: string; avatar: string | null }) => [m.email, m.avatar])).toEqual([
+      ["photo-gerant@example.com", second.json.avatar], ["photo-vendeur@example.com", null],
+    ]);
+    expect((await raw("GET", second.json.avatar, { cookie: clerk.cookie })).status).toBe(200);
+    expect((await raw("GET", second.json.avatar, { cookie: outsider.cookie })).status).toBe(404);
+
+    // Chacun ne change que la sienne : il n'y a pas de route pour la photo d'un autre.
+    const ownerId = team.members[0].id as string;
+    expect((await raw("PUT", `/api/users/${ownerId}/avatar`, { cookie: clerk.cookie, body: JPEG })).status).toBe(404);
+    expect((await raw("DELETE", `/api/users/${ownerId}/avatar`, { cookie: clerk.cookie })).status).toBe(404);
+    expect((await raw("PUT", "/api/account/avatar", { cookie: clerk.cookie, body: JPEG })).status).toBe(200);
+    expect(await avatarOf(owner)).toBe(second.json.avatar);
+
+    // Retirée : plus de photo, ni de fichier.
+    expect((await raw("DELETE", "/api/account/avatar", { cookie: owner.cookie })).json).toEqual({ avatar: null });
+    expect(await avatarOf(owner)).toBeNull();
+    expect((await raw("GET", second.json.avatar, { cookie: owner.cookie })).status).toBe(404);
+    expect(accountPhotos.count()).toBe(files + 1);
+
+    // Un membre qui supprime son accès emporte sa photo.
+    expect((await req("POST", "/api/account/delete", { body: { password: "un-bon-mot-de-passe", confirm: "SUPPRIMER" }, cookie: clerk.cookie })).json.deleted).toBe("user");
+    expect(accountPhotos.count()).toBe(files);
+    expect(await sql`select count(*)::int as n from user_avatars`).toEqual([{ n: 0 }]);
     expect(errors).toEqual([]);
   });
 

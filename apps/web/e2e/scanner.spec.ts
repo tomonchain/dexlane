@@ -1736,6 +1736,29 @@ test("langue : l'interface passe en anglais depuis le compte, montants et dates 
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
 });
 
+test("photo de profil : envoyée depuis le compte, recadrée au carré, elle remplace l'icône du compte, puis se retire", async ({ page }) => {
+  await login(page);
+  await page.goto("/account");
+  const card = page.getByTestId("profile-photo");
+  await expect(card.getByTestId("avatar-upload")).toHaveText(/Ajouter une photo/);
+  await card.getByTestId("avatar-input").setInputFiles({ name: "moi.png", mimeType: "image/png", buffer: png(60, 40) });
+  await expect(page.getByText("Photo de profil enregistrée.")).toBeVisible();
+  const photo = card.getByTestId("user-avatar");
+  await expect(photo).toHaveAttribute("src", /^\/api\/users\/[^/]+\/avatar\?v=\d+$/);
+  // Recadrée au carré dans le navigateur : 40 × 40 px.
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([40, 40]);
+
+  // Elle remplace l'icône du compte dans « Plus ».
+  await page.getByTestId("mobile-nav").getByRole("button", { name: "Plus" }).click();
+  await expect(page.getByTestId("more-sheet").getByRole("link", { name: "Compte" }).getByTestId("user-avatar")).toBeVisible();
+  await page.getByTestId("more-sheet").getByRole("button", { name: "Fermer" }).click();
+
+  await card.getByTestId("avatar-remove").click();
+  await expect(page.getByText("Photo de profil retirée.")).toBeVisible();
+  await expect(card.getByTestId("user-avatar")).toHaveCount(0);
+  expect(((await (await page.request.get("/api/account")).json()) as { avatar: string | null }).avatar).toBeNull();
+});
+
 test("cache : en revenant sur un écran, ses dernières données s'affichent tout de suite, sans squelette", async ({ page }) => {
   await login(page);
   await page.request.post("/api/locations", { data: { code: "BOX-CA" } });

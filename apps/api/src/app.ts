@@ -28,6 +28,7 @@ import { AGENT_TOKEN_PREFIX, createAgentToken, listAgentTokens, revokeAgentToken
 import { activeAccountIds, createAuth, ownerExists, publicBaseUrl, setupOwner, type Auth } from "./better-auth";
 import { createEmails, mailerFromEnv, type Mailer } from "./mailer";
 import { eraseAccountWithPhotos, registerAccountRoutes } from "./account";
+import { registerAvatarRoutes } from "./avatars";
 import { registerRetentionRoutes } from "./retention";
 import { describeUserAgent, enqueueQuotaEmail, registerEmailRoutes } from "./emails";
 import { exportAccount } from "./erasure";
@@ -473,6 +474,8 @@ export function createApp(deps: AppDeps) {
     root, sql, emails, baseUrl, supportEmail: () => process.env.SUPPORT_EMAIL?.trim() || null,
     onError: deps.onError ?? console.error, verifyPassword, removePhoto,
   });
+  // Photo de profil de chaque utilisateur (avatars.ts, #189).
+  registerAvatarRoutes(app, { root, photos: deps.photos ?? null, onError: deps.onError ?? console.error });
 
   // E-mails : file, tâches, préférences, désinscription, webhook, changement d'adresse, exports (emails.ts, #156).
   registerEmailRoutes(app, {

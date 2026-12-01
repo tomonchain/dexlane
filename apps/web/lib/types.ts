@@ -259,6 +259,8 @@ export type { Entitlements, Feature, PlanRef } from "@dexlane/shared";
 export interface AccountSummary {
   accountId: string;
   email: string | null;
+  /** Photo de profil de l'utilisateur (#189) : son adresse, ou null. */
+  avatar: string | null;
   role: string;
   /** Forfait choisi sur le site avant l'inscription. */
   requestedPlan: string | null;
@@ -301,7 +303,7 @@ export interface BillingSummary {
 }
 
 export interface TeamView {
-  members: { id: string; email: string; name: string; createdAt: string; isOwner: boolean; isYou: boolean }[];
+  members: { id: string; email: string; name: string; avatar: string | null; createdAt: string; isOwner: boolean; isYou: boolean }[];
   invitations: { id: string; email: string; invitedBy: string; createdAt: string; expiresAt: string }[];
   canManage: boolean;
 }

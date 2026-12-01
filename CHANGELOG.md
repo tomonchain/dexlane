@@ -48,6 +48,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
   (migration 0050) (#164).
 
 ### Ajouté
+- Photo de profil : chacun ajoute, change ou retire la sienne depuis Compte (recadrée au carré) ; elle remplace l'icône
+  du compte dans le menu et s'affiche à côté des membres de l'équipe (#189).
 - Édition : le code d'offre saisi à l'inscription arrive à `apiEdition.accountCreated`, qui peut l'appliquer (#170).
 - Conservation des données : chaque nuit, les sessions expirées et les liens de vérification ou de réinitialisation
   échus sont supprimés ; avant d'effacer un compte, l'édition peut clore ce qu'elle tient au dehors (un abonnement), et

@@ -339,6 +339,9 @@ export const api = {
   changePassword: (currentPassword: string, newPassword: string) => betterAuth("change-password", { currentPassword, newPassword, revokeOtherSessions: true }),
   /** L'utilisateur de la session : adresse, rôle (admin pour le propriétaire de l'installation), forfait choisi. */
   account: () => request<AccountSummary>("GET", "/account"),
+  /** Photo de profil de l'utilisateur (#189) : image déjà recadrée et réduite (prepareAvatar). */
+  setAvatar: (image: Blob) => request<{ avatar: string }>("PUT", "/account/avatar", { blob: image }),
+  removeAvatar: () => request<{ avatar: null }>("DELETE", "/account/avatar"),
   /** Le propriétaire : suppression prévue après le délai de grâce (#156) ; un membre : son accès, tout de suite. */
   deleteAccount: (password: string) =>
     request<{ ok: true; deleted: "scheduled" | "user"; scheduledFor?: string }>("POST", "/account/delete", { json: { password, confirm: "SUPPRIMER" }, idempotencyKey: crypto.randomUUID() }),
