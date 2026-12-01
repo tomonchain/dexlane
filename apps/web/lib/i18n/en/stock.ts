@@ -206,7 +206,7 @@ export const STOCK: Record<string, string> = {
   // Planifier la mise en ligne
   "Planifier la mise en ligne": "Schedule listings",
   "Les {n} cartes sélectionnées, dans l'ordre de la sélection.": "Selected cards ({n}), in selection order.",
-  "Toutes les cartes prêtes ({n}), dans l'ordre d'entrée en stock.": "All ready cards ({n}), in the order they entered stock.",
+  "Les cartes prêtes non planifiées ({n}), dans l'ordre d'entrée en stock. Celles déjà planifiées gardent leur jour.": "Ready cards not yet scheduled ({n}), in the order they entered stock. Cards already scheduled keep their day.",
   "Canal": "Channel",
   " (simulation)": " (simulation)",
   "À partir du": "Starting on",

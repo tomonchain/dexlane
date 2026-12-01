@@ -125,7 +125,7 @@ export default function PublicationsPage() {
         <PlanModal
           channels={channels}
           selected={[]}
-          readyCount={stock.counts.READY}
+          readyCount={ready}
           onClose={() => setPlanning(false)}
           onPlanned={() => {
             setPlanning(false);

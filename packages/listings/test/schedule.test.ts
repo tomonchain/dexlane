@@ -84,6 +84,13 @@ describe("scheduling publications", () => {
     expect((await getSchedule(sql)).pending).toBe(4);
     expect((await listStock(sql, { sort: "name" })).items.find((r) => r.name === "D")!.planned!.plannedOn).toBe(day(5));
 
+    // Planifier toutes les cartes prêtes ne déplace pas celles qui ont déjà leur jour (#200).
+    const f = await ready("F");
+    expect(await planPublications(sql, { channel: "ebay", startOn: day(9), perDay: 10, actor: ACTOR })).toMatchObject({ planned: 1, days: 1 });
+    expect((await listStock(sql, { sort: "name" })).items.find((r) => r.name === "D")!.planned!.plannedOn).toBe(day(5));
+    expect((await listStock(sql, { sort: "name" })).items.find((r) => r.offerId === f)!.planned!.plannedOn).toBe(day(9));
+    await cancelPublications(sql, { plannedOn: day(9) });
+
     expect(await cancelPublications(sql, { plannedOn: day(1) })).toBe(1);
     expect((await getSchedule(sql)).pending).toBe(3);
   });

@@ -24,6 +24,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ### Modifié
 - Vente remboursée : plus d'action de suivi du colis ni de demande d'avis (#199).
+- Planifier toutes les cartes prêtes (Mises en ligne, stock sans sélection) ne prend que celles qui n'ont pas encore
+  de jour : les cartes déjà planifiées gardent le leur (#200).
 
 ## [0.12.0] — 2026-12-01
 

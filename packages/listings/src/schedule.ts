@@ -61,7 +61,10 @@ export async function planPublications(sql: Db, input: PlanInput): Promise<PlanR
             from stock_items i where i.offer_id = o.id and i.lifecycle <> 'ARCHIVED') s on true
        where s.available > 0 and o.target_price_cents is not null
          and not exists (select 1 from listings l where l.offer_id = o.id and l.channel = ${input.channel} and l.status <> 'ENDED')
-         ${input.offerIds ? tx`and o.id in ${tx(input.offerIds.length ? input.offerIds : [null])}` : tx``}
+         ${input.offerIds
+           ? tx`and o.id in ${tx(input.offerIds.length ? input.offerIds : [null])}`
+           // Toutes les cartes prêtes : celles qui ont déjà leur jour le gardent (#200).
+           : tx`and not exists (select 1 from scheduled_publications p where p.offer_id = o.id and p.channel = ${input.channel} and p.status = 'PENDING')`}
        order by s.first_sku`;
     // Trop peu chère pour être vendue seule, frais compris : elle attend un lot (#162). Un prix décidé à la main n'a
     // plus ce motif : la décision du vendeur prime.
