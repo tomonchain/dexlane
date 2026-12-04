@@ -1431,7 +1431,8 @@ test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-
 
   // Les frais d'envoi se saisissent en dollars.
   await page.goto("/settings/shipping");
-  await page.getByLabel("Lettre suivie ($US)").fill("1,29");
+  // Hors de France, les modes d'envoi portent des noms qui valent pour toute poste (#222).
+  await page.getByLabel("Courrier suivi ($US)").fill("1,29");
   await expect(page.locator("main")).not.toContainText("€");
 
   // Son site eBay est celui de son pays, eBay.com, et les frais de départ sont ceux de ce site, en dollars (#221).
@@ -1474,6 +1475,29 @@ test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-
   await page.goto(`/sales/${order.id}`);
   await expect(page.locator("main")).toContainText("12,50 $US");
   await expect(page.locator("main")).not.toContainText("€");
+
+  // Un envoi suivi : le numéro désigne USPS, proposé en tête aux États-Unis, et le lien ouvre son suivi (#222).
+  const tracked = (await (await page.request.post("/api/orders", {
+    data: { lines: [{ offerId: received.offer.id, qty: 1, unitPriceCents: 1250 }], shippingMode: "LETTER_TRACKED" },
+    headers: { "Idempotency-Key": `e2e-dollars-suivi-${Date.now()}` },
+  })).json()) as { id: string; lines: { allocations: { id: string; unitSku: string }[] }[] };
+  const allocation = tracked.lines[0]!.allocations[0]!;
+  await page.request.post(`/api/orders/${tracked.id}/pick`, { data: { allocationId: allocation.id, unitSku: allocation.unitSku } });
+  await page.request.post(`/api/orders/${tracked.id}/pack`);
+  await page.goto(`/sales/${tracked.id}`);
+  await expect(page.locator("main")).toContainText("Courrier suivi");
+  await page.getByRole("button", { name: "Confirmer le dépôt" }).click();
+  await expect(page.getByTestId("handover-carrier").locator("option").nth(1)).toHaveText("USPS");
+  await page.getByLabel("Numéro de suivi").fill("9400 1118 9922 3344 5566 77");
+  await expect(page.getByTestId("handover-carrier")).toHaveValue("USPS");
+  await page.getByRole("button", { name: "Confirmer le dépôt" }).last().click();
+  await expect(page.getByTestId("order-stage")).toHaveText("Remise");
+  const delivery = page.getByTestId("delivery-card");
+  await expect(delivery.getByTestId("delivery-tracking")).toHaveText("9400111899223344556677");
+  await expect(delivery).toContainText("USPS");
+  await page.getByTestId("sale-actions").click();
+  await expect(page.getByRole("menuitem", { name: "Suivre le colis" })).toHaveAttribute("href", "https://tools.usps.com/go/TrackConfirmAction?tLabels=9400111899223344556677");
+  await page.keyboard.press("Escape");
 
   // Le compte a maintenant des montants : sa devise ne change plus, son pays si.
   await page.goto("/settings/shop");

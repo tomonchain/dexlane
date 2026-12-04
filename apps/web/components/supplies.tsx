@@ -18,7 +18,7 @@ import { useCachedState } from "@/lib/cache";
 import { formatMoney, formatNumber, inCurrency, parseMoney } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { moneyInput } from "@/lib/pricing";
-import { SHIPPING_LABEL, SHIPPING_MODES } from "@/lib/sales";
+import { SHIPPING_MODES, shippingLabel } from "@/lib/sales";
 import type { ShippingMode, Supply, SupplyInput, SupplyList, SupplyUsage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -47,7 +47,7 @@ function usageText(s: Supply): string {
   if (s.usage === "MANUAL") return t("Comptée à la main");
   const all = s.modes.length === SHIPPING_MODES.length;
   const postalOnly = s.modes.length === POSTAL.length && POSTAL.every((m) => s.modes.includes(m));
-  const where = all ? t("tous les envois") : postalOnly ? t("envois postaux") : s.modes.map((m) => t(SHIPPING_LABEL[m]).toLowerCase()).join(", ");
+  const where = all ? t("tous les envois") : postalOnly ? t("envois postaux") : s.modes.map((m) => shippingLabel(m).toLowerCase()).join(", ");
   return s.usage === "PER_CARD"
     ? tn(s.perUse, "{n} par carte · {where}", "{n} par carte · {where}", { where })
     : tn(s.perUse, "{n} par envoi · {where}", "{n} par envoi · {where}", { where });
@@ -428,7 +428,7 @@ function SupplyForm({ supply, preset, onClose, onSaved }: { supply: Supply | nul
                 <label key={m} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={modes.includes(m)}
                     onChange={(e) => setModes(e.target.checked ? [...modes, m] : modes.filter((x) => x !== m))} />
-                  {t(SHIPPING_LABEL[m])}
+                  {shippingLabel(m)}
                 </label>
               ))}
             </div>

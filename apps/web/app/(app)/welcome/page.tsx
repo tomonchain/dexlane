@@ -12,7 +12,8 @@ import { api } from "@/lib/api";
 import { moneyInput, parseMoney } from "@/lib/format";
 import { INTAKE, type IntakeMode } from "@/lib/intake";
 import { authMessage } from "@/lib/auth-messages";
-import { t, tn } from "@/lib/i18n";
+import { country, t, tn } from "@/lib/i18n";
+import { shippingLabel } from "@/lib/sales";
 import { sourceName } from "@/lib/pricing";
 import { LANGUAGES } from "@/lib/scan";
 import type { AppSettings, CatalogSet, PricingSettings, ShippingCosts } from "@/lib/types";
@@ -488,11 +489,9 @@ function LocationsStep({ onDone }: { onDone: () => void }) {
 
 // ───────────────────────── Envois et prix ─────────────────────────
 
-const POSTAGE: { mode: keyof ShippingCosts["postage"]; label: string }[] = [
-  { mode: "LETTER_UNTRACKED", label: "Lettre simple" },
-  { mode: "LETTER_TRACKED", label: "Lettre suivie" },
-  { mode: "PARCEL_TRACKED", label: "Colis suivi" },
-];
+const POSTAGE: (keyof ShippingCosts["postage"])[] = ["LETTER_UNTRACKED", "LETTER_TRACKED", "PARCEL_TRACKED"];
+/** En France, la lettre non suivie s'appelle ici « lettre simple » ; ailleurs, les noms valent pour toute poste (#222). */
+const postageLabel = (mode: keyof ShippingCosts["postage"]) => (mode === "LETTER_UNTRACKED" && country() === "FR" ? t("Lettre simple") : shippingLabel(mode));
 const euros = (cents: number | null) => (cents === null ? "" : moneyInput(cents));
 
 /** Ce que coûte un envoi (il entre dans la marge de chaque vente) et la façon de fixer les prix. */
@@ -512,17 +511,17 @@ function PricingStep({ onDone }: { onDone: () => void }) {
       setSettings(pricing);
       if (!chosen.current) setStrategy(pricing.strategy);
       setCosts({ postage: shipping.postage, supplies: shipping.supplies });
-      setPostage(Object.fromEntries(POSTAGE.map(({ mode }) => [mode, euros(shipping.postage[mode])])));
+      setPostage(Object.fromEntries(POSTAGE.map((mode) => [mode, euros(shipping.postage[mode])])));
     }).catch((e: Error) => setError(e.message));
   }, []);
 
   async function save() {
     if (!settings || !costs) return;
     const parsed = {} as ShippingCosts["postage"];
-    for (const { mode, label } of POSTAGE) {
+    for (const mode of POSTAGE) {
       const text = (postage[mode] ?? "").trim();
       const cents = text === "" ? null : parseMoney(text);
-      if (text !== "" && cents === null) return setError(t("{label} : montant invalide.", { label: t(label) }));
+      if (text !== "" && cents === null) return setError(t("{label} : montant invalide.", { label: postageLabel(mode) }));
       parsed[mode] = cents;
     }
     setBusy(true);
@@ -552,8 +551,8 @@ function PricingStep({ onDone }: { onDone: () => void }) {
         <fieldset className="grid gap-3">
           <legend className="mb-1 text-sm font-medium">{t("Affranchissement habituel")}</legend>
           <div className="grid gap-3 sm:grid-cols-3">
-            {POSTAGE.map(({ mode, label }) => (
-              <Field key={mode} label={t(label)} hint={t("En euros.")}>
+            {POSTAGE.map((mode) => (
+              <Field key={mode} label={postageLabel(mode)} hint={t("En euros.")}>
                 <Input inputMode="decimal" value={postage[mode] ?? ""} onChange={(e) => setPostage({ ...postage, [mode]: e.target.value })} placeholder="0,00" disabled={!costs} />
               </Field>
             ))}

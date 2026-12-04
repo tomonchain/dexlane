@@ -13,7 +13,7 @@ import { SegmentedTabs } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { CARRIER_LABEL, DELIVERY_LABEL, DELIVERY_VARIANT, SHIPPING_LABEL } from "@/lib/sales";
+import { DELIVERY_LABEL, DELIVERY_VARIANT, carrierLabel, shippingLabel } from "@/lib/sales";
 import type { OrderList, OrderStage } from "@/lib/types";
 import { SalesSkeleton, SalesTotalsSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
@@ -117,7 +117,7 @@ function Sales() {
                   {o.channel !== "direct" && <Badge variant="brand">{CHANNEL_LABEL[o.channel] ?? o.channel}</Badge>}
                   {o.oversold && <Badge variant="destructive">{t("Survente")}</Badge>}
                   {o.buyerName && <span className="truncate text-sm">{o.buyerName}</span>}
-                  {o.shippingMode && <Badge variant="outline">{t(SHIPPING_LABEL[o.shippingMode])}</Badge>}
+                  {o.shippingMode && <Badge variant="outline">{shippingLabel(o.shippingMode)}</Badge>}
                 </span>
                 <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
                   {o.cardNames.join(", ")}{o.cards > o.cardNames.length ? "…" : ""} · {tn(o.cards, "{n} carte", "{n} cartes")} · {formatDateTime(o.orderedAt)}
@@ -125,7 +125,7 @@ function Sales() {
                 {o.delivery && (
                   <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground" data-testid="order-delivery">
                     <Badge variant={DELIVERY_VARIANT[o.delivery.status] ?? "outline"}>{t(DELIVERY_LABEL[o.delivery.status] ?? o.delivery.status)}</Badge>
-                    {o.delivery.tracking && <span className="inline-flex items-center gap-1"><Truck className="size-3" aria-hidden /><Code>{o.delivery.tracking}</Code>{o.delivery.carrier && o.delivery.carrier !== "OTHER" && <span>· {t(CARRIER_LABEL[o.delivery.carrier])}</span>}</span>}
+                    {o.delivery.tracking && <span className="inline-flex items-center gap-1"><Truck className="size-3" aria-hidden /><Code>{o.delivery.tracking}</Code>{o.delivery.carrier && o.delivery.carrier !== "OTHER" && <span>· {carrierLabel(o.delivery.carrier)}</span>}</span>}
                     {o.delivery.reviewDue && <Badge variant="warning"><MessageSquareHeart className="size-3" aria-hidden /> {t("Avis à demander")}</Badge>}
                     {o.delivery.reviewRequestedAt && <span>{t("Avis demandé")}</span>}
                   </span>

@@ -13,7 +13,7 @@ import type { MenuAction } from "@/components/ui/actions-menu";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { CARRIERS, CARRIER_LABEL, DELIVERY_LABEL, DELIVERY_VARIANT, detectCarrier, reviewMessage, trackingUrl } from "@/lib/sales";
+import { carrierChoices, carrierLabel, DELIVERY_LABEL, DELIVERY_VARIANT, detectCarrier, reviewMessage, trackingUrl } from "@/lib/sales";
 import type { Carrier, OrderDetail } from "@/lib/types";
 
 /** Étape suivante d'une vente, en bouton principal en haut à droite de la page. */
@@ -148,7 +148,7 @@ export function DeliveryCard({ order, delivery: d }: { order: OrderDetail; deliv
             <div className="grid gap-1.5 text-sm">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 {shipment.tracking ? <Code className="font-semibold" data-testid="delivery-tracking">{shipment.tracking}</Code> : <span className="text-muted-foreground">{t("Sans numéro de suivi")}</span>}
-                {shipment.carrier && <span className="text-muted-foreground">· {t(CARRIER_LABEL[shipment.carrier])}</span>}
+                {shipment.carrier && <span className="text-muted-foreground">· {carrierLabel(shipment.carrier)}</span>}
               </div>
               {shipment.trackingEvent && (
                 <p className="text-[13px]">
@@ -224,7 +224,7 @@ function TrackingForm({ order, busy, onCancel, onSubmit }: {
         <Field label={t("Transporteur")}>
           <Select value={carrier} onChange={(e) => setCarrier(e.target.value as Carrier | "")}>
             <option value="">{t("Inconnu")}</option>
-            {CARRIERS.map((c) => <option key={c} value={c}>{t(CARRIER_LABEL[c])}</option>)}
+            {carrierChoices().map((c) => <option key={c} value={c}>{carrierLabel(c)}</option>)}
           </Select>
         </Field>
       </div>

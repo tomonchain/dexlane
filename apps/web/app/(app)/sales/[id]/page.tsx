@@ -19,7 +19,7 @@ import { api } from "@/lib/api";
 import { formatDateTime, formatMoney, inCurrency, parseMoney, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { moneyInput } from "@/lib/pricing";
-import { CARRIERS, CARRIER_LABEL, SHIPPING_LABEL, STAGE_LABEL, STAGE_VARIANT, detectCarrier, needsTracking, salesMessage } from "@/lib/sales";
+import { STAGE_LABEL, STAGE_VARIANT, carrierChoices, carrierLabel, detectCarrier, needsTracking, salesMessage, shippingLabel } from "@/lib/sales";
 import type { Carrier, OrderDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { OrderSkeleton } from "@/components/skeletons";
@@ -82,7 +82,7 @@ export default function SalePage() {
     message = allPicked ? t("Toutes les cartes sont prélevées : la vente peut être emballée.") : tn(remaining, "Prélève {n} carte pour pouvoir emballer.", "Prélève {n} cartes pour pouvoir emballer.");
   } else if (order.stage === "PACKED") {
     next = { key: "handover", label: inPerson ? t("Confirmer la remise") : t("Confirmer le dépôt"), icon: <Send />, onSelect: () => setModal("handover") };
-    message = inPerson ? t("Emballée : à remettre à l'acheteur.") : order.shipment ? t("Emballée : à déposer ({mode}).", { mode: t(SHIPPING_LABEL[order.shipment.mode]).toLowerCase() }) : t("Emballée : à déposer.");
+    message = inPerson ? t("Emballée : à remettre à l'acheteur.") : order.shipment ? t("Emballée : à déposer ({mode}).", { mode: shippingLabel(order.shipment.mode).toLowerCase() }) : t("Emballée : à déposer.");
   }
   if (order.stage === "TO_PREPARE" || order.stage === "PACKED") {
     menu.push({ key: "cancel", label: t("Annuler la vente"), icon: <X />, destructive: true, testId: "cancel-sale", onSelect: () => setModal("cancel") });
@@ -97,7 +97,7 @@ export default function SalePage() {
         title={<>{t("Vente")} <Code>{order.externalId}</Code></>}
         meta={<>
           <Badge variant={STAGE_VARIANT[order.stage]} data-testid="order-stage">{t(STAGE_LABEL[order.stage])}</Badge>
-          {order.shipment && <Badge variant="outline">{t(SHIPPING_LABEL[order.shipment.mode])}</Badge>}
+          {order.shipment && <Badge variant="outline">{shippingLabel(order.shipment.mode)}</Badge>}
           {order.refundedAt && <Badge variant="destructive" data-testid="order-refunded">{t("Remboursée")}</Badge>}
           <span>{[order.buyerName, formatDateTime(order.orderedAt)].filter(Boolean).join(" · ")}</span>
         </>}
@@ -279,7 +279,7 @@ function HandoverModal({ order, busy, onClose, onSubmit }: {
             <Field label={t("Transporteur")}>
               <Select value={carrier} onChange={(e) => setCarrier(e.target.value as Carrier | "")} data-testid="handover-carrier">
                 <option value="">{t("Inconnu")}</option>
-                {CARRIERS.map((c) => <option key={c} value={c}>{t(CARRIER_LABEL[c])}</option>)}
+                {carrierChoices().map((c) => <option key={c} value={c}>{carrierLabel(c)}</option>)}
               </Select>
             </Field>
           </div>
