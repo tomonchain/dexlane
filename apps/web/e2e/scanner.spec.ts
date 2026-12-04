@@ -1277,6 +1277,65 @@ async function lastMail(page: Page, to: string) {
   return { subject: mail.subject, path: url.pathname + url.search };
 }
 
+// Un navigateur réglé en anglais des États-Unis : la langue de l'interface vient de lui tant qu'aucune n'est choisie.
+test.describe("navigateur en anglais", () => {
+  test.use({ locale: "en-US" });
+
+  test("inscription en anglais : écrans de compte et e-mails dans la langue du navigateur, qui devient celle du compte et le suit sur un autre appareil", async ({ page, browser, baseURL }) => {
+    // L'installation a son propriétaire : la connexion montre son formulaire, pas la première utilisation.
+    await login(page);
+    await page.request.post("/api/auth/sign-out", { data: {} });
+
+    const email = `seller-${Date.now()}@example.com`;
+    const password = "a-good-seller-password";
+    await page.goto("/signup");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page).toHaveTitle("Create your account — Dexlane");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Create your account");
+    await expect(page.getByText(EDITION.en?.[EDITION.signupLead] ?? "Your shop's account, to scan, store and sell your cards.")).toBeVisible();
+    await page.getByLabel("Email address").fill(email);
+    await page.getByLabel(/^Password/).fill(password);
+    await page.getByRole("button", { name: "Create my account" }).click();
+    await expect(page.getByTestId("signup-sent")).toContainText(`We just sent a link to ${email}.`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your inbox");
+
+    // L'e-mail de confirmation part déjà en anglais : la langue de l'écran est devenue celle du compte.
+    const verification = await lastMail(page, email);
+    expect(verification.subject).toBe("Confirm your email address");
+    await page.goto(verification.path);
+    await page.waitForURL(/\/welcome$/);
+    expect(((await (await page.request.get("/api/account")).json()) as { locale: string }).locale).toBe("en");
+    await page.request.post("/api/auth/sign-out", { data: {} });
+
+    // Mot de passe oublié, lien expiré, page introuvable : aucun écran de compte ne reste en français.
+    await page.goto("/forgot-password");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Forgot password");
+    await page.getByLabel("Email address").fill(email);
+    await page.getByRole("button", { name: "Send the link" }).click();
+    await expect(page.getByTestId("forgot-sent")).toContainText("If an account exists with this address, an email has just been sent.");
+    expect((await lastMail(page, email)).subject).toBe("Reset your password");
+    await page.goto("/signup/verify?error=invalid_token");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This link is no longer valid");
+    await expect(page.getByText("This link is invalid, expired or already used.")).toBeVisible();
+    await page.goto("/email/unsubscribe");
+    await expect(page.getByRole("button", { name: "Unsubscribe me" })).toBeDisabled();
+    await page.goto("/cette-page-n-existe-pas");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This page does not exist.");
+
+    // Sur un autre appareil, réglé en français : après la connexion, l'interface se range à la langue du compte.
+    const other = await browser.newContext({ locale: "fr-FR", baseURL });
+    const second = await other.newPage();
+    await second.goto("/login");
+    await expect(second.locator("html")).toHaveAttribute("lang", "fr");
+    await second.getByLabel("Adresse e-mail").fill(email);
+    await second.getByLabel("Mot de passe", { exact: true }).fill(password);
+    await second.getByRole("button", { name: "Se connecter" }).click();
+    await expect(second.locator("html")).toHaveAttribute("lang", "en");
+    await expect(second.getByRole("heading", { name: "Your shop" })).toBeVisible();
+    await other.close();
+  });
+});
+
 test("invitation : sans compte, la connexion propose d'en créer un, et la vérification de l'adresse ramène à l'invitation", async ({ page }) => {
   await login(page);
   const email = `equipier-${Date.now()}@example.com`;
@@ -1802,6 +1861,8 @@ test("langue : l'interface passe en anglais depuis le compte, montants et dates 
   await page.getByTestId("locale-switch").getByRole("radio", { name: "English" }).click();
   await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  // Le choix est gardé sur le compte, pas seulement sur l'appareil : les e-mails suivent (#217).
+  await expect.poll(async () => ((await (await page.request.get("/api/account")).json()) as { locale: string }).locale).toBe("en");
   const tabs = page.getByTestId("mobile-nav");
   for (const name of ["Home", "Stock", "Listings", "Sales"]) await expect(tabs.getByRole("link", { name })).toBeVisible();
   // « Plus » range les écrans moins fréquents : statistiques, réglages… (Achats, en test, sans accès anticipé : non, #185).
@@ -1822,6 +1883,7 @@ test("langue : l'interface passe en anglais depuis le compte, montants et dates 
   await page.getByTestId("locale-switch").getByRole("radio", { name: "Français" }).click();
   await expect(page.getByRole("heading", { name: "Compte", level: 1 })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect.poll(async () => ((await (await page.request.get("/api/account")).json()) as { locale: string }).locale).toBe("fr");
 });
 
 test("photo de profil : envoyée depuis le compte, recadrée au carré, elle remplace l'icône du compte, puis se retire", async ({ page }) => {

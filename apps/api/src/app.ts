@@ -22,7 +22,7 @@ import {
 } from "@dexlane/scan";
 import { DomainError } from "@dexlane/shared";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
-import { categoryAvailable, openEditionCategories, registerTemplates, setEmailPreferences } from "@dexlane/email";
+import { categoryAvailable, emailLocale, openEditionCategories, registerTemplates, setEmailPreferences } from "@dexlane/email";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { AGENT_TOKEN_PREFIX, createAgentToken, listAgentTokens, revokeAgentToken, verifyAgentToken } from "./agents";
 import { activeAccountIds, createAuth, ownerExists, publicBaseUrl, setupOwner, type Auth } from "./better-auth";
@@ -289,7 +289,7 @@ export function createApp(deps: AppDeps) {
         const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : undefined;
         const [user] = email ? await root<{ id: string; accountId: string }[]>`
           select id, "accountId" as account_id from auth_users where lower(email) = ${email} and "createdAt" > now() - interval '5 minutes'` : [];
-        if (user) await setEmailPreferences(root, { accountId: user.accountId, userId: user.id, change: { marketing: true }, source: "signup" });
+        if (user) await setEmailPreferences(root, { accountId: user.accountId, userId: user.id, change: { marketing: true }, source: "signup", locale: emailLocale(body?.locale) });
       }
       if (route === "/sign-in/email") {
         const user = await userOf((await json())?.user?.id);
@@ -355,7 +355,7 @@ export function createApp(deps: AppDeps) {
     if (c.req.header("X-Dexlane-Browser") === "1") {
       // Requête relayée pour un navigateur : c'est sa session qui dit pour quel compte il travaille.
       const session = await auth().api.getSession({ headers: c.req.raw.headers });
-      const user = session?.user as { id: string; name: string; accountId?: string | null; email: string; role?: string | null; plan?: string | null } | undefined;
+      const user = session?.user as { id: string; name: string; accountId?: string | null; email: string; role?: string | null; plan?: string | null; locale?: string | null } | undefined;
       if (!user?.accountId) {
         if (unscoped(c.req.path) && c.req.path === "/api/setup/status") return next();
         throw new HttpError(401, "SESSION_EXPIRED", "this session is no longer valid; sign in again");
@@ -365,7 +365,7 @@ export function createApp(deps: AppDeps) {
       if ((session?.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy && c.req.method !== "GET") {
         throw new HttpError(403, "READ_ONLY_SESSION", "une session du support est en lecture seule");
       }
-      c.set("user", { id: user.id, name: user.name, email: user.email, role: user.role ?? "user", plan: user.plan ?? null });
+      c.set("user", { id: user.id, name: user.name, email: user.email, role: user.role ?? "user", plan: user.plan ?? null, locale: emailLocale(user.locale) });
     } else {
       // Scripts, tâches planifiées et outils internes désignent le compte ; sans lui, c'est le compte d'installation.
       accountId = c.req.header("X-Dexlane-Account") ?? OWNER_ACCOUNT_ID;

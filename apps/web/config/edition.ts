@@ -34,6 +34,12 @@ export interface Edition {
    * catégorie `marketing` (apps/api/src/edition.ts). Une installation n'en a pas.
    */
   marketingEmails: boolean;
+  /**
+   * Traduction anglaise des textes de ce fichier (phrase du mur de cartes, chapeau de l'inscription, libellés des
+   * lignes de réglages), par texte français ; un texte absent reste en français (#217). Ceux d'une installation sont
+   * dans le dictionnaire de l'application (`lib/i18n/en`).
+   */
+  en?: Record<string, string>;
 }
 
 export const EDITION: Edition = {

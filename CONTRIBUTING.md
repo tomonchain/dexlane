@@ -48,8 +48,8 @@ Le [README](README.md) décrit l'application en détail, écran par écran.
 ## Conventions
 
 - **Langue** : l'interface, les commentaires, les messages de commit et les issues sont en français. L'interface est
-  traduite en anglais : tout texte affiché passe par `t()`, avec sa traduction dans `apps/web/lib/i18n/en`. La
-  vérification fait partie de `pnpm test`.
+  traduite en anglais : tout texte affiché passe par `t()`, avec sa traduction dans `apps/web/lib/i18n/en` ; un
+  texte d'e-mail s'écrit dans `packages/email/src/i18n/fr.ts` et `en.ts`. La vérification fait partie de `pnpm test`.
 - **Base de données** : on n'édite jamais une migration déjà livrée (`infra/migrations`), on en ajoute une nouvelle.
   Les données d'un vendeur sont cloisonnées par Postgres (row-level security) : une requête qui lit une table de
   compte en dehors de la portée d'un compte est un bug.

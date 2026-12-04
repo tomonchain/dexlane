@@ -4,7 +4,7 @@ import { admin } from "better-auth/plugins/admin";
 import { Pool } from "pg";
 import { OWNER_ACCOUNT_ID, withTx, type Db } from "@dexlane/db";
 import { HttpError } from "./http";
-import { emailConfig } from "@dexlane/email";
+import { emailConfig, emailLocale } from "@dexlane/email";
 import type { Emails } from "./mailer";
 import { initializeAccount } from "./new-account";
 import { publicBaseUrl } from "./public-url";
@@ -103,6 +103,9 @@ export function createAuth(deps: AuthDeps) {
         // Forfait choisi et code du flyer saisis à l'inscription (indicatifs : pas encore de facturation).
         plan: { type: "string", required: false, input: true },
         signupCode: { type: "string", required: false, input: true },
+        // Langue de l'utilisateur (#217) : celle de l'appareil à l'inscription, puis celle choisie dans Compte. Elle
+        // décide de la langue des e-mails, et suit l'utilisateur d'un appareil à l'autre.
+        locale: { type: "string", required: false, input: true },
       },
     },
     session: {
@@ -123,12 +126,17 @@ export function createAuth(deps: AuthDeps) {
         create: {
           // Un nouvel utilisateur reçoit son propre compte, vide.
           before: async (user) => {
+            // Une langue que l'application ne parle pas n'est pas gardée.
+            const data = { ...user, locale: emailLocale((user as { locale?: unknown }).locale) };
             const existing = (user as { accountId?: string | null }).accountId;
-            if (existing) return { data: user };
+            if (existing) return { data };
             const [account] = await sql<{ id: string }[]>`insert into accounts default values returning id`;
             await initializeAccount(sql, account!.id, { signupCode: (user as { signupCode?: string | null }).signupCode ?? null });
-            return { data: { ...user, accountId: account!.id } };
+            return { data: { ...data, accountId: account!.id } };
           },
+        },
+        update: {
+          before: async (user) => ("locale" in user ? { data: { ...user, locale: emailLocale((user as { locale?: unknown }).locale) } } : { data: user }),
         },
       },
     },

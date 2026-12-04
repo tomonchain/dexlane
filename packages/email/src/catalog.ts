@@ -10,11 +10,6 @@ import { defineTemplate, type EmailTemplate, type Helpers } from "./template";
 
 const SAMPLE_AT = "2026-11-30T13:05:00.000Z";
 
-const savedTime = (minutes: number) => {
-  const hours = Math.floor(minutes / 60);
-  return hours > 0 ? `${hours} h ${String(minutes % 60).padStart(2, "0")}` : `${minutes} min`;
-};
-
 /** « alice@exemple.fr » → « a***e@e***e.fr » : assez pour se reconnaître, pas assez pour être lu en entier. */
 export function maskEmail(email: string): string {
   const [local = "", domain = ""] = email.split("@");
@@ -108,7 +103,7 @@ export const newDeviceLogin = defineTemplate<{ at: string; browser: string | nul
     let country = m.unknownCountry;
     if (v.country) {
       try {
-        country = new Intl.DisplayNames(["fr"], { type: "region" }).of(v.country) ?? v.country;
+        country = new Intl.DisplayNames([h.locale], { type: "region" }).of(v.country) ?? v.country;
       } catch {
         country = v.country;
       }
@@ -154,7 +149,7 @@ export const termsOrPriceChange = defineTemplate<{ kind: "terms" | "prices"; cha
     return {
       subject: v.kind === "prices" ? m.subjectPrices : m.subjectTerms,
       body: {
-        preheader: `${m.effective} : ${h.date(v.effectiveDate)}`,
+        preheader: `${m.effective}${h.locale === "fr" ? " : " : ": "}${h.date(v.effectiveDate)}`,
         details: [{ label: m.changes, value: v.changes }, { label: m.effective, value: h.date(v.effectiveDate) }],
         paragraphs: [m.rightToCancel],
       },
@@ -335,7 +330,7 @@ type RecapVars = { period: string; published: number; sold: number; timeSavedMin
 const recapHighlights = (v: RecapVars, h: Helpers) => [
   { value: h.number(v.published), label: h.m.monthly_recap.published },
   { value: h.number(v.sold), label: h.m.monthly_recap.sold },
-  { value: savedTime(v.timeSavedMinutes), label: h.m.monthly_recap.saved },
+  { value: h.duration(v.timeSavedMinutes), label: h.m.monthly_recap.saved },
 ];
 
 export const monthlyRecap = defineTemplate<RecapVars>({

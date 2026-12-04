@@ -6,7 +6,7 @@ export interface PageSeo {
   description: string;
 }
 
-/** Titres et descriptions des écrans de compte. */
+/** Titres et descriptions des écrans de compte, traduits par `authMetadata`. */
 export const AUTH_SEO = {
   signup: SIGNUP_OPEN
     ? { title: "Crée ton compte — Dexlane", description: EDITION.signupLead }
@@ -15,8 +15,8 @@ export const AUTH_SEO = {
 } satisfies Record<string, PageSeo>;
 
 /**
- * Inscription, vérification de l'adresse et mot de passe oublié : textes des écrans de compte, en français (comme le
- * site, ils ne passent pas par t()). [À CONFIRMER]
+ * Inscription, vérification de l'adresse et mot de passe oublié : textes des écrans de compte. Écrits en français et
+ * traduits à l'affichage par t() ; `pnpm --filter @dexlane/web i18n` vérifie que chacun a sa traduction (#217).
  */
 export const AUTH = {
   email: "Adresse e-mail",
@@ -28,7 +28,8 @@ export const AUTH = {
     title: "Crée ton compte",
     lead: EDITION.signupLead,
     submit: "Créer mon compte",
-    terms: ["En créant un compte, tu acceptes les", "CGU", "et la politique de", "confidentialité"],
+    /** « En créant un compte, tu acceptes les [CGU] et la politique de [confidentialité]. » */
+    terms: { accept: "En créant un compte, tu acceptes les", terms: "CGU", and: "et la politique de", privacy: "confidentialité" },
     haveAccount: "Déjà un compte ?",
     sentTitle: "Vérifie ta boîte mail",
     sentText: "On vient d'envoyer un lien à {email}. Clique dessus pour ouvrir ton compte. Le lien est valable 24 heures.",
@@ -59,6 +60,13 @@ export const AUTH = {
     newPassword: "Nouveau mot de passe",
     submit: "Enregistrer le mot de passe",
     again: "Demander un nouveau lien",
+  },
+  /** Titres des écrans ouverts depuis le lien d'un e-mail. */
+  titles: {
+    unsubscribe: "Se désabonner",
+    emailChangeBlock: "Bloquer le changement d'adresse",
+    emailChangeConfirm: "Confirmer ta nouvelle adresse",
+    notFound: "Cette page n'existe pas.",
   },
   errors: {
     PASSWORD_TOO_SHORT: "Le mot de passe doit faire au moins 10 caractères.",

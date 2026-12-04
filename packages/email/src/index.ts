@@ -8,4 +8,5 @@ export * from "./preferences";
 export * from "./queue";
 export * from "./feedback";
 export { fr, type Messages } from "./i18n/fr";
+export { en } from "./i18n/en";
 export type { Body, Frame } from "./layout";

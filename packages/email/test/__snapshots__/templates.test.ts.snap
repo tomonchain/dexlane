@@ -1539,3 +1539,486 @@ E-mail de service lié à ton compte Dexlane. Tu le reçois même si tu t'es dé
 Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
 "
 `;
+
+exports[`e-mails en anglais (#217) > account_deleted : rendu en anglais > objet 1`] = `"Your Dexlane account was deleted"`;
+
+exports[`e-mails en anglais (#217) > account_deleted : rendu en anglais > texte 1`] = `
+"Your Dexlane account was deleted
+
+Your account and your data were deleted on 30 November 2026. Thank you for using Dexlane.
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > account_deletion_requested : rendu en anglais > objet 1`] = `"Request to delete your account"`;
+
+exports[`e-mails en anglais (#217) > account_deletion_requested : rendu en anglais > texte 1`] = `
+"Request to delete your account
+
+Your Dexlane account will be deleted on 7 December 2026. Until then, you can cancel. Deletion removes Dexlane's access to your eBay account and erases your data. Your live listings stay on eBay. Invoices are kept for the legal period.
+
+Cancel the deletion: https://dexlane.example/account
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > already_registered : rendu en anglais > objet 1`] = `"You already have a Dexlane account"`;
+
+exports[`e-mails en anglais (#217) > already_registered : rendu en anglais > texte 1`] = `
+"You already have a Dexlane account
+
+Someone just signed up with this address, but it already has a Dexlane account. If it was you, sign in. Forgot your password? You can reset it from the sign-in page. If it was not you, ignore this message: your account has not changed.
+
+Sign in: https://dexlane.app/login
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > annual_recap : rendu en anglais > objet 1`] = `"Your year 2026 on Dexlane"`;
+
+exports[`e-mails en anglais (#217) > annual_recap : rendu en anglais > texte 1`] = `
+"Your year 2026 on Dexlane
+
+Here is your year 2026. The details, the revenue and an image to share are waiting in the app.
+
+912 cards listed
+455 cards sold
+30 h 24 min of time saved
+
+See my year: https://dexlane.example/recap/2026
+
+The Dexlane team
+
+--
+Unsubscribe from this type of email: https://dexlane.example/email/unsubscribe?t=jeton
+Manage my notifications: https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > batch_scan_ready : rendu en anglais > objet 1`] = `"Your import of 120 cards is ready"`;
+
+exports[`e-mails en anglais (#217) > batch_scan_ready : rendu en anglais > texte 1`] = `
+"Your import of 120 cards is ready
+
+112 cards recognised, 8 to check before listing.
+
+See the import: https://dexlane.example/scanner/batch?id=00000000-0000-0000-0000-000000000000
+
+The Dexlane team
+
+--
+Unsubscribe from this type of email: https://dexlane.example/email/unsubscribe?t=jeton
+Manage my notifications: https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > data_export_ready : rendu en anglais > objet 1`] = `"Your data export is ready"`;
+
+exports[`e-mails en anglais (#217) > data_export_ready : rendu en anglais > texte 1`] = `
+"Your data export is ready
+
+Your export is available for 7 days. You need to be signed in to download it.
+
+Download my export: https://dexlane.example/account#export
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > ebay_account_closed : rendu en anglais > objet 1`] = `"Your eBay account was closed"`;
+
+exports[`e-mails en anglais (#217) > ebay_account_closed : rendu en anglais > texte 1`] = `
+"Your eBay account was closed
+
+eBay informed us that the account boutique-cartes-75 was closed. We deleted the eBay data linked to your Dexlane account. To keep listing, connect another eBay account.
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > ebay_disconnected : rendu en anglais > objet 1`] = `"Dexlane no longer has access to your eBay account"`;
+
+exports[`e-mails en anglais (#217) > ebay_disconnected : rendu en anglais > texte 1`] = `
+"Dexlane no longer has access to your eBay account
+
+Since 30 November 2026, Dexlane can no longer list or synchronise your stock (access was removed from eBay). Your live listings stay online, but their prices and quantities are no longer updated.
+
+========================================================================
+Warning: a card sold elsewhere will no longer be removed from eBay automatically.
+========================================================================
+
+Reconnect eBay: https://dexlane.example/settings/channels
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > ebay_token_expiring : rendu en anglais > objet 1`] = `"Your eBay connection expires on 30 December 2026"`;
+
+exports[`e-mails en anglais (#217) > ebay_token_expiring : rendu en anglais > texte 1`] = `
+"Your eBay connection expires on 30 December 2026
+
+So that Dexlane keeps listing your cards and synchronising your stock, reconnect your eBay account. It takes a minute.
+
+Reconnect eBay: https://dexlane.example/settings/channels
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > email_change_new : rendu en anglais > objet 1`] = `"Confirm your new email address"`;
+
+exports[`e-mails en anglais (#217) > email_change_new : rendu en anglais > texte 1`] = `
+"Confirm your new email address
+
+Confirm this address to use it with your Dexlane account. This link is valid for 24 hours.
+
+Confirm this address: https://dexlane.app/email/change/confirm?token=exemple
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > email_change_old : rendu en anglais > objet 1`] = `"The email address of your account was changed"`;
+
+exports[`e-mails en anglais (#217) > email_change_old : rendu en anglais > texte 1`] = `
+"The email address of your account was changed
+
+The address of your Dexlane account is about to change to a***n@e***e.fr. If it was not you, block this change with the button below. It is valid for 7 days.
+
+It was not me: https://dexlane.app/email/change/block?token=exemple
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > monthly_recap : rendu en anglais > objet 1`] = `"Your November 2026 on Dexlane"`;
+
+exports[`e-mails en anglais (#217) > monthly_recap : rendu en anglais > texte 1`] = `
+"Your November 2026 on Dexlane
+
+Here is your November 2026. The details, the revenue and an image to share are waiting in the app.
+
+86 cards listed
+41 cards sold
+2 h 52 min of time saved
+
+See my recap: https://dexlane.example/recap/2026-11
+
+The Dexlane team
+
+--
+Unsubscribe from this type of email: https://dexlane.example/email/unsubscribe?t=jeton
+Manage my notifications: https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > new_device_login : rendu en anglais > objet 1`] = `"New sign-in to your account"`;
+
+exports[`e-mails en anglais (#217) > new_device_login : rendu en anglais > texte 1`] = `
+"New sign-in to your account
+
+Sign-in on 30 November 2026 at 14:05 from Safari on iOS, France. If it was you, there is nothing to do. Otherwise, change your password right away.
+
+Change my password: https://dexlane.example/account
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > onboarding_connect_ebay : rendu en anglais > objet 1`] = `"One step is missing"`;
+
+exports[`e-mails en anglais (#217) > onboarding_connect_ebay : rendu en anglais > texte 1`] = `
+"One step is missing
+
+To list your cards, Dexlane needs access to your eBay account. It takes a minute, through eBay's official sign-in, and you can remove this access at any time from eBay.
+
+Connect eBay: https://dexlane.example/settings/channels
+
+The Dexlane team
+
+--
+Unsubscribe from this type of email: https://dexlane.example/email/unsubscribe?t=jeton
+Manage my notifications: https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > onboarding_first_listing : rendu en anglais > objet 1`] = `"Your 20 cards for the month are waiting"`;
+
+exports[`e-mails en anglais (#217) > onboarding_first_listing : rendu en anglais > texte 1`] = `
+"Your 20 cards for the month are waiting
+
+Add a card, check its details, list it. The first one takes two minutes, the next ones far less. A question? Reply to this email, I read them myself.
+
+List my first card: https://dexlane.example/add
+
+The Dexlane team
+
+--
+Unsubscribe from this type of email: https://dexlane.example/email/unsubscribe?t=jeton
+Manage my notifications: https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > orders_digest : rendu en anglais > objet 1`] = `"3 orders to prepare"`;
+
+exports[`e-mails en anglais (#217) > orders_digest : rendu en anglais > texte 1`] = `
+"3 orders to prepare
+
+The orders waiting to be prepared:
+
+- Order 12-11111-22222: 3 cards
+- Order 12-33333-44444: 1 card
+- Order V-2026-0042: 2 cards
+
+Prepare the orders: https://dexlane.example/sales
+
+The Dexlane team
+
+--
+Unsubscribe from this type of email: https://dexlane.example/email/unsubscribe?t=jeton
+Manage my notifications: https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > password_changed : rendu en anglais > objet 1`] = `"Your password was changed"`;
+
+exports[`e-mails en anglais (#217) > password_changed : rendu en anglais > texte 1`] = `
+"Your password was changed
+
+The password of your Dexlane account was changed on 30 November 2026 at 14:05. If it was not you, reset it right away and write to us by replying to this email.
+
+Reset my password: https://dexlane.example/forgot-password
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > password_reset : rendu en anglais > objet 1`] = `"Reset your password"`;
+
+exports[`e-mails en anglais (#217) > password_reset : rendu en anglais > texte 1`] = `
+"Reset your password
+
+You asked to reset your password. This link is valid for 30 minutes and works only once. Not you? Ignore this message: your password stays the same.
+
+Choose a new password: https://dexlane.app/reset-password?token=exemple
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > publish_failures_digest : rendu en anglais > objet 1`] = `"12 listings could not be published"`;
+
+exports[`e-mails en anglais (#217) > publish_failures_digest : rendu en anglais > texte 1`] = `
+"12 listings could not be published
+
+These cards could not be listed:
+
+- Dracaufeu ex 199/165 · 151: a photo is missing
+- Pikachu 025/165 · 151: eBay refused the listing
+- Mew ex 151/165 · 151: the price is not set
+- and 9 more
+
+Fix the listings: https://dexlane.example/listings
+
+The Dexlane team
+
+--
+Unsubscribe from this type of email: https://dexlane.example/email/unsubscribe?t=jeton
+Manage my notifications: https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > quota_80 : rendu en anglais > objet 1`] = `"You have used 80% of your cards for the month"`;
+
+exports[`e-mails en anglais (#217) > quota_80 : rendu en anglais > texte 1`] = `
+"You have used 80% of your cards for the month
+
+80 cards listed out of 100 this month, and 40 cards in your reserve. Your quota resets on 1 December 2026.
+
+See the options: https://dexlane.example/settings/plan
+
+The Dexlane team
+
+--
+Unsubscribe from this type of email: https://dexlane.example/email/unsubscribe?t=jeton
+Manage my notifications: https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > quota_reached : rendu en anglais > objet 1`] = `"Your monthly quota is reached"`;
+
+exports[`e-mails en anglais (#217) > quota_reached : rendu en anglais > texte 1`] = `
+"Your monthly quota is reached
+
+Your listings are paused until 1 December 2026. To continue right now: a pack of 500 cards for €10.00, or the Pro plan. Your live listings are not affected.
+
+Keep listing: https://dexlane.example/settings/plan
+
+The Dexlane team
+
+--
+Unsubscribe from this type of email: https://dexlane.example/email/unsubscribe?t=jeton
+Manage my notifications: https://dexlane.example/settings/notifications
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > support_access : rendu en anglais > objet 1`] = `"Support viewed your account"`;
+
+exports[`e-mails en anglais (#217) > support_access : rendu en anglais > texte 1`] = `
+"Support viewed your account
+
+On 30 November 2026 at 14:05, Camille from the Dexlane team viewed your account in read-only mode to handle your request n° 4F2A91. Nothing was changed. A question? Reply to this email.
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > support_request : rendu en anglais > objet 1`] = `"Dexlane support: Import de mes cartes"`;
+
+exports[`e-mails en anglais (#217) > support_request : rendu en anglais > texte 1`] = `
+"Import de mes cartes
+
+From: vendeur@exemple.fr
+
+Bonjour,
+
+Comment importer un fichier CSV ?
+
+--
+Service email sent by Dexlane.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > team_invitation : rendu en anglais > objet 1`] = `"You are invited to Dexlane"`;
+
+exports[`e-mails en anglais (#217) > team_invitation : rendu en anglais > texte 1`] = `
+"You are invited to Dexlane
+
+Boutique des Cartes invites you to join their Dexlane account: its stock, its listings and its sales. The link is valid for 7 days. If you do not know this person, ignore this message.
+
+Join the account: https://dexlane.app/join?token=exemple
+
+--
+Service email sent by Dexlane.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > terms_or_price_change : rendu en anglais > objet 1`] = `"Changes to our terms of use"`;
+
+exports[`e-mails en anglais (#217) > terms_or_price_change : rendu en anglais > texte 1`] = `
+"Changes to our terms of use
+
+What changes: La durée de conservation des photos passe de 12 à 24 mois.
+Le support répond désormais sous 48 heures ouvrées.
+Effective date: 15 January 2027
+
+If you do not agree, you can cancel free of charge before that date.
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > two_factor_changed : rendu en anglais > objet 1`] = `"Two-factor authentication turned on"`;
+
+exports[`e-mails en anglais (#217) > two_factor_changed : rendu en anglais > texte 1`] = `
+"Two-factor authentication turned on
+
+Two-factor authentication was turned on for your account on 30 November 2026 at 14:05. If it was not you, reset your password and write to us.
+
+Reset my password: https://dexlane.example/forgot-password
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
+
+exports[`e-mails en anglais (#217) > verify_email : rendu en anglais > objet 1`] = `"Confirm your email address"`;
+
+exports[`e-mails en anglais (#217) > verify_email : rendu en anglais > texte 1`] = `
+"Confirm your email address
+
+Welcome to Dexlane! Confirm your address to activate your account. This link is valid for 24 hours. If you did not create an account, ignore this message.
+
+Confirm my address: https://dexlane.app/api/auth/verify-email?token=exemple
+
+The Dexlane team
+
+--
+Service email about your Dexlane account. You receive it even if you unsubscribed from other emails.
+Éditeur SAS, 1 rue de l'Exemple, 75000 Paris
+"
+`;
