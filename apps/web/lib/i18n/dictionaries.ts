@@ -39,4 +39,6 @@ export const DICTIONARIES: Record<TranslatedLocale, () => Promise<Dictionary>> =
   de: () => import("./de").then((m) => m.DE),
   es: () => import("./es").then((m) => m.ES),
   it: () => import("./it").then((m) => m.IT),
+  pt: () => import("./pt").then((m) => m.PT),
+  ja: () => import("./ja").then((m) => m.JA),
 };

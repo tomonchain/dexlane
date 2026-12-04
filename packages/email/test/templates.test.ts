@@ -1,3 +1,4 @@
+import { INTERFACE_LOCALE_CODES } from "@dexlane/shared";
 import { describe, expect, it } from "vitest";
 import { CATEGORIES, CORE_TEMPLATES, en, fr, publishFailuresDigest, quotaReached, renderTemplate, twoFactorChanged, maskEmail } from "../src";
 import { TEXTS, textsFor } from "../src/i18n";
@@ -120,8 +121,9 @@ describe("e-mails en anglais (#217)", () => {
   const SAME_AS_FRENCH = ["common.brand", "categories.service.label", "categories.service.explanation", "support_request.from"];
   const translations = EMAIL_LOCALES.filter((locale) => locale !== "fr");
 
-  it("les e-mails existent en anglais, en allemand, en espagnol et en italien (#225)", () => {
-    expect(translations).toEqual(["en", "de", "es", "it"]);
+  it("les e-mails existent dans chaque langue de l'interface (#225)", () => {
+    expect(translations).toEqual(["en", "de", "es", "it", "pt", "ja"]);
+    expect([...EMAIL_LOCALES].sort()).toEqual([...INTERFACE_LOCALE_CODES].sort());
   });
 
   for (const locale of translations) {
@@ -149,10 +151,18 @@ describe("e-mails en anglais (#217)", () => {
 
   it("dates, montants et nombres suivent l'usage de chaque langue (#225)", () => {
     const changed = CORE_TEMPLATES.find((t) => t.id === "password_changed")!;
-    const at = (locale: "de" | "es" | "it") => renderTemplate(changed, { at: "2026-11-30T23:30:00Z" }, { ...ctx, locale }).text;
+    const at = (locale: "de" | "es" | "it" | "pt" | "ja") => renderTemplate(changed, { at: "2026-11-30T23:30:00Z" }, { ...ctx, locale }).text;
     expect(at("de")).toContain("am 1. Dezember 2026 um 00:30");
     expect(at("es")).toContain("el 1 de diciembre de 2026 a las 00:30");
     expect(at("it")).toContain("il 1 dicembre 2026 alle 00:30");
+    expect(at("pt")).toContain("em 1 de dezembro de 2026 às 00:30");
+    expect(at("ja")).toContain("2026年12月1日の00:30に");
+    // Le japonais écrit ses durées et son deux-points à sa manière.
+    const recap = CORE_TEMPLATES.find((t) => t.id === "monthly_recap")!;
+    const japanese = renderTemplate(recap, { ...(recap.sample as object), period: "2026-11", timeSavedMinutes: 125 } as never, { ...ctx, locale: "ja" });
+    expect(japanese.subject).toContain("2026年11月");
+    expect(japanese.text).toContain("2時間05分");
+    expect(japanese.text).toMatch(/：https:\/\/dexlane\.example\/recap\/2026-11/);
     const failures = Array.from({ length: 12 }, (_, i) => ({ name: `Karte ${i + 1}`, reason: "MISSING_PHOTO" }));
     const digest = renderTemplate(publishFailuresDigest, { total: 1250, failures }, { ...ctx, locale: "de" });
     expect(digest.subject).toBe("1.250 Angebote konnten nicht veröffentlicht werden");
@@ -193,14 +203,15 @@ describe("e-mails en anglais (#217)", () => {
   });
 
   it("writes to each user in their interface language, in English when it has no e-mail texts yet (#225)", () => {
-    expect(["fr", "en", "de", "es", "it"].map(emailLocale)).toEqual(["fr", "en", "de", "es", "it"]);
+    expect(INTERFACE_LOCALE_CODES.map(emailLocale)).toEqual(INTERFACE_LOCALE_CODES);
     // Sans langue connue de l'interface, la langue d'origine : le français.
     expect([emailLocale(null), emailLocale(undefined), emailLocale("xx")]).toEqual([null, null, null]);
     expect(messages(null)).toBe(fr);
     expect(messages("en")).toBe(en);
     expect(textsFor("fr").marketingConsent).toBe(fr.marketingConsent);
     expect(textsFor("de").marketingConsent).toBe(TEXTS.de.marketingConsent);
-    expect(textsFor("ja").marketingConsent).toBe(en.marketingConsent);
+    expect(textsFor("ja").marketingConsent).toBe(TEXTS.ja.marketingConsent);
+    expect(textsFor("ko").marketingConsent).toBe(en.marketingConsent);
   });
 });
 

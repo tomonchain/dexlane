@@ -119,9 +119,9 @@ export function helpers(ctx: RenderContext): Helpers {
     number: (n) => plain(new Intl.NumberFormat(intl).format(n)),
     duration: (minutes) => {
       const hours = Math.floor(minutes / 60);
-      if (hours === 0) return `${minutes} min`;
+      if (hours === 0) return locale === "ja" ? `${minutes}分` : `${minutes} min`;
       const rest = String(minutes % 60).padStart(2, "0");
-      return locale === "fr" ? `${hours} h ${rest}` : `${hours} h ${rest} min`;
+      return locale === "fr" ? `${hours} h ${rest}` : locale === "ja" ? `${hours}時間${rest}分` : `${hours} h ${rest} min`;
     },
     url: (path) => (/^https?:\/\//.test(path) ? path : `${base}${path.startsWith("/") ? "" : "/"}${path}`),
   };

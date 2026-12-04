@@ -175,7 +175,61 @@ const it: PushTexts = {
   deals: (n, names) => `${n} inserzioni sotto il loro prezzo di vendita: ${names}.`,
 };
 
-const TEXTS: Partial<Record<InterfaceLocale, PushTexts>> & { fr: PushTexts; en: PushTexts } = { fr, en, de, es, it };
+const ja: PushTexts = {
+  intl: "ja-JP",
+  newOrders: (n) => `新しい注文 ${n} 件の準備が必要です`,
+  targetOne: (name, price) => `${name} が目標価格を下回りました（${price}）`,
+  targetsMany: (n) => `ウォッチ中のカード ${n} 枚が目標価格を下回りました`,
+  failed: (n) => `${n} 件を出品できませんでした`,
+  published: (n) => `${n} 枚を出品しました`,
+  suppliesToReorder: (n) => `梱包資材 ${n} 種類の補充が必要です`,
+  toPrepare: (n) => `${n} 件の注文が準備待ちです`,
+  suppliesTitle: "梱包資材の補充",
+  supplyOut: (name) => `${name}：在庫切れです。補充しましょう。`,
+  supplyLow: (name, onHand) => `${name}：残り ${onHand} 個です。補充しましょう。`,
+  suppliesMany: (n, names) => `梱包資材 ${n} 種類が残りわずかです：${names}。`,
+  reviewTitle: "評価を依頼",
+  review: (who) => `${who} さんに昨日注文が届きました。評価を依頼しましょう。`,
+  reviewsTitle: "評価を依頼",
+  reviews: (n) => `昨日 ${n} 件の注文が配達されました。評価を依頼しましょう。`,
+  test: "この端末で通知が有効になりました。",
+  quotaReachedTitle: "今月の上限に達しました",
+  quotaReached: (limit) => `今月の ${limit} 枚をすべて出品しました。続けるにはパックを追加するか、プランを変更してください。出品中のカードに影響はありません。`,
+  quotaNearTitle: "上限の 80% を使用しました",
+  quotaNear: (used, limit) => `今月は ${limit} 枚中 ${used} 枚を出品しました。`,
+  dealTitle: "eBay のお買い得品",
+  deal: (card, total, percent) => `${card}：送料込み ${total}、販売価格より ${percent}% 安くなっています。`,
+  dealsTitle: "eBay のお買い得品",
+  deals: (n, names) => `${n} 件の出品が販売価格を下回っています：${names}。`,
+};
+const pt: PushTexts = {
+  intl: "pt-BR",
+  newOrders: (n) => one(n, `${n} nova venda para preparar`, `${n} novas vendas para preparar`),
+  targetOne: (name, price) => `${name} está abaixo do seu preço-alvo (${price})`,
+  targetsMany: (n) => `${n} cartas acompanhadas abaixo do seu preço-alvo`,
+  failed: (n) => one(n, `${n} anúncio não pôde ser publicado`, `${n} anúncios não puderam ser publicados`),
+  published: (n) => one(n, `${n} carta anunciada`, `${n} cartas anunciadas`),
+  suppliesToReorder: (n) => one(n, `${n} material de envio para repor`, `${n} materiais de envio para repor`),
+  toPrepare: (n) => one(n, `${n} venda aguardando preparação`, `${n} vendas aguardando preparação`),
+  suppliesTitle: "Materiais de envio para repor",
+  supplyOut: (name) => `${name}: acabou. Hora de repor.`,
+  supplyLow: (name, onHand) => one(onHand, `${name}: só resta ${onHand}. Hora de repor.`, `${name}: só restam ${onHand}. Hora de repor.`),
+  suppliesMany: (n, names) => `${n} materiais de envio estão acabando: ${names}.`,
+  reviewTitle: "Pedir uma avaliação",
+  review: (who) => `${who} recebeu o pedido ontem: hora de pedir uma avaliação.`,
+  reviewsTitle: "Pedir avaliações",
+  reviews: (n) => `${n} pedidos foram entregues ontem: hora de pedir avaliações.`,
+  test: "As notificações estão ativadas neste dispositivo.",
+  quotaReachedTitle: "Cota do mês atingida",
+  quotaReached: (limit) => `Você publicou suas ${limit} cartas deste mês. Adicione um pacote ou mude de plano para continuar; seus anúncios já publicados não são afetados.`,
+  quotaNearTitle: "80% da sua cota usada",
+  quotaNear: (used, limit) => `${used} de ${limit} cartas publicadas neste mês.`,
+  dealTitle: "Oferta no eBay",
+  deal: (card, total, percent) => `${card}: ${total} com frete, ${percent}% abaixo do preço de venda.`,
+  dealsTitle: "Ofertas no eBay",
+  deals: (n, names) => `${n} anúncios abaixo do preço de venda: ${names}.`,
+};
+const TEXTS: Partial<Record<InterfaceLocale, PushTexts>> & { fr: PushTexts; en: PushTexts } = { fr, en, de, es, it, pt, ja };
 
 /** Les textes d'une langue de l'interface : les siens s'ils existent, sinon l'anglais. */
 export const pushTexts = (locale: InterfaceLocale): PushTexts => TEXTS[locale] ?? TEXTS.en;

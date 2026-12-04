@@ -118,11 +118,13 @@ ${items}${callout}${highlights}${action}${signature}${note}
 </body></html>`;
 }
 
+/** Le deux-points entre un libellé et sa valeur : détaché du mot en français, collé ailleurs, pleine largeur en japonais. */
+export const colonOf = (lang: string) => (lang === "fr" ? " : " : lang === "ja" ? "：" : ": ");
+
 /** La version texte brut : le même contenu, dans le même ordre ; le lien d'action en clair. */
 export function renderText(subject: string, body: Body, frame: Frame): string {
   const blocks: string[] = [body.heading ?? subject];
-  // Le deux-points français se détache du mot qui le précède ; l'anglais le colle.
-  const colon = frame.lang === "fr" ? " : " : ": ";
+  const colon = colonOf(frame.lang);
   if (body.details?.length) blocks.push(body.details.map((d) => `${d.label}${colon}${d.value}`).join("\n"));
   blocks.push(...body.paragraphs);
   if (body.items?.length) blocks.push(body.items.map((it) => `- ${it.label}${it.detail ? `${colon}${it.detail}` : ""}`).join("\n"));
