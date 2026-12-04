@@ -1497,9 +1497,47 @@ describe("sales channels", () => {
     expect((await call("GET", "/api/channels/ebay/options")).status).toBe(409);
     const saved = await call("PUT", "/api/channels/ebay/settings", { body: { marketplaceId: "EBAY_DE", paymentPolicyId: "P1" } });
     expect(saved.json.settings).toMatchObject({ marketplaceId: "EBAY_DE", paymentPolicyId: "P1", categoryId: "183454" });
-    expect((await call("PUT", "/api/channels/ebay/settings", { body: { marketplaceId: "EBAY_US" } })).status).toBe(400);
+    expect((await call("PUT", "/api/channels/ebay/settings", { body: { marketplaceId: "EBAY_XX" } })).status).toBe(400);
     // Les réglages eBay ne changent rien au mode du canal.
     expect((await call("GET", "/api/channels")).json.channels[0]).toMatchObject({ mode: "OFF", liveAvailable: false, liveBlocker: null });
+  });
+
+  it("offers the eBay sites of the account: those in euros, the others with early access or in its currency (#221)", async () => {
+    const connection = async () => (await call("GET", "/api/channels/ebay/connection")).json;
+    const sites = async () => (await connection()).marketplaces.map((m: { id: string }) => m.id);
+    const choose = (marketplaceId: string) => call("PUT", "/api/channels/ebay/settings", { body: { marketplaceId } });
+    expect(await connection()).toMatchObject({
+      settings: { marketplaceId: "EBAY_FR" }, site: { label: "eBay.fr", currency: "EUR", returnDays: [14, 30, 60] }, currency: "EUR", currencyMismatch: false,
+    });
+    expect(await sites()).toEqual(["EBAY_FR", "EBAY_DE", "EBAY_IT", "EBAY_ES"]);
+    const refused = await choose("EBAY_US");
+    expect([refused.status, refused.json.error.code, refused.json.error.details.feature]).toEqual([403, "BETA_ONLY", "currencies"]);
+    expect((await call("GET", "/api/pricing/fee-presets")).json).toEqual({
+      site: { id: "EBAY_FR", label: "eBay.fr", country: "FR" }, own: false,
+      presets: { PROFESSIONAL: { feeBasisPoints: 1122, feePerSaleCents: 42, feePerListingCents: 0 }, PRIVATE: { feeBasisPoints: 0, feePerSaleCents: 0, feePerListingCents: 0 } },
+    });
+
+    // Avec l'accès anticipé, tous les sites ; un site dans une autre devise que celle du compte est signalé.
+    await setBeta(true);
+    expect(await sites()).toEqual(["EBAY_FR", "EBAY_DE", "EBAY_IT", "EBAY_ES", "EBAY_US", "EBAY_GB", "EBAY_CA", "EBAY_AU"]);
+    expect((await choose("EBAY_US")).json).toMatchObject({
+      settings: { marketplaceId: "EBAY_US" }, site: { label: "eBay.com", currency: "USD", returnDays: [30, 60] }, currency: "EUR", currencyMismatch: true,
+    });
+    // Sans frais propres dans la devise du compte : ceux d'eBay.fr restent proposés.
+    expect((await call("GET", "/api/pricing/fee-presets")).json).toMatchObject({ site: { id: "EBAY_US", country: "US" }, own: false, presets: { PROFESSIONAL: { feeBasisPoints: 1122 } } });
+
+    // Un compte en livres : eBay.co.uk lui est proposé d'office, avec ses frais de départ, même sans accès anticipé ensuite.
+    await sql`delete from channel_settings where channel = 'ebay'`;
+    expect((await call("PUT", "/api/account/market", { body: { country: "GB", currency: "GBP" } })).status).toBe(200);
+    await setBeta(false);
+    expect(await connection()).toMatchObject({ settings: { marketplaceId: "EBAY_GB" }, site: { label: "eBay.co.uk", currency: "GBP" }, currency: "GBP", currencyMismatch: false });
+    expect(await sites()).toEqual(["EBAY_FR", "EBAY_DE", "EBAY_IT", "EBAY_ES", "EBAY_GB"]);
+    expect((await choose("EBAY_GB")).status).toBe(200);
+    expect((await choose("EBAY_AU")).status).toBe(403);
+    expect((await call("GET", "/api/pricing/fee-presets")).json).toMatchObject({
+      site: { id: "EBAY_GB", label: "eBay.co.uk", country: "GB" }, own: true, presets: { PROFESSIONAL: { feeBasisPoints: 1308, feePerSaleCents: 48 }, PRIVATE: { feeBasisPoints: 0 } },
+    });
+    expect((await call("GET", "/api/pricing/settings")).json).toMatchObject({ sellerStatus: "PROFESSIONAL", feeBasisPoints: 1308, feePerSaleCents: 48 });
   });
 });
 

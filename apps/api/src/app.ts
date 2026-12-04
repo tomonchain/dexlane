@@ -4,7 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import {
   createTcgdexClient, findCandidates, getSetDetail, getPublicCard, getPublicSet, listPublicCardsForSitemap, listPublicSets, setSetCode, catalogImportStatus, importNextSets, listSets, syncSet, syncSetList, type TcgdexClient, refreshTrackedPrices, searchCatalog,
 } from "@dexlane/catalog";
-import { OWNER_ACCOUNT_ID, withAccount, withTx, type Db } from "@dexlane/db";
+import { OWNER_ACCOUNT_ID, accountMarket, withAccount, withTx, type Db } from "@dexlane/db";
 import {
   activateStock, addOfferPhoto, adjustStock, attachPhotos, cancelOrder, refundOrder, deletePhoto, getPhoto, saveListingPhoto, createAcquisitionLot, createDirectSale, createLocation, createLocations,
   deleteLocation, extractCardFromBulk, getInventorySummary, getOrderDetail, getShippingCosts, saveShippingCosts, listPreparation, markSlipsPrinted, getStockItemDetail, listAcquisitionLots,
@@ -16,19 +16,19 @@ import {
 import {
   scanEbayDeals, listEbayDeals, updateEbayWatch, claimNewDeals, EBAY_DEAL_FEATURE, BUYING_FEATURE, type DealSource,
   estimateVariants, findDeals, listWatched, platformPrices, trendingCards, unwatchCard, updateWatched, watchCard, getPricingSettings, saleCostCents, priceHistory, listOfferPricing, quoteVariant, refreshOfferPricing, refreshPricing, savePricingSettings, setOfferPrice, getAlertSettings, getDashboard, listPriceMoves, saveAlertSettings, salesInsights,
-  ecbRates, priceReference, refreshRates, type RatesSource,
+  ecbRates, feePresets, SITE_FEES, priceReference, refreshRates, type RatesSource,
 } from "@dexlane/pricing";
 import {
   MAX_IMAGE_BYTES, RecognitionError, assertSupportedImage, identifyCard, type CardImage, type CardRecognizer, type ImageMediaType, addItem, createBatch, findItem, getBatch, listBatches, listItems, receiveBatch, receiveReady, setItemBack, updateBatch, updateItem,
 } from "@dexlane/scan";
-import { DomainError } from "@dexlane/shared";
+import { DEFAULT_CURRENCY, DomainError } from "@dexlane/shared";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { categoryAvailable, emailLocale, openEditionCategories, registerTemplates, setEmailPreferences } from "@dexlane/email";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { AGENT_TOKEN_PREFIX, createAgentToken, listAgentTokens, revokeAgentToken, verifyAgentToken } from "./agents";
 import { activeAccountIds, createAuth, ownerExists, publicBaseUrl, setupOwner, type Auth } from "./better-auth";
 import { createEmails, mailerFromEnv, type Mailer } from "./mailer";
-import { eraseAccountWithPhotos, registerAccountRoutes } from "./account";
+import { CURRENCIES_FEATURE, eraseAccountWithPhotos, registerAccountRoutes } from "./account";
 import { registerAvatarRoutes } from "./avatars";
 import { registerRetentionRoutes } from "./retention";
 import { describeUserAgent, enqueueQuotaEmail, registerEmailRoutes } from "./emails";
@@ -50,7 +50,7 @@ import { HttpError, errorBody, idempotent, parse, parseJsonBody, secretEquals, s
 import {
   cancelPublications, getPublicationCalendar, getPublicationDay, reschedulePublication, endListing, getActivity, getCardDetail, getListingSettings, getSchedule, getStockDetail, listChannels, listStock, stockFacets, planPublications, publishNow, queuePublications, runDuePublications, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder,
   syncChannels, syncPrices, syncQuantities, stockSuggestions, hasFeature, requireFeature, useEntitlements, type EntitlementsSource, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
-  EBAY_MARKETPLACES, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbaySettings, missingEbaySettings, sendReviewRequest,
+  EBAY_MARKETPLACES, EBAY_MARKETPLACE_IDS, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbaySettings, missingEbaySettings, sendReviewRequest,
   saveEbaySettings, ebayAppKeysFromEnv, ebayPublicKeys, type EbayClient, EbayBrowse, browseConfigFromEnv, type EbayMarketplaceId,
 } from "@dexlane/listings";
 import type { Env } from "./env";
@@ -60,7 +60,7 @@ import {
   broadcast, countSubscriptions, ebayDealsMessage, quotaMessage, removeSubscription, reviewsMessage, saveSubscription, sendDigest, suppliesMessage, testMessage, vapidKeys, webPushSender, type PushSender,
 } from "./notifications";
 import * as s from "./schemas";
-import { progressionConfig, requireBeta, type PerkHooks } from "@dexlane/insights";
+import { hasBetaAccess, progressionConfig, requireBeta, type PerkHooks } from "@dexlane/insights";
 
 export interface AppDeps {
   sql: Db;
@@ -1138,15 +1138,26 @@ export function createApp(deps: AppDeps) {
     if (!ebay) throw new HttpError(409, "CHANNEL_NOT_CONFIGURED", "eBay application keys are not configured (EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, EBAY_RU_NAME)");
     return ebay;
   };
+  /**
+   * Les sites proposés (#221) : ceux en euros pour tous ; ceux d'une autre devise avec l'accès anticipé « Autres
+   * devises », ou quand c'est déjà la devise du compte ou le site choisi. `currencyMismatch` : le site vend dans une
+   * autre devise que celle du compte, qui ne peut donc pas y publier (#219).
+   */
   const ebayConnection = async () => {
-    const settings = await getEbaySettings(sql);
+    const [settings, market, beta] = await Promise.all([getEbaySettings(sql), accountMarket(sql), hasBetaAccess(sql)]);
+    const site = EBAY_MARKETPLACES[settings.marketplaceId];
     return {
       configured: !!ebay,
       environment: ebay?.config.environment ?? null,
       account: ebay ? await ebay.account() : null,
       settings,
       missing: missingEbaySettings(settings),
-      marketplaces: Object.entries(EBAY_MARKETPLACES).map(([id, m]) => ({ id, label: m.label })),
+      marketplaces: EBAY_MARKETPLACE_IDS
+        .filter((id) => beta || id === settings.marketplaceId || [DEFAULT_CURRENCY, market.currency].includes(EBAY_MARKETPLACES[id].currency))
+        .map((id) => ({ id, label: EBAY_MARKETPLACES[id].label, currency: EBAY_MARKETPLACES[id].currency })),
+      site: { label: site.label, currency: site.currency, returnDays: site.returnDays },
+      currency: market.currency,
+      currencyMismatch: site.currency !== market.currency,
     };
   };
 
@@ -1180,7 +1191,12 @@ export function createApp(deps: AppDeps) {
     c.json({ services: await ebayShippingServices(ebayClient(), (await getEbaySettings(sql)).marketplaceId) }));
 
   app.put("/api/channels/ebay/settings", async (c) => {
-    await saveEbaySettings(sql, await parseJsonBody(c, s.ebaySettingsBody), c.var.actor);
+    const body = await parseJsonBody(c, s.ebaySettingsBody);
+    // Un site hors zone euro va avec une autre devise que l'euro : même accès anticipé, sauf si c'est déjà celle du compte.
+    if (body.marketplaceId && ![DEFAULT_CURRENCY, (await accountMarket(sql)).currency].includes(EBAY_MARKETPLACES[body.marketplaceId].currency)) {
+      await requireBeta(sql, CURRENCIES_FEATURE);
+    }
+    await saveEbaySettings(sql, body, c.var.actor);
     return c.json(await ebayConnection());
   });
 
@@ -1314,6 +1330,17 @@ export function createApp(deps: AppDeps) {
   }
 
   app.get("/api/pricing/settings", async (c) => c.json(await getPricingSettings(sql)));
+  /** Frais de départ par statut du vendeur, pour le site eBay du compte et dans sa devise (#221). */
+  app.get("/api/pricing/fee-presets", async (c) => {
+    const [settings, market] = await Promise.all([getEbaySettings(sql), accountMarket(sql)]);
+    const site = EBAY_MARKETPLACES[settings.marketplaceId];
+    return c.json({
+      site: { id: settings.marketplaceId, label: site.label, country: site.country },
+      // `own` : ce sont les frais du site lui-même ; sinon ceux d'eBay.fr, à l'échelle de la devise du compte.
+      own: SITE_FEES[site.country]?.currency === market.currency,
+      presets: feePresets(site.country, market.currency),
+    });
+  });
   /** Fournitures d'une vente à l'unité, que le prix minimum rentable couvre (#162). */
   app.get("/api/pricing/sale-cost", async (c) => c.json({ saleCostCents: await saleCostCents(sql) }));
 

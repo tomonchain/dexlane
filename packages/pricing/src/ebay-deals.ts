@@ -1,7 +1,8 @@
 import { CARD_CONDITIONS, type CardCondition } from "@dexlane/inventory";
-import type { Db } from "@dexlane/db";
-import { DomainError } from "@dexlane/shared";
-import { getPricingSettings, latestQuotes } from "./offers";
+import { accountMarket, type Db } from "@dexlane/db";
+import { DomainError, convertAmount, defaultAmount } from "@dexlane/shared";
+import { getPricingSettings, referenceQuotes } from "./offers";
+import { exchangeRate } from "./reference";
 import { latestReading, marketBand, marketPrice, pickReference, salesEstimate, type PricingSettings, type Quote } from "./rules";
 
 /*
@@ -143,7 +144,7 @@ interface KnownListing {
 type Found = Awaited<ReturnType<DealSource["search"]>>[number];
 type Detail = Awaited<ReturnType<DealSource["detail"]>>;
 
-/** Sous ce prix maximal (port non compris), une recherche coûterait un appel pour rien. */
+/** Sous ce prix maximal (port non compris), une recherche coûterait un appel pour rien : 0,50 €, à l'échelle de la devise du site. */
 const MIN_SEARCH_CENTS = 50;
 /** Erreurs qui touchent toutes les cartes : inutile de continuer le passage. */
 const FATAL = new Set(["EBAY_UNAVAILABLE", "EBAY_BAD_CREDENTIALS"]);
@@ -178,9 +179,16 @@ export async function scanEbayDeals(sql: Db, source: DealSource, opts: ScanOptio
   const result: ScanResult = { cards: 0, searched: 0, detailsRead: 0, skipped: {}, failed: 0, stopped: null, newDeals: [] };
   if (rows.length === 0) return result;
   const ids = rows.map((r) => r.id);
+  // Le prix de vente d'une carte est celui du compte, dans sa devise (#220) ; les annonces sont dans celle du site
+  // relevé. Quand elles diffèrent (un compte en euros qui surveille eBay.com), les seuils passent dans la devise du
+  // site au dernier taux connu ; sans taux, rien à comparer.
+  const { currency } = await accountMarket(sql);
+  const siteRate = await exchangeRate(sql, currency, source.currency);
+  const inSiteCurrency = (cents: number) => (siteRate === 1 ? cents : Math.max(1, convertAmount(cents, currency, source.currency, siteRate ?? 0)));
+  const minSearchCents = defaultAmount(MIN_SEARCH_CENTS, source.currency);
   const [settings, quotes, knownRows] = await Promise.all([
     getPricingSettings(sql),
-    latestQuotes(sql, rows.map((r) => r.variantId)),
+    referenceQuotes(sql, rows.map((r) => r.variantId)),
     sql<KnownListing[]>`select watched_id, item_id, condition, language, detail_read, notified_at from ebay_listings where watched_id in ${sql(ids)}`,
   ]);
   const known = new Map(knownRows.map((k) => [`${k.watchedId}|${k.itemId}`, k]));
@@ -194,12 +202,16 @@ export async function scanEbayDeals(sql: Db, source: DealSource, opts: ScanOptio
   for (const row of rows) {
     if (opts.budgetMs !== undefined && Date.now() - started > opts.budgetMs) break;
     result.cards++;
-    const thresholds = dealThresholds(quotes.get(row.variantId) ?? [], settings, now);
+    const priced = dealThresholds(quotes.get(row.variantId) ?? [], settings, now);
+    const thresholds: Thresholds | { ok: false; reason: "NO_RATE" } = !priced.ok ? priced : siteRate === null ? { ok: false, reason: "NO_RATE" } : {
+      ok: true, marketCents: inSiteCurrency(priced.marketCents),
+      byCondition: Object.fromEntries(CARD_CONDITIONS.map((c) => [c, inSiteCurrency(priced.byCondition[c])])) as Record<CardCondition, number>,
+    };
     const discount = row.ebayDiscountPercent ?? opts.defaultDiscount;
     // Le prix le plus haut qui puisse être une affaire : celui du meilleur état accepté, port non compris.
     const best = row.ebayMinCondition && !conditionAtLeast("NM", row.ebayMinCondition) ? row.ebayMinCondition : "NM";
     const maxCents = thresholds.ok ? Math.floor((thresholds.byCondition[best] * (100 - discount)) / 100) : 0;
-    if (!thresholds.ok || maxCents < MIN_SEARCH_CENTS) {
+    if (!thresholds.ok || maxCents < minSearchCents) {
       skip(thresholds.ok ? "TOO_CHEAP" : thresholds.reason);
       checked.push(row.id);
       cleared.push(row.id);

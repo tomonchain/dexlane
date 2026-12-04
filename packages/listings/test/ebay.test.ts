@@ -4,7 +4,7 @@ import { attachPhotos, createLocation, getOrderDetail, receiveCard, recordPhoto 
 import {
   ebayCondition,
   EbayClient, buildAspects, createEbayDefaults, descriptionHtml, ebayAdapter, ebayConfigFromEnv, getEbaySettings, listChannels, listListingOffers,
-  parseShippingServices, publishListing, saveEbaySettings, setChannelMode, shippingModeOf, syncChannels, syncQuantities, toChannelOrder,
+  EBAY_MARKETPLACES, defaultEbayMarketplace, ebayPolicyNames, parseShippingServices, publishListing, saveEbaySettings, setChannelMode, shippingModeOf, syncChannels, syncQuantities, toChannelOrder,
   buyerMessageXml, ingestChannelOrder, sendReviewRequest,
   type CategoryAspect, type EbayConfig, type EbayOrder,
 } from "../src";
@@ -358,6 +358,139 @@ describe("orders", () => {
     expect(shippingModeOf("FR_ColiposteColissimo")).toBe("PARCEL_TRACKED");
     expect(shippingModeOf("FR_LocalPickup")).toBe("HAND_DELIVERY");
     expect(shippingModeOf(undefined)).toBe("LETTER_TRACKED");
+    // Services américains, britanniques et canadiens (#221).
+    expect(shippingModeOf("US_eBayStandardEnvelope")).toBe("LETTER_TRACKED");
+    expect(shippingModeOf("USPSGroundAdvantage")).toBe("PARCEL_TRACKED");
+    expect(shippingModeOf("UK_RoyalMailFirstClassStandard")).toBe("LETTER_UNTRACKED");
+    expect(shippingModeOf("UK_RoyalMailSecondClassRecorded")).toBe("LETTER_TRACKED");
+    expect(shippingModeOf("UK_RoyalMailTracked48")).toBe("PARCEL_TRACKED");
+    expect(shippingModeOf("CA_PostLettermail")).toBe("LETTER_UNTRACKED");
+    expect(shippingModeOf("US_LocalPickup")).toBe("HAND_DELIVERY");
+  });
+});
+
+describe("eBay sites outside the euro zone (#221)", () => {
+  const ENGLISH = [
+    { localizedAspectName: "Game", aspectConstraint: { aspectRequired: true, aspectMode: "FREE_TEXT" }, aspectValues: [{ localizedValue: "Pokémon TCG" }, { localizedValue: "Magic: The Gathering" }] },
+    { localizedAspectName: "Language", aspectConstraint: { aspectMode: "SELECTION_ONLY" }, aspectValues: [{ localizedValue: "English" }, { localizedValue: "French" }, { localizedValue: "Japanese" }] },
+    { localizedAspectName: "Finish", aspectConstraint: { aspectMode: "SELECTION_ONLY" }, aspectValues: [{ localizedValue: "Holo" }, { localizedValue: "Reverse Holo" }] },
+    { localizedAspectName: "Card Name", aspectConstraint: { aspectMode: "FREE_TEXT" } },
+    { localizedAspectName: "Card Number", aspectConstraint: { aspectMode: "FREE_TEXT" } },
+    { localizedAspectName: "Graded", aspectConstraint: { aspectMode: "SELECTION_ONLY" }, aspectValues: [{ localizedValue: "Yes" }, { localizedValue: "No" }] },
+  ];
+  const english: Handler = ({ url }) => (url.pathname.endsWith("/get_item_aspects_for_category") ? { json: { aspects: ENGLISH } } : undefined);
+
+  it("knows eBay.com, eBay.co.uk, eBay.ca and eBay.com.au, each with its currency, and proposes the site of the account", () => {
+    expect(Object.entries(EBAY_MARKETPLACES).map(([id, m]) => [id, m.currency, m.language, m.siteId])).toEqual([
+      ["EBAY_FR", "EUR", "fr-FR", 71], ["EBAY_DE", "EUR", "de-DE", 77], ["EBAY_IT", "EUR", "it-IT", 101], ["EBAY_ES", "EUR", "es-ES", 186],
+      ["EBAY_US", "USD", "en-US", 0], ["EBAY_GB", "GBP", "en-GB", 3], ["EBAY_CA", "CAD", "en-CA", 2], ["EBAY_AU", "AUD", "en-AU", 15],
+    ]);
+    const site = (country: string, currency: string) => defaultEbayMarketplace({ country, currency });
+    expect([site("FR", "EUR"), site("DE", "EUR"), site("US", "USD"), site("GB", "GBP"), site("CA", "CAD"), site("AU", "AUD")])
+      .toEqual(["EBAY_FR", "EBAY_DE", "EBAY_US", "EBAY_GB", "EBAY_CA", "EBAY_AU"]);
+    // Sans site pour le pays : le premier dans la devise du compte, sinon eBay.fr.
+    expect([site("BE", "EUR"), site("CA", "USD"), site("IE", "GBP"), site("JP", "JPY")]).toEqual(["EBAY_FR", "EBAY_US", "EBAY_GB", "EBAY_FR"]);
+  });
+
+  it("follows the country and the currency of the account until a site is chosen, then keeps the choice", async () => {
+    expect((await getEbaySettings(sql)).marketplaceId).toBe("EBAY_FR");
+    await setTestMarket(sql, "US", "USD");
+    expect((await getEbaySettings(sql)).marketplaceId).toBe("EBAY_US");
+    await saveEbaySettings(sql, { marketplaceId: "EBAY_GB" }, ACTOR);
+    expect((await getEbaySettings(sql)).marketplaceId).toBe("EBAY_GB");
+    await setTestMarket(sql, "FR", "EUR");
+    expect((await getEbaySettings(sql)).marketplaceId).toBe("EBAY_GB");
+  });
+
+  it("publishes a dollar account on eBay.com, in English and in dollars", async () => {
+    const { client, find } = fakeEbay(english);
+    await connect(client);
+    await setTestMarket(sql, "US", "USD");
+    await setUp();
+    const live = { ebay: ebayAdapter(sql, client) };
+    await setChannelMode(sql, live, "ebay", "LIVE", ACTOR);
+    const o = await offer();
+    const listing = await publishListing(sql, live, { offerId: o.id, channel: "ebay", actor: ACTOR });
+    expect(listing).toMatchObject({ status: "ACTIVE", externalId: "110000000001" });
+
+    const [item] = find("PUT", `/sell/inventory/v1/inventory_item/${o.sku}`);
+    expect([item!.headers.get("content-language"), item!.headers.get("accept-language")]).toEqual(["en-US", "en-US"]);
+    expect(item!.body).toMatchObject({
+      condition: "USED_VERY_GOOD", conditionDescriptors: [{ name: "40001", values: ["400011"] }],
+      product: { aspects: { Game: ["Pokémon TCG"], Language: ["French"], Finish: ["Holo"], "Card Name": ["Dracaufeu"], "Card Number": [expect.any(String)], Graded: ["No"] } },
+    });
+    expect(find("GET", "/commerce/taxonomy/v1/get_default_category_tree_id")[0]!.url.searchParams.get("marketplace_id")).toBe("EBAY_US");
+    expect(find("POST", "/sell/inventory/v1/offer")[0]!.body).toMatchObject({ marketplaceId: "EBAY_US", pricingSummary: { price: { value: "12.50", currency: "USD" } } });
+
+    // Le même compte ne publie pas sur eBay.co.uk : ses prix sont en dollars.
+    await saveEbaySettings(sql, { marketplaceId: "EBAY_GB", fulfillmentPolicyId: "F1", paymentPolicyId: "P1", returnPolicyId: "R1" }, ACTOR);
+    await expect(publishListing(sql, live, { offerId: o.id, channel: "ebay", actor: ACTOR })).rejects.toMatchObject({ code: "CURRENCY_MISMATCH", details: { expected: "GBP", currency: "USD" } });
+  });
+
+  it("fills the item specifics of a graded Japanese card in English", () => {
+    const aspects: CategoryAspect[] = ENGLISH.map((a) => ({
+      name: a.localizedAspectName, required: !!a.aspectConstraint.aspectRequired, selectionOnly: a.aspectConstraint.aspectMode === "SELECTION_ONLY", maxLength: null,
+      values: (a.aspectValues ?? []).map((v) => v.localizedValue),
+    }));
+    const card = { name: "Pikachu", number: "58/102", set: "Base Set", language: "ja", rarity: "", finish: "reverse", grader: "PSA", grade: "10" };
+    for (const site of ["EBAY_US", "EBAY_GB", "EBAY_CA", "EBAY_AU"] as const) {
+      expect(buildAspects(aspects, card, site)).toEqual({
+        Game: ["Pokémon TCG"], Language: ["Japanese"], Finish: ["Reverse Holo"], "Card Name": ["Pikachu"], "Card Number": ["58/102"], Graded: ["Yes"],
+      });
+    }
+  });
+
+  it("writes the address of a buyer in the seller's country without the country, wherever the seller is", () => {
+    const usOrder: EbayOrder = {
+      orderId: "22-00000-11111", creationDate: "2026-12-01T10:00:00.000Z", orderPaymentStatus: "PAID", buyer: { username: "buyer_us" },
+      pricingSummary: { deliveryCost: { value: "1.29", currency: "USD" } },
+      fulfillmentStartInstructions: [{ shippingStep: {
+        shippingServiceCode: "US_eBayStandardEnvelope",
+        shipTo: { fullName: "Alex Doe", contactAddress: { addressLine1: "1 Main St", city: "Austin", stateOrProvince: "TX", postalCode: "78701", countryCode: "US" } },
+      } }],
+      lineItems: [{ lineItemId: "L1", sku: "OF-X", quantity: 1, lineItemCost: { value: "12.50", currency: "USD" } }],
+    };
+    expect(toChannelOrder(usOrder, "US")).toMatchObject({
+      currency: "USD", shippingChargedCents: 129, shippingMode: "LETTER_TRACKED", countryCode: "US", addressLines: ["1 Main St", "78701 Austin", "TX"],
+      lines: [{ unitPriceCents: 1250 }],
+    });
+    // Vu de France, la même adresse part à l'étranger.
+    expect(toChannelOrder(usOrder, "FR")!.addressLines).toEqual(["1 Main St", "78701 Austin", "TX", "UNITED STATES"]);
+    expect(toChannelOrder(usOrder)!.addressLines).toContain("UNITED STATES");
+  });
+
+  it("creates the selling policies of eBay.co.uk in English, in pounds, with the return periods of the site, shipping from the seller's country", async () => {
+    const { client, find } = fakeEbay(({ method, url }) => {
+      if (url.pathname === "/sell/account/v1/program/get_opted_in_programs") return { json: { programs: [{ programType: "SELLING_POLICY_MANAGEMENT" }] } };
+      if (method === "GET" && url.pathname === "/sell/account/v1/payment_policy") return { json: { paymentPolicies: [{ paymentPolicyId: "P-OLD", name: "Dexlane – Paiement" }] } };
+      if (method === "GET" && /_policy$/.test(url.pathname)) return { json: {} };
+      if (method === "GET" && url.pathname === "/sell/inventory/v1/location") return { json: { locations: [] } };
+      if (method === "POST" && url.pathname === "/sell/account/v1/fulfillment_policy") return { status: 201, json: { fulfillmentPolicyId: "F-GB" } };
+      if (method === "POST" && url.pathname === "/sell/account/v1/return_policy") return { status: 201, json: { returnPolicyId: "R-GB" } };
+      if (method === "POST" && url.pathname === "/sell/inventory/v1/location/DEXLANE") return { status: 204 };
+      return undefined;
+    });
+    await connect(client);
+    // Un vendeur installé en Irlande qui vend en livres sur eBay.co.uk.
+    await setTestMarket(sql, "IE", "GBP");
+    expect((await getEbaySettings(sql)).marketplaceId).toBe("EBAY_GB");
+    expect(ebayPolicyNames("EBAY_GB")).toEqual({ fulfillment: "Dexlane – Shipping", payment: "Dexlane – Payment", returns: "Dexlane – Returns" });
+    expect(ebayPolicyNames("EBAY_DE").fulfillment).toBe("Dexlane – Versand");
+
+    const input = { shippingServiceCode: "UK_RoyalMailSecondClassStandard", shippingCostCents: 120, handlingDays: 1, postalCode: "D02 X285", city: "Dublin" };
+    await expect(createEbayDefaults(sql, client, { ...input, returnDays: 14 }, ACTOR)).rejects.toMatchObject({ code: "INVALID_EBAY_SETTINGS", details: { returnDays: [30, 60] } });
+    expect(find("POST", /_policy$/)).toHaveLength(0);
+
+    await createEbayDefaults(sql, client, { ...input, returnDays: 30 }, ACTOR);
+    // La règle de paiement créée avant #221, sous son nom français, est reprise.
+    expect(await getEbaySettings(sql)).toMatchObject({ marketplaceId: "EBAY_GB", fulfillmentPolicyId: "F-GB", paymentPolicyId: "P-OLD", returnPolicyId: "R-GB", merchantLocationKey: "DEXLANE" });
+    expect(find("POST", "/sell/account/v1/payment_policy")).toHaveLength(0);
+    expect(find("POST", "/sell/account/v1/fulfillment_policy")[0]!.body).toMatchObject({
+      name: "Dexlane – Shipping", marketplaceId: "EBAY_GB",
+      shippingOptions: [{ shippingServices: [{ shippingServiceCode: "UK_RoyalMailSecondClassStandard", shippingCost: { value: "1.20", currency: "GBP" } }] }],
+    });
+    expect(find("POST", "/sell/account/v1/return_policy")[0]!.body).toMatchObject({ name: "Dexlane – Returns", marketplaceId: "EBAY_GB", returnPeriod: { value: 30, unit: "DAY" } });
+    expect(find("POST", "/sell/inventory/v1/location/DEXLANE")[0]!.body).toMatchObject({ location: { address: { postalCode: "D02 X285", city: "Dublin", country: "IE" } } });
   });
 });
 

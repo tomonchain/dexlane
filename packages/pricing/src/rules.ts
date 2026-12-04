@@ -69,6 +69,35 @@ export const FEE_PRESETS: Record<SellerStatus, MarketplaceFees> = {
   PRIVATE: { feeBasisPoints: 0, feePerSaleCents: 0, feePerListingCents: 0 },
 };
 
+/**
+ * Frais de départ d'eBay hors zone euro, par pays du site et dans sa devise (#221) : cartes à collectionner, fin 2026,
+ * taxes comprises quand eBay les ajoute. Valeurs indicatives, à vérifier sur la page des frais du site ; le vendeur
+ * les corrige dans Prix. eBay.com et eBay.ca : 13,25 % du total de la vente et 0,40 $ par commande au-dessus de 10 $
+ * (0,30 $ en dessous), sans distinction de statut. eBay.co.uk : professionnel 10,9 % et 0,40 £ par commande, TVA de
+ * 20 % en sus ; particulier sans frais de vente. eBay.com.au : 13,4 % et 0,30 A$ par commande, TPS de 10 % en sus sur
+ * ce dernier.
+ */
+export const SITE_FEES: Record<string, { currency: string; fees: Record<SellerStatus, MarketplaceFees> }> = {
+  US: { currency: "USD", fees: { PROFESSIONAL: { feeBasisPoints: 1325, feePerSaleCents: 40, feePerListingCents: 0 }, PRIVATE: { feeBasisPoints: 1325, feePerSaleCents: 40, feePerListingCents: 0 } } },
+  CA: { currency: "CAD", fees: { PROFESSIONAL: { feeBasisPoints: 1325, feePerSaleCents: 40, feePerListingCents: 0 }, PRIVATE: { feeBasisPoints: 1325, feePerSaleCents: 40, feePerListingCents: 0 } } },
+  GB: { currency: "GBP", fees: { PROFESSIONAL: { feeBasisPoints: 1308, feePerSaleCents: 48, feePerListingCents: 0 }, PRIVATE: { feeBasisPoints: 0, feePerSaleCents: 0, feePerListingCents: 0 } } },
+  AU: { currency: "AUD", fees: { PROFESSIONAL: { feeBasisPoints: 1340, feePerSaleCents: 33, feePerListingCents: 0 }, PRIVATE: { feeBasisPoints: 1340, feePerSaleCents: 33, feePerListingCents: 0 } } },
+};
+
+/**
+ * Frais proposés par statut du vendeur pour un site eBay (son pays) et la devise du compte : ceux du site quand le
+ * compte vend dans sa devise, sinon ceux d'eBay.fr, à l'ordre de grandeur de la devise.
+ */
+export function feePresets(country: string, currency: string): Record<SellerStatus, MarketplaceFees> {
+  const site = SITE_FEES[country];
+  if (site?.currency === currency) return site.fees;
+  if (currency === DEFAULT_CURRENCY) return FEE_PRESETS;
+  const scaled = (fees: MarketplaceFees): MarketplaceFees => ({
+    feeBasisPoints: fees.feeBasisPoints, feePerSaleCents: defaultAmount(fees.feePerSaleCents, currency), feePerListingCents: defaultAmount(fees.feePerListingCents, currency),
+  });
+  return { PROFESSIONAL: scaled(FEE_PRESETS.PROFESSIONAL), PRIVATE: scaled(FEE_PRESETS.PRIVATE) };
+}
+
 export interface PricingSettings extends MarketplaceFees {
   /** Arbitrage entre vitesse de vente et marge. */
   strategy: PricingStrategy;
@@ -116,10 +145,11 @@ export const DEFAULT_SETTINGS: PricingSettings = {
 
 /** Les montants des règles de départ, à l'ordre de grandeur de la devise du compte (1 € → $1, ¥100, 10 kr) (#220). */
 const AMOUNT_SETTINGS = ["feePerSaleCents", "feePerListingCents", "bulkBelowCents", "lotBelowCents", "singleFromCents", "premiumFromCents", "minMarginCents", "roundFromCents", "roundStepCents"] as const;
-export function defaultSettings(currency: string): PricingSettings {
+export function defaultSettings(currency: string, country = ""): PricingSettings {
   if (currency === DEFAULT_CURRENCY) return DEFAULT_SETTINGS;
   const scaled = Object.fromEntries(AMOUNT_SETTINGS.map((key) => [key, Math.max(defaultAmount(DEFAULT_SETTINGS[key], currency), key === "roundStepCents" ? 1 : 0)]));
-  return { ...DEFAULT_SETTINGS, ...scaled };
+  // Les frais de départ sont ceux du site eBay du pays du compte quand il vend dans sa devise (#221).
+  return { ...DEFAULT_SETTINGS, ...scaled, ...feePresets(country, currency).PROFESSIONAL };
 }
 
 export interface Quote {

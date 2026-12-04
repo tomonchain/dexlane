@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/misc";
 import { ApiError, api } from "@/lib/api";
-import { formatDateTime, inCurrency, parseMoney } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { currencySymbol, parseAmount } from "@dexlane/shared";
+import { formatDateTime } from "@/lib/format";
+import { intlLocale, t } from "@/lib/i18n";
 import type { EbayAccountOptions, EbayConnection, EbaySettings, EbayShippingService } from "@/lib/types";
 
 const ERRORS: Record<string, string> = {
@@ -117,11 +118,19 @@ export function EbaySetup({ onChanged }: { onChanged: () => void }) {
             <Button variant="ghost" size="sm" onClick={disconnect} disabled={busy}><LogOut /> {t("Déconnecter")}</Button>
           </div>
 
-          <Field label={t("Site eBay")}>
-            <Select value={connection.settings.marketplaceId} disabled={busy} onChange={(e) => save({ marketplaceId: e.target.value as EbaySettings["marketplaceId"] })}>
-              {connection.marketplaces.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          <Field label={t("Site eBay")} hint={t("Le site où tes annonces paraissent. Chaque site vend dans sa devise et a ses propres règles de vente.")}>
+            <Select value={connection.settings.marketplaceId} disabled={busy} data-testid="ebay-site"
+              onChange={(e) => save({ marketplaceId: e.target.value as EbaySettings["marketplaceId"] })}>
+              {connection.marketplaces.map((m) => <option key={m.id} value={m.id}>{`${m.label} · ${m.currency}`}</option>)}
             </Select>
           </Field>
+          {connection.currencyMismatch && (
+            <Alert variant="warning" data-testid="ebay-currency-mismatch">
+              {t("{site} vend en {siteCurrency}, tes prix sont en {currency} : tu ne peux pas y publier. Choisis un site dans ta devise, ou règle le pays et la devise du compte dans Réglages › Boutique et documents avant ton premier prix.", {
+                site: connection.site.label, siteCurrency: connection.site.currency, currency: connection.currency,
+              })}
+            </Alert>
+          )}
 
           {!options ? <div className="flex justify-center py-2"><Spinner /></div> : (
             <>
@@ -145,7 +154,7 @@ export function EbaySetup({ onChanged }: { onChanged: () => void }) {
           )}
 
           {connection.missing.length === 0 ? (
-            <Alert variant="success">{t("Tout est prêt : tu peux passer eBay en réel.")}</Alert>
+            !connection.currencyMismatch && <Alert variant="success">{t("Tout est prêt : tu peux passer eBay en réel.")}</Alert>
           ) : (
             <MissingSetup connection={connection} busy={busy} run={run} onDone={(next) => { applied(next); loadOptions(); }} />
           )}
@@ -166,7 +175,9 @@ function MissingSetup({ connection, busy, run, onDone }: {
   const [service, setService] = useState("");
   const [cost, setCost] = useState("2.50");
   const [handlingDays, setHandlingDays] = useState(2);
-  const [returnDays, setReturnDays] = useState<14 | 30 | 60>(30);
+  // Les délais de retour admis dépendent du site : 14 jours n'existe que sur les sites européens.
+  const { site } = connection;
+  const [returnDays, setReturnDays] = useState<14 | 30 | 60>(site.returnDays.includes(30) ? 30 : site.returnDays[0] ?? 30);
   const [postalCode, setPostalCode] = useState("");
   const [city, setCity] = useState("");
   const needs = new Set(connection.missing);
@@ -176,11 +187,12 @@ function MissingSetup({ connection, busy, run, onDone }: {
     if (needs.has("FULFILLMENT_POLICY") && !services) {
       const list = (await api.ebayShippingServices()).services;
       setServices(list);
-      setService(list.find((s) => /lettre.*suivi|tracked letter/i.test(s.description))?.code ?? list[0]?.code ?? "");
+      setService(list.find((s) => /lettre.*suivi|tracked letter|standard envelope/i.test(s.description))?.code ?? list[0]?.code ?? "");
     }
   });
   const create = () => run(async () => {
-    const cents = parseMoney(cost);
+    // Les frais de port d'une règle eBay sont dans la devise du site.
+    const cents = parseAmount(cost, site.currency);
     if (cents === null) throw new Error(t("Frais de port invalides."));
     onDone(await api.createEbayDefaults({ shippingServiceCode: service || "-", shippingCostCents: cents, handlingDays, returnDays, postalCode, city }));
     setOpen(false);
@@ -205,7 +217,7 @@ function MissingSetup({ connection, busy, run, onDone }: {
                 </Select>
               </Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label={inCurrency(t("Frais de port"))}><Input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
+                <Field label={`${t("Frais de port")} (${currencySymbol(site.currency, intlLocale())})`}><Input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
                 <Field label={t("Délai d'expédition (jours)")}>
                   <Select value={handlingDays} onChange={(e) => setHandlingDays(Number(e.target.value))}>
                     {[1, 2, 3, 4, 5].map((d) => <option key={d} value={d}>{d}</option>)}
@@ -215,9 +227,11 @@ function MissingSetup({ connection, busy, run, onDone }: {
             </>
           )}
           {needs.has("RETURN_POLICY") && (
-            <Field label={t("Retours acceptés")} hint={t("14 jours au minimum pour un vendeur professionnel dans l'Union européenne. Frais de retour à la charge de l'acheteur.")}>
-              <Select value={returnDays} onChange={(e) => setReturnDays(Number(e.target.value) as 14 | 30 | 60)}>
-                {[14, 30, 60].map((d) => <option key={d} value={d}>{t("{n} jours", { n: d })}</option>)}
+            <Field label={t("Retours acceptés")} hint={site.returnDays.includes(14)
+              ? t("14 jours au minimum pour un vendeur professionnel dans l'Union européenne. Frais de retour à la charge de l'acheteur.")
+              : t("Frais de retour à la charge de l'acheteur.")}>
+              <Select value={returnDays} onChange={(e) => setReturnDays(Number(e.target.value) as 14 | 30 | 60)} data-testid="ebay-return-days">
+                {site.returnDays.map((d) => <option key={d} value={d}>{t("{n} jours", { n: d })}</option>)}
               </Select>
             </Field>
           )}

@@ -151,7 +151,20 @@ export interface EbayConnection {
   settings: EbaySettings;
   /** Ce qui manque pour publier : FULFILLMENT_POLICY, PAYMENT_POLICY, RETURN_POLICY, LOCATION. */
   missing: string[];
-  marketplaces: { id: EbaySettings["marketplaceId"]; label: string }[];
+  /** Sites proposés au compte, chacun avec la devise de ses prix (#221). */
+  marketplaces: { id: EbaySettings["marketplaceId"]; label: string; currency: string }[];
+  /** Le site choisi : sa devise et les délais de retour qu'il admet. */
+  site: { label: string; currency: string; returnDays: (14 | 30 | 60)[] };
+  /** Devise du compte ; `currencyMismatch` quand le site vend dans une autre : rien ne peut y être publié. */
+  currency: string;
+  currencyMismatch: boolean;
+}
+/** Frais de départ par statut du vendeur, pour le site eBay du compte (#221). */
+export interface FeePresets {
+  site: { id: string; label: string; country: string };
+  /** Les frais du site lui-même ; sinon ceux d'eBay.fr, à l'échelle de la devise du compte. */
+  own: boolean;
+  presets: Record<PricingSettings["sellerStatus"], Pick<PricingSettings, "feeBasisPoints" | "feePerSaleCents" | "feePerListingCents">>;
 }
 export interface EbayDefaultsInput {
   shippingServiceCode: string;

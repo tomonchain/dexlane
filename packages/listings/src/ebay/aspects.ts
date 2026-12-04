@@ -48,9 +48,10 @@ type Source = {
   /** Valeurs candidates, de la plus souhaitable à la moins ; la première sert quand le texte est libre. */
   values: (d: CardDetails, lang: Lang) => string[];
 };
-type Lang = "fr" | "de" | "it" | "es";
+type Lang = "fr" | "de" | "it" | "es" | "en";
+const LANGS: readonly Lang[] = ["fr", "de", "it", "es", "en"];
 
-const LANGUAGE_NAMES: Record<string, Record<Lang, string> & { en: string }> = {
+const LANGUAGE_NAMES: Record<string, Record<Lang, string>> = {
   fr: { fr: "Français", de: "Französisch", it: "Francese", es: "Francés", en: "French" },
   en: { fr: "Anglais", de: "Englisch", it: "Inglese", es: "Inglés", en: "English" },
   de: { fr: "Allemand", de: "Deutsch", it: "Tedesco", es: "Alemán", en: "German" },
@@ -58,6 +59,9 @@ const LANGUAGE_NAMES: Record<string, Record<Lang, string> & { en: string }> = {
   es: { fr: "Espagnol", de: "Spanisch", it: "Spagnolo", es: "Español", en: "Spanish" },
   pt: { fr: "Portugais", de: "Portugiesisch", it: "Portoghese", es: "Portugués", en: "Portuguese" },
   ja: { fr: "Japonais", de: "Japanisch", it: "Giapponese", es: "Japonés", en: "Japanese" },
+  ko: { fr: "Coréen", de: "Koreanisch", it: "Coreano", es: "Coreano", en: "Korean" },
+  "zh-tw": { fr: "Chinois", de: "Chinesisch", it: "Cinese", es: "Chino", en: "Chinese" },
+  "zh-cn": { fr: "Chinois", de: "Chinesisch", it: "Cinese", es: "Chino", en: "Chinese" },
 };
 
 const FINISHES: Record<string, string[]> = {
@@ -88,8 +92,8 @@ const SOURCES: Source[] = [
   { names: ["numero de certification", "certification number", "zertifizierungsnummer", "numero di certificazione", "numero de certificacion"], values: (d) => (d.certNumber ? [d.certNumber] : []) },
 ];
 
-const YES: Record<Lang, string[]> = { fr: ["Oui", "Yes"], de: ["Ja", "Yes"], it: ["Sì", "Yes"], es: ["Sí", "Yes"] };
-const NO: Record<Lang, string[]> = { fr: ["Non", "No"], de: ["Nein", "No"], it: ["No"], es: ["No"] };
+const YES: Record<Lang, string[]> = { fr: ["Oui", "Yes"], de: ["Ja", "Yes"], it: ["Sì", "Yes"], es: ["Sí", "Yes"], en: ["Yes"] };
+const NO: Record<Lang, string[]> = { fr: ["Non", "No"], de: ["Nein", "No"], it: ["No"], es: ["No"], en: ["No"] };
 
 const sourceOf = (aspectName: string) => SOURCES.find((s) => s.names.includes(normalize(aspectName)));
 
@@ -131,7 +135,8 @@ export async function categoryAspects(sql: Db, client: EbayClient, marketplaceId
  * est laissée vide plutôt que fausse.
  */
 export function buildAspects(aspects: CategoryAspect[], details: CardDetails, marketplaceId: EbayMarketplaceId): Record<string, string[]> {
-  const lang = EBAY_MARKETPLACES[marketplaceId].language.slice(0, 2) as Lang;
+  // La langue du site : l'anglais pour eBay.com, eBay.co.uk, eBay.ca et eBay.com.au (#221).
+  const lang = LANGS.find((l) => l === EBAY_MARKETPLACES[marketplaceId].language.slice(0, 2)) ?? "en";
   const out: Record<string, string[]> = {};
   for (const aspect of aspects) {
     const source = sourceOf(aspect.name);

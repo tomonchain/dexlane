@@ -3,6 +3,7 @@
 import { BellRing, ChartLine, Check, ExternalLink, FlaskConical, Plus, RefreshCw, Search, Star, TrendingDown, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { cardmarketSearchUrl, ebaySearchUrl } from "@/lib/shops";
 import { toast } from "sonner";
 import { Beta, BetaBadge, useBetaAccess, useBetaFeature } from "@/components/beta";
 import { EbayDealsSettings, EbayWatchPanel } from "@/components/buying/ebay-deals";
@@ -46,8 +47,8 @@ const MIN_DISCOUNTS = [20, 25, 35, 50];
 function shopLinks(card: Card) {
   const query = `${card.name} ${card.localNumber}`;
   return [
-    { label: "Cardmarket", href: `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(card.name)}` },
-    { label: "eBay", href: `https://www.ebay.fr/sch/i.html?_nkw=${encodeURIComponent(`${query} ${card.setName ?? ""} pokemon`.trim())}` },
+    { label: "Cardmarket", href: cardmarketSearchUrl(card.name) },
+    { label: "eBay", href: ebaySearchUrl(`${query} ${card.setName ?? ""} pokemon`) },
   ];
 }
 
