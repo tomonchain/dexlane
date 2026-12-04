@@ -1,10 +1,10 @@
-import type { Db } from "@dexlane/db";
+import { accountTimezone, type Db } from "@dexlane/db";
 import type { ChannelId } from "./channel-ids";
-import { todayInParis } from "./schedule";
+import { todayIn } from "@dexlane/shared";
 
 /** Ce qui s'est passé récemment : ventes jour par jour, dernières ventes, dernières mises en ligne. */
 export interface Activity {
-  /** Les 30 derniers jours (calendrier de Paris), du plus ancien à aujourd'hui, jours sans vente compris. */
+  /** Les 30 derniers jours (calendrier du compte, dans son fuseau), du plus ancien à aujourd'hui, jours sans vente compris. */
   days: { day: string; orders: number; grossCents: number }[];
   /** Sur ces 30 jours : ventes enregistrées hors annulations, frais de port facturés compris. */
   totals: { orders: number; grossCents: number };
@@ -45,13 +45,14 @@ export interface Activity {
  * une vente annulée ne compte pas. Une annonce compte à sa mise en ligne, tant qu'elle n'est pas retirée.
  */
 export async function getActivity(sql: Db, opts: { today?: string; limit?: number } = {}): Promise<Activity> {
-  const today = opts.today ?? todayInParis();
+  const timezone = await accountTimezone(sql);
+  const today = opts.today ?? todayIn(timezone);
   const limit = Math.min(Math.max(opts.limit ?? 6, 1), 20);
   const [days, sales, listings] = await Promise.all([
     sql<Activity["days"]>`
       select to_char(d.day, 'YYYY-MM-DD') as day, count(o.id)::int as orders, coalesce(sum(o.gross_cents), 0)::int as gross_cents
         from generate_series(${today}::date - 29, ${today}::date, interval '1 day') as d(day)
-        left join orders o on (o.ordered_at at time zone 'Europe/Paris')::date = d.day::date and o.fulfillment_status <> 'CANCELLED'
+        left join orders o on (o.ordered_at at time zone ${timezone})::date = d.day::date and o.fulfillment_status <> 'CANCELLED'
        group by d.day order by d.day`,
     sql<Activity["sales"]>`
       select o.id, o.external_id, o.channel, o.ordered_at, o.gross_cents, o.shipping_address->>'name' as buyer_name, o.fulfillment_status,

@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { DEFAULT_TIMEZONE, todayIn } from "@dexlane/shared";
 import { EDITION } from "../config/edition";
 import { EN } from "./i18n/en";
 
@@ -17,6 +18,8 @@ export const LOCALES: { value: Locale; label: string }[] = [
   { value: "en", label: "English" },
 ];
 export const LOCALE_COOKIE = "dexlane-locale";
+/** Fuseau horaire du compte, tel que le serveur l'a donné à cet appareil (#218) : l'affichage des dates le suit. */
+export const TIMEZONE_COOKIE = "dexlane-tz";
 
 /**
  * Langue en cours. Dans le navigateur, et pendant le rendu serveur des composants client, c'est celle que pose
@@ -26,19 +29,22 @@ export const LOCALE_COOKIE = "dexlane-locale";
  */
 let current: Locale = "fr";
 let currentIntl = "fr-FR";
-const request = cache((): { locale: Locale | null; intl: string | null } => ({ locale: null, intl: null }));
+let currentTimeZone = DEFAULT_TIMEZONE;
+const request = cache((): { locale: Locale | null; intl: string | null; timeZone: string | null } => ({ locale: null, intl: null, timeZone: null }));
 
 export const getLocale = (): Locale => request().locale ?? current;
-/** Pose la langue, et la région de ses formats si elle est connue (`en-US`, `fr-CA`). */
-export function setCurrentLocale(locale: Locale, intl: string = DEFAULT_INTL[locale]) {
+/** Pose la langue, la région de ses formats si elle est connue (`en-US`, `fr-CA`) et le fuseau horaire du compte. */
+export function setCurrentLocale(locale: Locale, intl: string = DEFAULT_INTL[locale], zone: string = DEFAULT_TIMEZONE) {
   current = locale;
   currentIntl = intl;
+  currentTimeZone = zone;
 }
 /** Langue de la requête en cours, pour les composants serveur ; à appeler dans leur layout. */
-export function setRequestLocale(locale: Locale, intl: string = DEFAULT_INTL[locale]) {
+export function setRequestLocale(locale: Locale, intl: string = DEFAULT_INTL[locale], zone: string = DEFAULT_TIMEZONE) {
   const store = request();
   store.locale = locale;
   store.intl = intl;
+  store.timeZone = zone;
 }
 /**
  * Formats de nombres, de montants et de dates quand la région n'est pas connue. L'anglais s'écrit alors à la
@@ -47,6 +53,14 @@ export function setRequestLocale(locale: Locale, intl: string = DEFAULT_INTL[loc
 const DEFAULT_INTL: Record<Locale, string> = { fr: "fr-FR", en: "en-GB" };
 /** Locale des formats de nombres, de montants et de dates. */
 export const intlLocale = () => request().intl ?? currentIntl;
+/**
+ * Fuseau horaire du compte (#218) : les dates et les heures s'affichent dans celui-ci, et « aujourd'hui » est le jour
+ * qu'il est pour la boutique, le même que celui du serveur quand il planifie. Tant que le serveur ne l'a pas donné à
+ * cet appareil, c'est l'heure de Paris.
+ */
+export const timeZone = () => request().timeZone ?? currentTimeZone;
+/** La date du jour pour le compte, « 2026-11-18 ». */
+export const accountToday = () => todayIn(timeZone());
 
 /** Traductions des textes propres à l'édition (`EDITION.en`), quand elle en fournit. */
 const editionTexts: Record<string, string> = (EDITION as { en?: Record<string, string> }).en ?? {};

@@ -1,4 +1,4 @@
-import { intlLocale, t } from "./i18n";
+import { intlLocale, t, timeZone } from "./i18n";
 import type { CandidateVariant, Movement, Position } from "./types";
 
 /** Montant en euros, dans le format de la langue de l'interface (« 12,50 € » ou « €12.50 »). */
@@ -64,7 +64,7 @@ export function positionSubtitle(p: Pick<Position, "card" | "bulk" | "offer">): 
 }
 
 export const formatDateTime = (iso: string) =>
-  new Intl.DateTimeFormat(intlLocale(), { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date(iso));
+  new Intl.DateTimeFormat(intlLocale(), { dateStyle: "short", timeStyle: "short", timeZone: timeZone() }).format(new Date(iso));
 
 /** « 2026-11-18 » → « mer. 18 nov » (« Wed 18 Nov » en anglais) */
 export const dayLabel = (day: string) =>

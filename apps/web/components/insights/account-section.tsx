@@ -8,6 +8,8 @@ import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/c
 import { Field, Select } from "@/components/ui/input";
 import { SwitchRow } from "@/components/ui/switch";
 import { insights, levelLabel, salesToGo, type HomeInsights, type Preferences } from "@/lib/insights";
+import { syncDevice } from "@/components/i18n-provider";
+import { useAccount } from "@/components/plan";
 import { t, tn } from "@/lib/i18n";
 import { ProgressBar } from "./onboarding";
 
@@ -38,12 +40,16 @@ export function AccountInsights() {
     insights.recaps().then((r) => setRecaps(r.recaps.length)).catch(() => undefined);
   }, []);
 
+  const { account } = useAccount();
+
   const save = (change: Partial<Preferences>) => {
     if (!prefs) return;
     setPrefs({ ...prefs, ...change });
     insights.savePreferences(change).then((p) => {
       setPrefs(p);
       void load();
+      // Le fuseau du propriétaire est celui du compte : l'appareil le reprend, et la page se recharge à cette heure-là.
+      if (change.timezone) void syncDevice();
     }).catch((e: Error) => setError(e.message));
   };
 
@@ -79,7 +85,8 @@ export function AccountInsights() {
               <SwitchRow label={t("E-mail du récap mensuel")} description={t("Un e-mail court le 1er du mois, avec le lien vers ton récap.")}
                 checked={prefs.recapEmail} onCheckedChange={(on) => save({ recapEmail: on })} />
             )}
-            <TimezoneField value={prefs.timezone} onChange={(timezone) => save({ timezone })} />
+            <TimezoneField value={prefs.timezone} onChange={(timezone) => save({ timezone })}
+              account={account && !account.isOwner ? account.timezone : null} />
             {error && <Alert variant="destructive">{error}</Alert>}
           </CardContent>
         </Card>
@@ -95,15 +102,19 @@ function timezones(current: string, browser: string): string[] {
 }
 
 /**
- * Le fuseau des statistiques (semaines, mois, périodes) ; celui du propriétaire du compte sert aussi à la régularité et
- * aux récaps. Le navigateur propose le sien quand il diffère.
+ * Le fuseau horaire de l'utilisateur. Celui du propriétaire du compte est celui de la boutique (#218) : mises en ligne
+ * planifiées, activité, dates affichées, régularité et récaps. Celui d'un autre membre (`account` donne alors le fuseau
+ * du compte) ne règle que ses statistiques et l'heure de ses e-mails. Le navigateur propose le sien quand il diffère.
  */
-function TimezoneField({ value, onChange }: { value: string; onChange: (timezone: string) => void }) {
+function TimezoneField({ value, account, onChange }: { value: string; account: string | null; onChange: (timezone: string) => void }) {
   const [browser, setBrowser] = useState(value);
   useEffect(() => setBrowser(Intl.DateTimeFormat().resolvedOptions().timeZone || value), [value]);
   return (
     <div className="grid gap-1.5 py-1">
-      <Field label={t("Fuseau horaire")} hint={t("Les semaines et les mois des statistiques commencent à minuit, dans ce fuseau.")}>
+      <Field label={t("Fuseau horaire")}
+        hint={account
+          ? t("Tes statistiques et l'heure de tes e-mails suivent ce fuseau. Les journées de la boutique (mises en ligne planifiées, dates affichées) suivent celui du propriétaire du compte : {timezone}.", { timezone: account.replace(/_/g, " ") })
+          : t("Les journées de ta boutique commencent à minuit, dans ce fuseau : mises en ligne planifiées, statistiques, dates et heures affichées.")}>
         <Select value={value} onChange={(e) => onChange(e.target.value)} data-testid="timezone">
           {timezones(value, browser).map((tz) => <option key={tz} value={tz}>{tz.replace(/_/g, " ")}</option>)}
         </Select>

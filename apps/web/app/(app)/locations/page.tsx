@@ -14,14 +14,13 @@ import { Modal } from "@/components/ui/modal";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { ApiError, api, createKeyring } from "@/lib/api";
 import { formatEuros, parseEuros } from "@/lib/format";
-import { t, tn } from "@/lib/i18n";
+import { accountToday, t, tn } from "@/lib/i18n";
 import { useStored } from "@/lib/storage";
 import type { AcquisitionLot, Location } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ListSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
 
-const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }); // AAAA-MM-JJ
 const LOCATION_ERRORS: Record<string, string> = {
   INVALID_LOCATION_CODE: "Code invalide : lettres, chiffres et tirets, jusqu'à 5 niveaux séparés par « / » (ex. BOX-03/ROW-12/SLOT-04).",
   LOCATION_HAS_CHILDREN: "Cet emplacement contient des sous-emplacements : supprime-les d'abord.",
@@ -374,7 +373,7 @@ function DescribeLocation({ location, onClose, onSaved }: { location: Location; 
 function NewLot({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const [sourceType, setSourceType] = useState("");
   const [sellerRef, setSellerRef] = useState("");
-  const [purchaseDate, setPurchaseDate] = useState(today);
+  const [purchaseDate, setPurchaseDate] = useState(accountToday);
   const [total, setTotal] = useState("");
   const [shipping, setShipping] = useState("0");
   const [busy, setBusy] = useState(false);

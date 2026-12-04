@@ -1,4 +1,4 @@
-import { withTx, type Db } from "@dexlane/db";
+import { accountTimezone, withTx, type Db } from "@dexlane/db";
 import { getInventorySummary, type InventorySummary } from "@dexlane/inventory";
 import { DomainError } from "@dexlane/shared";
 
@@ -175,8 +175,19 @@ export interface Dashboard {
   topOffers: { offerSku: string; cardName: string; quantity: number; unitCents: number }[];
 }
 
+/**
+ * Les `count` derniers mois du compte, du plus ancien au mois en cours, sous l'alias `m` : `month` (« 2026-11 ») et ses
+ * bornes `start` (incluse) et `stop` (exclue), à minuit dans le fuseau du compte (#218).
+ */
+const accountMonths = (sql: Db, timezone: string, count: number) => sql`(
+  select to_char(g.local, 'YYYY-MM') as month, g.local at time zone ${timezone} as start, (g.local + interval '1 month') at time zone ${timezone} as stop
+    from generate_series(date_trunc('month', now() at time zone ${timezone}) - make_interval(months => ${count - 1}),
+                         date_trunc('month', now() at time zone ${timezone}), interval '1 month') as g(local)
+) m`;
+
 export function getDashboard(sql: Db): Promise<Dashboard> {
   return withTx(sql, async (tx) => {
+    const timezone = await accountTimezone(tx);
     const byCategory = await tx<{ category: string; cards: number; valueCents: string }[]>`
       select o.category::text as category, sum(s.on_hand)::int as cards,
              coalesce(sum(s.on_hand::bigint * coalesce(o.target_price_cents, o.suggested_price_cents)), 0)::text as value_cents
@@ -198,12 +209,12 @@ export function getDashboard(sql: Db): Promise<Dashboard> {
         join lateral (select max(sh.handover_confirmed_at) as shipped_at from shipments sh where sh.order_id = o.id) t on true
        where o.fulfillment_status = 'SHIPPED' and t.shipped_at is not null`;
     const months = await tx<{ month: string; orders: number; cards: number; revenueCents: string; marginCents: string }[]>`
-      select to_char(m.start, 'YYYY-MM') as month, count(s.id)::int as orders, coalesce(sum(s.cards), 0)::int as cards,
+      select m.month, count(s.id)::int as orders, coalesce(sum(s.cards), 0)::int as cards,
              coalesce(sum(s.gross_cents), 0)::text as revenue_cents,
              coalesce(sum(s.gross_cents - s.cost_cents - s.postage_cents - s.supplies_cents), 0)::text as margin_cents
-        from generate_series(date_trunc('month', now()) - interval '5 months', date_trunc('month', now()), interval '1 month') as m(start)
-        left join (${shipped}) s on s.shipped_at >= m.start and s.shipped_at < m.start + interval '1 month'
-       group by m.start order by m.start`;
+        from ${accountMonths(tx, timezone, 6)}
+        left join (${shipped}) s on s.shipped_at >= m.start and s.shipped_at < m.stop
+       group by m.month, m.start order by m.start`;
     const byChannel = await tx<{ channel: string; orders: number; revenueCents: string }[]>`
       select s.channel, count(*)::int as orders, coalesce(sum(s.gross_cents), 0)::text as revenue_cents
         from (${shipped}) s where s.shipped_at >= now() - interval '90 days'
@@ -298,7 +309,7 @@ interface SoldLine {
   orderId: string;
   channel: string;
   orderedAt: Date;
-  /** Jour de la semaine à Paris : 1 = lundi … 7 = dimanche. */
+  /** Jour de la semaine dans le fuseau du compte : 1 = lundi … 7 = dimanche. */
   isoDow: number;
   qty: number;
   unitPriceCents: number;
@@ -353,9 +364,11 @@ const LISTED_CARDS = (sql: Db) => sql`
  */
 export async function salesInsights(sql: Db, opts: { days?: number } = {}): Promise<SalesInsights> {
   const days = Math.min(Math.max(Math.round(opts.days ?? 90), 1), 730);
+  // Le jour de la semaine d'une vente est celui du vendeur, dans le fuseau de son compte (#218).
+  const timezone = await accountTimezone(sql);
   const lines = await sql<SoldLine[]>`
     select o.id as order_id, o.channel, o.ordered_at,
-           extract(isodow from o.ordered_at at time zone 'Europe/Paris')::int as iso_dow,
+           extract(isodow from o.ordered_at at time zone ${timezone})::int as iso_dow,
            ol.qty, ol.unit_price_cents, off.condition::text as condition,
            c.id as catalog_card_id, c.name, c.set_id, coalesce(st.name, c.set_id) as set_name, c.rarity,
            (select coalesce(sum(a.qty::bigint * s.unit_cost_cents), 0)
@@ -379,13 +392,13 @@ export async function salesInsights(sql: Db, opts: { days?: number } = {}): Prom
        and o.ordered_at >= now() - make_interval(days => ${days * 2}) and o.ordered_at < now() - make_interval(days => ${days})`;
   const months = await sql<{ month: string; cards: number; revenueCents: string; listed: number }[]>`
     with listed as (${LISTED_CARDS(sql)})
-    select to_char(m.start, 'YYYY-MM') as month, coalesce(sum(ol.qty), 0)::int as cards,
+    select m.month, coalesce(sum(ol.qty), 0)::int as cards,
            coalesce(sum(ol.qty::bigint * ol.unit_price_cents), 0)::text as revenue_cents,
-           (select coalesce(sum(qty), 0)::int from listed where at >= m.start and at < m.start + interval '1 month') as listed
-      from generate_series(date_trunc('month', now()) - interval '11 months', date_trunc('month', now()), interval '1 month') as m(start)
-      left join orders o on o.fulfillment_status <> 'CANCELLED' and o.ordered_at >= m.start and o.ordered_at < m.start + interval '1 month'
+           (select coalesce(sum(qty), 0)::int from listed where at >= m.start and at < m.stop) as listed
+      from ${accountMonths(sql, timezone, 12)}
+      left join orders o on o.fulfillment_status <> 'CANCELLED' and o.ordered_at >= m.start and o.ordered_at < m.stop
       left join order_lines ol on ol.order_id = o.id
-     group by m.start order by m.start`;
+     group by m.month, m.start, m.stop order by m.start`;
   const [listed] = await sql<{ now: number; before: number }[]>`
     with listed as (${LISTED_CARDS(sql)})
     select coalesce(sum(qty) filter (where at >= now() - make_interval(days => ${days})), 0)::int as now,

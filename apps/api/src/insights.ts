@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { z } from "zod";
-import { withTx, type Db } from "@dexlane/db";
+import { accountTimezone, withTx, type Db } from "@dexlane/db";
 import {
   achievementsSince, applyReprice, bundleDormant, countDormantCards, evaluateProgress, generateDueRecaps, getPreferences, getProgress, getRecap,
   isPeriodId, isRecapPeriod, listDormantCards, listRecaps, markRecapEmailed, onboardingState, previewReprice, progressionConfig, rebuildJournal,
@@ -187,7 +187,7 @@ export function registerInsightsRoutes(app: Hono<Env>, deps: InsightsRoutesDeps)
    * ventes et recalcule niveau, succès et avantages, génère les récaps dus et les annonce par e-mail.
    */
   app.post("/api/insights/daily", async (c) => {
-    const timezone = await accountTimezone(root, sql, c.var.accountId);
+    const timezone = await accountTimezone(sql);
     const rebuilt = await rebuildJournal(sql);
     const progress = await evaluateProgress(sql, { timezone, hooks: deps.perkHooks });
     const recaps = await generateDueRecaps(sql, { timezone });
@@ -222,18 +222,10 @@ export function registerInsightsRoutes(app: Hono<Env>, deps: InsightsRoutesDeps)
   }
 }
 
-/**
- * Le fuseau du compte : celui que son propriétaire (le premier utilisateur inscrit) a choisi, sinon celui par défaut.
- * Il découpe les semaines de régularité et les mois des récaps.
- */
-export async function accountTimezone(root: Db, sql: Db, accountId: string): Promise<string> {
-  const [owner] = await root<{ id: string }[]>`select id from auth_users where "accountId" = ${accountId} order by "createdAt", id limit 1`;
-  return (await getPreferences(sql, owner?.id)).timezone;
-}
-
 /** Réévalue niveau et succès après un changement qui peut en débloquer (publication, vente, stock). */
-export async function evaluateAfterChange(root: Db, sql: Db, accountId: string, hooks: PerkHooks) {
-  const timezone = await accountTimezone(root, sql, accountId);
+export async function evaluateAfterChange(sql: Db, hooks: PerkHooks) {
+  // Le fuseau du compte (celui de son propriétaire) découpe les semaines de régularité et les mois des récaps.
+  const timezone = await accountTimezone(sql);
   return withTx(sql, () => evaluateProgress(sql, { timezone, hooks }));
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { syncSet } from "@dexlane/catalog";
-import { useTestDb } from "@dexlane/db/testing";
+import { setTestTimezone, useTestDb } from "@dexlane/db/testing";
 import { createLocation, recordPhoto } from "@dexlane/inventory";
 import { card, fakeClient } from "../../catalog/test/fixtures";
 import { addItem, createBatch, getBatch, identifyCard, listBatches, listItems, planCards, receiveBatch, receiveReady, setItemBack, updateBatch, updateItem, type CardRecognizer } from "../src";
@@ -58,6 +58,17 @@ describe("a scan batch", () => {
     expect((await scan(batch.id, 1, { name: "Dracaufeu" })).id).toBe(sure.id);
     expect((await listItems(sql, batch.id)).map((i) => i.position)).toEqual([1, 2, 3]);
     expect((await getBatch(sql, batch.id)).counts).toEqual({ items: 3, toReview: 3, received: 0, skipped: 0 });
+  });
+
+  it("is named after the day and time of the account, in its own time zone (#218)", async () => {
+    await createLocation(sql, { code: "BOITE-07" });
+    const dayIn = (timeZone: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone }).format(new Date());
+    // Un fuseau où la date du jour n'est pas celle de Paris : très à l'est l'après-midi (heure de Paris), très à l'ouest le matin.
+    const far = ["Pacific/Kiritimati", "Pacific/Pago_Pago"].find((tz) => dayIn(tz) !== dayIn("Europe/Paris"))!;
+    expect((await createBatch(sql, { location: { code: "BOITE-07" } })).name).toContain(`Lot du ${dayIn("Europe/Paris")}`);
+    await setTestTimezone(sql, far);
+    expect((await createBatch(sql, { location: { code: "BOITE-07" } })).name).toContain(`Lot du ${dayIn(far)}`);
+    expect((await createBatch(sql, { location: { code: "BOITE-07" }, name: "Classeur bleu" })).name).toBe("Classeur bleu");
   });
 
   it("is received in scan order once every card is decided, with photos attached", async () => {

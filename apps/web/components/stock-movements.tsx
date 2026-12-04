@@ -11,7 +11,8 @@ import { SegmentedTabs } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { useCachedState } from "@/lib/cache";
 import { dateFormat, formatNumber, movementLabel } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { todayIn } from "@dexlane/shared";
+import { t, timeZone } from "@/lib/i18n";
 import type { MovementCategory, MovementKind, MovementPage, StockMovement } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -38,17 +39,18 @@ function Actor({ actor }: { actor: string }) {
   return null;
 }
 
-const dayKey = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(iso));
+/** Le jour d'un mouvement, pour le compte (son fuseau horaire). */
+const dayKey = (iso: string) => todayIn(timeZone(), new Date(iso));
 function dayTitle(iso: string): string {
   const key = dayKey(iso);
   const today = dayKey(new Date().toISOString());
   const yesterday = dayKey(new Date(Date.now() - 86_400_000).toISOString());
   if (key === today) return t("Aujourd'hui");
   if (key === yesterday) return t("Hier");
-  const text = dateFormat({ weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" }).format(new Date(iso));
+  const text = dateFormat({ weekday: "long", day: "numeric", month: "long", timeZone: timeZone() }).format(new Date(iso));
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
-const time = () => dateFormat({ hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+const time = () => dateFormat({ hour: "2-digit", minute: "2-digit", timeZone: timeZone() });
 
 function Delta({ m }: { m: StockMovement }) {
   if (m.kind === "MOVE") return <Code className="text-xs text-muted-foreground">→ {m.toLocation}</Code>;
@@ -82,7 +84,7 @@ function MovementRow({ m, compact }: { m: StockMovement; compact?: boolean }) {
           <Delta m={m} />
         </span>
         <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-          <span className="tabular">{compact ? dateFormat({ day: "numeric", month: "short", timeZone: "Europe/Paris" }).format(new Date(m.at)) : time().format(new Date(m.at))}</span>
+          <span className="tabular">{compact ? dateFormat({ day: "numeric", month: "short", timeZone: timeZone() }).format(new Date(m.at)) : time().format(new Date(m.at))}</span>
           {!compact && m.detail && <><span aria-hidden>·</span><span className="truncate">{m.detail}</span></>}
           {m.kind === "MOVE" && m.fromLocation && <><span aria-hidden>·</span><Code>{m.fromLocation} → {m.toLocation}</Code></>}
           {m.actor.startsWith("agent:") && <><span aria-hidden>·</span><Actor actor={m.actor} /></>}

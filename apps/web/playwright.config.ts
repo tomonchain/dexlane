@@ -15,6 +15,9 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${E2E_WEB_PORT}`,
     locale: "fr-FR",
+    // Le fuseau de l'appareil devient celui d'un compte tout juste créé (#218) : celui d'un vendeur français, où que
+    // tourne la suite.
+    timezoneId: "Europe/Paris",
     trace: "off",
     // Sur un poste où Chromium est déjà installé ailleurs (pas de `playwright install` possible), indiquer son chemin.
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : undefined,

@@ -415,8 +415,13 @@ export const rescheduleBody = z.strictObject({ plannedOn: calendarDate });
 
 export const planBodyAccount = z.strictObject({ plan: z.enum(["decouverte", "solo", "pro", "boutique"]) });
 export const packBody = z.strictObject({ packs: z.number().int().min(1).max(20).optional() });
-/** Langue de l'utilisateur : choisie (`locale`), ou celle de l'appareil qui ouvre l'application (`device`). */
-export const localeBody = z.object({ locale: z.enum(["fr", "en"]).optional(), device: z.enum(["fr", "en"]).optional() });
+/**
+ * Langue de l'utilisateur : choisie (`locale`), ou celle de l'appareil qui ouvre l'application (`device`) ; et le
+ * fuseau horaire de cet appareil (`deviceTimezone`), gardé si l'utilisateur n'en a pas encore.
+ */
+export const localeBody = z.object({
+  locale: z.enum(["fr", "en"]).optional(), device: z.enum(["fr", "en"]).optional(), deviceTimezone: z.string().max(64).optional(),
+});
 export const invitationBody = z.strictObject({ email: z.email().max(254) });
 export const invitationId = z.uuid();
 export const acceptInvitationBody = z.strictObject({ token: z.string().trim().min(20).max(200) });

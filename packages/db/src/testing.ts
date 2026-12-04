@@ -47,3 +47,16 @@ export function useTestDb(scope: string): Db {
   afterAll(() => sql.end());
   return sql;
 }
+
+/**
+ * Règle le fuseau horaire du compte d'installation (#218) : celui de son propriétaire, le premier utilisateur inscrit,
+ * créé au besoin.
+ */
+export async function setTestTimezone(sql: Db, timezone: string): Promise<void> {
+  await sql`
+    insert into auth_users (id, name, email, "emailVerified", "accountId", "createdAt")
+    values ('tz-owner', 'Sam', 'tz-owner@example.test', true, owner_account_id()::text, 'epoch') on conflict (id) do nothing`;
+  await sql`
+    insert into user_preferences (user_id, timezone) values ('tz-owner', ${timezone})
+    on conflict (account_id, user_id) do update set timezone = excluded.timezone`;
+}

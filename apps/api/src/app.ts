@@ -409,7 +409,7 @@ export function createApp(deps: AppDeps) {
       // Une publication, une vente ou un rangement peut débloquer un succès : la progression est réévaluée aussitôt
       // (la nuit, la tâche quotidienne rattrape le reste, dont les ventes qui arrivent au bout du délai de confirmation).
       if (c.req.method !== "GET" && c.res.ok && /^\/api\/(orders|inventory|listings|publications|channels|scan-batches|lots)(\/|$)/.test(c.req.path)) {
-        await evaluateAfterChange(root, sql, c.var.accountId, perkHooks).catch(deps.onError ?? console.error);
+        await evaluateAfterChange(sql, perkHooks).catch(deps.onError ?? console.error);
       }
       // Un envoi remis ou un stock corrigé peut faire passer une fourniture sous son seuil : l'alerte part aussitôt.
       if (c.req.method !== "GET" && c.res.ok && /^\/api\/(orders|supplies|channels)(\/|$)/.test(c.req.path)) {

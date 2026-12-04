@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { dateFormat, formatEuros, formatNumber } from "@/lib/format";
-import { intlLocale, t } from "@/lib/i18n";
+import { intlLocale, t, timeZone } from "@/lib/i18n";
 import type { PriceHistory as History } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ChartSkeleton } from "./skeletons";
@@ -24,8 +24,8 @@ const MARGIN = { top: 10, right: 12, bottom: 22, left: 46 };
 /** Largeur de l'infobulle : fixe, pour la garder entière dans un panneau étroit. */
 const TOOLTIP_WIDTH = 216;
 const wholeEuros = () => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-const shortDay = () => dateFormat({ day: "numeric", month: "short", timeZone: "Europe/Paris" });
-const longDay = () => dateFormat({ day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
+const shortDay = () => dateFormat({ day: "numeric", month: "short", timeZone: timeZone() });
+const longDay = () => dateFormat({ day: "numeric", month: "long", year: "numeric", timeZone: timeZone() });
 
 /** Graduations rondes (1, 2 ou 5 × 10ⁿ centimes) couvrant l'étendue des prix, sans forcer l'origine à zéro. */
 function scaleOf(min: number, max: number): { low: number; high: number; ticks: number[] } {

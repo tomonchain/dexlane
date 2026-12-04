@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
 import { dayLabel, formatNumber } from "@/lib/format";
-import { t, tn } from "@/lib/i18n";
+import { accountToday, t, tn } from "@/lib/i18n";
 import type { ChannelState, PublishNowResult, Schedule } from "@/lib/types";
 
 export const PLAN_ERRORS: Record<string, string> = {
@@ -42,7 +42,7 @@ export function publishedToast(r: PublishNowResult) {
 export function SchedulePanel({ schedule, channels, onChanged }: { schedule: Schedule; channels: ChannelState[]; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const label = (id: string) => channels.find((c) => c.id === id)?.label ?? id;
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+  const today = accountToday();
   async function run(action: () => Promise<string | null>) {
     setBusy(true);
     try {

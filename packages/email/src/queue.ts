@@ -118,7 +118,7 @@ async function resolveRecipient(root: Db, row: { accountId: string | null; userI
   if (!address) return null;
   let timeZone = "Europe/Paris";
   if (row.userId && row.accountId) {
-    const [prefs] = await root<{ timezone: string }[]>`select timezone from user_preferences where account_id = ${row.accountId} and user_id = ${row.userId}`;
+    const [prefs] = await root<{ timezone: string | null }[]>`select timezone from user_preferences where account_id = ${row.accountId} and user_id = ${row.userId}`;
     timeZone = safeTimeZone(prefs?.timezone);
   }
   return { address: address.trim().toLowerCase(), timeZone, locale: locale ?? "fr" };

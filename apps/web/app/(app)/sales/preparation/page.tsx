@@ -11,7 +11,7 @@ import { BackLink, EmptyState, PageHeader } from "@/components/ui/misc";
 import { SwitchRow } from "@/components/ui/switch";
 import { api } from "@/lib/api";
 import { dateFormat, formatEuros, variantLabel } from "@/lib/format";
-import { t, tn } from "@/lib/i18n";
+import { t, timeZone, tn } from "@/lib/i18n";
 import { SHIPPING_LABEL } from "@/lib/sales";
 import type { OrderDetail, Seller, ShippingRun, SlipPaper } from "@/lib/types";
 import { PreparationSkeleton } from "@/components/skeletons";
@@ -26,7 +26,7 @@ const PAPERS: Record<SlipPaper, { label: string; width: string; page: string }> 
   A4: { label: "Feuille A4", width: "180mm", page: "size: A4; margin: 15mm" },
 };
 const CHANNEL_LABEL: Record<string, string> = { direct: "Vente directe", ebay: "eBay", cardtrader: "CardTrader" };
-const day = () => dateFormat({ dateStyle: "long", timeZone: "Europe/Paris" });
+const day = () => dateFormat({ dateStyle: "long", timeZone: timeZone() });
 
 const cardLine = (line: OrderDetail["lines"][number]) =>
   [line.card.name, `${line.card.setId.toUpperCase()} ${line.card.localNumber}`, variantLabel({ ...line.card, stamp: "", subtype: "" }), line.card.language.toUpperCase(), line.condition]

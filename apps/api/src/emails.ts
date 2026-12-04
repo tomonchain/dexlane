@@ -254,7 +254,7 @@ export function registerEmailRoutes(app: Hono<Env>, deps: EmailRoutesDeps): void
     if (orders.length > 0) {
       const members = await root<{ id: string }[]>`select id from auth_users where "accountId" = ${accountId} and "emailVerified" order by "createdAt"`;
       for (const member of members) {
-        const [prefs] = await sql<{ timezone: string }[]>`select timezone from user_preferences where user_id = ${member.id}`;
+        const [prefs] = await sql<{ timezone: string | null }[]>`select timezone from user_preferences where user_id = ${member.id}`;
         const timeZone = safeTimeZone(prefs?.timezone);
         const at = localParts(now, timeZone).hour < emailConfig.ordersDigestHour ? localTimeOn(now, timeZone, emailConfig.ordersDigestHour) : now;
         count(await emails.enqueue(sql, {

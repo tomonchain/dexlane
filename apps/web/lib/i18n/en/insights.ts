@@ -239,6 +239,9 @@ export const INSIGHTS: Record<string, string> = {
   // Fuseau horaire (#98)
   "Statistiques et progression": "Statistics and progress",
   "Fuseau horaire": "Time zone",
-  "Les semaines et les mois des statistiques commencent à minuit, dans ce fuseau.": "Statistics weeks and months start at midnight, in this time zone.",
+  "Les journées de ta boutique commencent à minuit, dans ce fuseau : mises en ligne planifiées, statistiques, dates et heures affichées.":
+    "Your shop's days start at midnight, in this time zone: scheduled listings, statistics, dates and times shown.",
+  "Tes statistiques et l'heure de tes e-mails suivent ce fuseau. Les journées de la boutique (mises en ligne planifiées, dates affichées) suivent celui du propriétaire du compte : {timezone}.":
+    "Your statistics and the time of your emails follow this time zone. The shop's days (scheduled listings, dates shown) follow the account owner's: {timezone}.",
   "Utiliser celui de cet appareil ({timezone})": "Use this device's ({timezone})",
 };

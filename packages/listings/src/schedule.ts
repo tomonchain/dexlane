@@ -1,12 +1,15 @@
-import { recordEvent, withTx, type Db } from "@dexlane/db";
+import { accountTimezone, recordEvent, withTx, type Db } from "@dexlane/db";
 import { coverOverage, requireFeature, startPublicationBatch } from "./quota";
-import { DomainError, nextQuotaMonth, quotaMonth } from "@dexlane/shared";
+import { DomainError, nextQuotaMonth, quotaMonth, todayIn } from "@dexlane/shared";
 import { isChannel, type ChannelId } from "./channel-ids";
 import { publishListing, type ChannelAdapters } from "./channels";
 
-/** Date du jour à Paris, « 2026-11-18 » : c'est le calendrier du vendeur qui fait foi, pas celui du serveur. */
-export function todayInParis(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+/**
+ * Date du jour pour le compte, « 2026-11-18 » : c'est le calendrier du vendeur, dans le fuseau de son compte (#218),
+ * qui fait foi, pas celui du serveur.
+ */
+export async function accountToday(sql: Db, now = new Date()): Promise<string> {
+  return todayIn(await accountTimezone(sql), now);
 }
 
 function addDays(day: string, days: number): string {
@@ -41,7 +44,7 @@ export interface PlanResult {
  * une offre déjà en ligne, sans prix ou sans stock vendable est laissée de côté.
  */
 export async function planPublications(sql: Db, input: PlanInput): Promise<PlanResult> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.startOn) || input.startOn < todayInParis()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.startOn) || input.startOn < (await accountToday(sql))) {
     throw new DomainError("INVALID_SCHEDULE", "the first day must be today or later");
   }
   if (!Number.isInteger(input.perDay) || input.perDay < 1 || input.perDay > 500) {
@@ -105,7 +108,7 @@ export async function queuePublications(
     throw new DomainError("INVALID_SCHEDULE", "between 1 and 500 listings a day");
   }
   if (input.offerIds.length > 1) await requireFeature(sql, "bulk", "publication en masse");
-  const today = input.today ?? todayInParis();
+  const today = input.today ?? (await accountToday(sql));
   return withTx(sql, async (tx) => {
     // Une seule file par canal à la fois : deux lots en parallèle ne dépassent pas le rythme du jour.
     await tx`select pg_advisory_xact_lock(hashtext(${`publications:${input.channel}`}))`;
@@ -198,8 +201,9 @@ export async function cancelPublications(sql: Db, filter: { plannedOn?: string; 
  * couvrent ensuite ce qui a dépassé ; sur le forfait gratuit, ce qui dépasse est reporté au premier jour du mois suivant.
  */
 export async function runDuePublications(
-  sql: Db, live: ChannelAdapters, actor: string, today = todayInParis(),
+  sql: Db, live: ChannelAdapters, actor: string, day?: string,
 ): Promise<{ published: number; failed: number; postponed: number; packsAdded: number }> {
+  const today = day ?? (await accountToday(sql));
   const due = await sql<{ id: string; offerId: string; channel: string }[]>`
     select id, offer_id, channel from scheduled_publications
      where status = 'PENDING' and planned_on <= ${today} order by planned_on, rank, id`;
@@ -292,6 +296,7 @@ export interface CalendarDay {
 
 /** Le calendrier des mises en ligne entre deux dates (incluses) : prévues, publiées, en échec, jour par jour. */
 export async function getPublicationCalendar(sql: Db, from: string, to: string): Promise<{ from: string; to: string; days: CalendarDay[] }> {
+  const timezone = await accountTimezone(sql);
   const rows = await sql<{ date: string; kind: "PLANNED" | "PUBLISHED" | "FAILED"; channel: string | null; n: number }[]>`
     select to_char(planned_on, 'YYYY-MM-DD') as date, 'PLANNED' as kind, channel, count(*)::int as n
       from scheduled_publications where status = 'PENDING' and planned_on between ${from} and ${to}
@@ -301,9 +306,9 @@ export async function getPublicationCalendar(sql: Db, from: string, to: string):
       from scheduled_publications where status = 'FAILED' and planned_on between ${from} and ${to}
      group by planned_on
     union all
-    select to_char((created_at at time zone 'Europe/Paris')::date, 'YYYY-MM-DD'), 'PUBLISHED', null, count(*)::int
-      from listings where (created_at at time zone 'Europe/Paris')::date between ${from} and ${to}
-     group by (created_at at time zone 'Europe/Paris')::date`;
+    select to_char(l.day, 'YYYY-MM-DD'), 'PUBLISHED', null, count(*)::int
+      from (select (created_at at time zone ${timezone})::date as day from listings) l where l.day between ${from} and ${to}
+     group by l.day`;
   const days = new Map<string, CalendarDay>();
   const day = (date: string) => days.get(date) ?? (days.set(date, { date, planned: {}, published: 0, failed: 0 }), days.get(date)!);
   for (const r of rows) {
@@ -332,6 +337,7 @@ export interface CalendarEntry {
 
 /** Ce qui est prévu, publié ou en échec un jour donné, carte par carte. */
 export async function getPublicationDay(sql: Db, date: string): Promise<{ date: string; entries: CalendarEntry[] }> {
+  const timezone = await accountTimezone(sql);
   const offer = (alias: string) => sql`
     o.offer_sku, c.name as card_name, set_code(c.set_id, c.language, st.code_override, st.abbreviation) as set_code,
     o.condition::text as condition, coalesce(o.target_price_cents, o.suggested_price_cents) as price_cents,
@@ -349,7 +355,7 @@ export async function getPublicationDay(sql: Db, date: string): Promise<{ date: 
     union all
     select null, l.offer_id, l.channel, 'PUBLISHED', null, x.*
       from listings l, lateral (select ${offer("l")}) x
-     where (l.created_at at time zone 'Europe/Paris')::date = ${date}
+     where (l.created_at at time zone ${timezone})::date = ${date}
        and not exists (select 1 from scheduled_publications sp where sp.listing_id = l.id)
      order by 4, 7`;
   return { date, entries };
@@ -360,7 +366,7 @@ export async function getPublicationDay(sql: Db, date: string): Promise<{ date: 
  * une nouvelle publication en attente est créée au jour choisi.
  */
 export async function reschedulePublication(sql: Db, id: string, plannedOn: string): Promise<void> {
-  if (plannedOn < todayInParis()) throw new DomainError("DATE_IN_PAST", "a publication cannot be planned in the past");
+  if (plannedOn < (await accountToday(sql))) throw new DomainError("DATE_IN_PAST", "a publication cannot be planned in the past");
   await withTx(sql, async (tx) => {
     const [row] = await tx<{ offerId: string; channel: string; status: string }[]>`
       select offer_id, channel, status from scheduled_publications where id = ${id} for update`;

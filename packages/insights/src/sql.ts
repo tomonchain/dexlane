@@ -1,5 +1,5 @@
 import type { Db } from "@dexlane/db";
-import { DomainError } from "@dexlane/shared";
+import { DomainError, isTimezone } from "@dexlane/shared";
 
 /**
  * Une vente qui ne compte pas : commande annulée, remboursée ou retournée (colis revenu), d'après son état ou le
@@ -21,12 +21,8 @@ export const countedOrder = (sql: Db) => sql`(${realOrder(sql)} and not ${voided
 
 /** Le fuseau donné s'il est connu du moteur JavaScript, sinon une erreur (il finit dans du SQL `at time zone`). */
 export function checkTimezone(timezone: string): string {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: timezone });
-    return timezone;
-  } catch {
-    throw new DomainError("INVALID_TIMEZONE", `unknown time zone ${timezone}`);
-  }
+  if (!isTimezone(timezone)) throw new DomainError("INVALID_TIMEZONE", `unknown time zone ${timezone}`);
+  return timezone;
 }
 
 /** Médiane d'une liste de nombres (moyenne des deux du milieu pour un nombre pair) ; null si elle est vide. */
