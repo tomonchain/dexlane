@@ -51,7 +51,7 @@ export async function categoryEnabled(sql: Db, userId: string, category: Categor
  */
 export async function setEmailPreferences(
   sql: Db,
-  input: { accountId: string; userId: string; change: Partial<Record<CategoryId, boolean>>; source: ConsentSource; locale?: Locale | null },
+  input: { accountId: string; userId: string; change: Partial<Record<CategoryId, boolean>>; source: ConsentSource; locale?: string | null },
 ): Promise<EmailPreferences> {
   const current = await getEmailPreferences(sql, input.userId, input.accountId);
   const patch: Record<string, boolean> = {};

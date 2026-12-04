@@ -1,6 +1,6 @@
 /** Traductions anglaises : texte français de l'interface → anglais. */
 export const SETTINGS: Record<string, string> = {
-  "Français ou anglais. Propre à cet appareil ; les annonces gardent leur propre modèle.": "French or English. Specific to this device; listings keep their own template.",
+  "Elle te suit sur tes appareils et décide de la langue de tes e-mails ; les annonces gardent leur propre modèle.": "It follows you across your devices and sets the language of your emails; listings keep their own template.",
 
   // Index des réglages (SECTIONS)
   "Vendre": "Selling",

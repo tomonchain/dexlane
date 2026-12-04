@@ -10,6 +10,9 @@
 export const INTERFACE_LOCALES = [
   { value: "fr", label: "Français", intl: "fr-FR" },
   { value: "en", label: "English", intl: "en-GB" },
+  { value: "de", label: "Deutsch", intl: "de-DE" },
+  { value: "es", label: "Español", intl: "es-ES" },
+  { value: "it", label: "Italiano", intl: "it-IT" },
 ] as const;
 
 export type InterfaceLocale = (typeof INTERFACE_LOCALES)[number]["value"];

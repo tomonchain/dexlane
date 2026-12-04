@@ -417,6 +417,12 @@ describe("language of the user (#217)", () => {
     await sql`update accounts set country = 'US', currency = 'USD' where id = ${u.accountId}`;
     expect((await req("PUT", "/api/account/locale", { body: { device: "fr" }, cookie: u.cookie })).json).toEqual({ locale: "en", timezone: "Europe/Paris", country: "US", currency: "USD" });
     expect((await req("PUT", "/api/account/locale", { body: { locale: "xx" }, cookie: u.cookie })).status).toBeGreaterThanOrEqual(400);
+    // Une langue de l'interface sans textes d'e-mails (#225) : gardée sur le compte, les e-mails partent en anglais.
+    expect((await req("PUT", "/api/account/locale", { body: { locale: "de" }, cookie: u.cookie })).json.locale).toBe("de");
+    expect((await req("GET", "/api/account", { cookie: u.cookie })).json.locale).toBe("de");
+    mails.length = 0;
+    await req("POST", "/api/auth/request-password-reset", { body: { email: u.email, redirectTo: "/reset-password" } });
+    expect(subjects()).toEqual(["Reset your password"]);
     expect((await req("PUT", "/api/account/locale", { body: { locale: "fr" } })).status).toBe(403);
   });
 
