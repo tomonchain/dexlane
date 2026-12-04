@@ -92,6 +92,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
 - Photos prises au téléphone : la carte recadrée garde une marge de fond autour d'elle, ses bords et ses quatre angles
   restent visibles au lieu d'être rognés. Le repérage de la carte tient compte des coins arrondis, d'un doigt posé sur
   un coin et des fonds colorés, pour une carte vraiment à plat (#214).
+- Messages d'erreur dans la langue de l'utilisateur : l'interface traduit chaque erreur de l'API d'après son code, au
+  lieu d'afficher le message du serveur, tantôt en français, tantôt en anglais. Restent tels que l'API les écrit :
+  l'explication d'un refus d'eBay et le détail d'un réglage refusé (site eBay, modèle d'annonce, règles de prix, lot)
+  (#224).
 
 ### Corrigé
 - Relevé des cotes : le nombre de cotes enregistrées était parfois trop bas, voire nul, quand plusieurs cartes

@@ -2087,11 +2087,23 @@ test("langue : l'interface passe en anglais depuis le compte, montants et dates 
   // Montants au format anglais : le symbole avant le nombre, le point décimal.
   await expect(page.getByTestId("stock-totals")).toContainText(/€\d[\d,]*\.\d\d/);
 
+  // Une erreur de l'API se lit dans la langue de l'utilisateur, d'après son code, quel que soit le message du serveur (#224).
+  const failing = async (route: import("@playwright/test").Route) =>
+    route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "CURRENCY_LOCKED", message: "message du serveur, jamais affiché" } }) });
+  await page.route("**/api/stock?*", failing);
+  await page.reload();
+  await expect(page.getByRole("alert").filter({ hasText: "The currency of an account can no longer change once it has prices, costs or sales." })).toBeVisible();
+
   await page.goto("/account");
+  await page.unroute("**/api/stock?*", failing);
   await page.getByTestId("locale-switch").getByRole("radio", { name: "Français" }).click();
   await expect(page.getByRole("heading", { name: "Compte", level: 1 })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await expect.poll(async () => ((await (await page.request.get("/api/account")).json()) as { locale: string }).locale).toBe("fr");
+  await page.route("**/api/stock?*", failing);
+  await page.goto("/stock");
+  await expect(page.getByRole("alert").filter({ hasText: "La devise d'un compte ne change plus une fois qu'il a des prix, des coûts ou des ventes." })).toBeVisible();
+  await page.unroute("**/api/stock?*", failing);
 });
 
 test("photo de profil : envoyée depuis le compte, recadrée au carré, elle remplace l'icône du compte, puis se retire", async ({ page }) => {
