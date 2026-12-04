@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { setTestMarket, useTestDb } from "@dexlane/db/testing";
 import { createLocation, receiveCard } from "@dexlane/inventory";
 import {
-  DEFAULT_SETTINGS, defaultPriceSource, defaultSettings, estimateVariants, getAlertSettings, getPricingSettings, latestQuotes, listOfferPricing,
+  DEFAULT_SETTINGS, FEE_PRESETS, defaultPriceSource, defaultSettings, estimateVariants, feePresets, getAlertSettings, getPricingSettings, latestQuotes, listOfferPricing,
   listPriceMoves, parseEcbRates, priceHistory, priceReference, quoteVariant, referenceQuotes, refreshOfferPricing, refreshPricing, refreshRates,
   saveRates, setPriceSource,
 } from "../src";
@@ -174,5 +174,25 @@ describe("starting rules in the currency of the account (#220)", () => {
     await setTestMarket(sql, "FR", "EUR");
     expect(await getPricingSettings(sql)).toEqual(DEFAULT_SETTINGS);
     expect((await getAlertSettings(sql)).minChangeCents).toBe(100);
+  });
+
+  it("starts from the fees of the eBay site of the country when the account sells in its currency (#221)", async () => {
+    expect(feePresets("FR", "EUR")).toBe(FEE_PRESETS);
+    expect(feePresets("US", "USD")).toEqual({
+      PROFESSIONAL: { feeBasisPoints: 1325, feePerSaleCents: 40, feePerListingCents: 0 }, PRIVATE: { feeBasisPoints: 1325, feePerSaleCents: 40, feePerListingCents: 0 },
+    });
+    expect(feePresets("GB", "GBP")).toMatchObject({ PROFESSIONAL: { feeBasisPoints: 1308, feePerSaleCents: 48 }, PRIVATE: { feeBasisPoints: 0, feePerSaleCents: 0 } });
+    expect(feePresets("CA", "CAD").PROFESSIONAL).toMatchObject({ feeBasisPoints: 1325, feePerSaleCents: 40 });
+    expect(feePresets("AU", "AUD").PROFESSIONAL).toMatchObject({ feeBasisPoints: 1340, feePerSaleCents: 33 });
+    // Un site d'une autre devise que celle du compte, ou sans frais connus : ceux d'eBay.fr, à l'échelle de la devise.
+    expect(feePresets("US", "EUR")).toBe(FEE_PRESETS);
+    expect(feePresets("SE", "SEK").PROFESSIONAL).toEqual({ feeBasisPoints: 1122, feePerSaleCents: 420, feePerListingCents: 0 });
+
+    expect(defaultSettings("USD", "US")).toMatchObject({ sellerStatus: "PROFESSIONAL", feeBasisPoints: 1325, feePerSaleCents: 40, bulkBelowCents: 100 });
+    expect(defaultSettings("USD", "CA")).toMatchObject({ feeBasisPoints: 1122, feePerSaleCents: 42 });
+    await setTestMarket(sql, "GB", "GBP");
+    expect(await getPricingSettings(sql)).toMatchObject({ feeBasisPoints: 1308, feePerSaleCents: 48 });
+    await setTestMarket(sql, "US", "USD");
+    expect(await getPricingSettings(sql)).toMatchObject({ feeBasisPoints: 1325, feePerSaleCents: 40 });
   });
 });

@@ -1,6 +1,6 @@
 import { accountMarket, type Db } from "@dexlane/db";
 import type { CardCondition, ShippingMode } from "@dexlane/inventory";
-import { DEFAULT_CURRENCY, DomainError, amountString, currencyDecimals } from "@dexlane/shared";
+import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, DomainError, amountString, currencyDecimals } from "@dexlane/shared";
 import type { BuyerMessage, ChannelAdapter, ChannelOrder, ChannelOrderUpdate, PublishInput } from "../channels";
 import { describeErrors, type EbayClient, type EbayErrorDetail } from "./api";
 import { buildAspects, categoryAspects, missingAspects } from "./aspects";
@@ -201,6 +201,8 @@ export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
 
     async fetchOrders(since) {
       await ready();
+      // Le pays du vendeur : une adresse de son pays s'écrit sans le nom du pays.
+      const { country: home } = await accountMarket(sql);
       // Les commandes modifiées depuis la dernière synchronisation (avec deux jours de recouvrement : l'import est
       // idempotent) ; la première fois, le dernier mois. Une commande payée après coup est ainsi rattrapée.
       const from = new Date((since?.getTime() ?? Date.now() - 28 * 86_400_000) - 2 * 86_400_000);
@@ -210,7 +212,7 @@ export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
         const page = await client.request<{ orders?: EbayOrder[]; total?: number }>(
           "GET", `/sell/fulfillment/v1/order?filter=${encodeURIComponent(filter)}&limit=200&offset=${offset}`);
         for (const raw of page?.orders ?? []) {
-          const order = toChannelOrder(raw);
+          const order = toChannelOrder(raw, home);
           if (order) orders.push(order);
         }
         if (!page?.orders?.length || offset + 200 >= (page.total ?? 0)) break;
@@ -308,20 +310,27 @@ export interface EbayOrder {
 
 /**
  * Mode d'envoi d'après le service choisi par l'acheteur. Les codes d'eBay nomment le transporteur et le produit
- * (« FR_LaPosteLettreSuivie », « FR_ColiposteColissimo ») : lettre suivie ou non, colis, remise en main propre.
+ * (« FR_LaPosteLettreSuivie », « FR_ColiposteColissimo », « US_eBayStandardEnvelope », « UK_RoyalMailFirstClassStandard »,
+ * « CA_PostLettermail ») : lettre suivie ou non, colis, remise en main propre. Un courrier ordinaire de Royal Mail
+ * (1re ou 2e classe) est une lettre ; « Tracked 24 / 48 » et « Special Delivery » sont des colis suivis.
  */
 export function shippingModeOf(serviceCode: string | undefined): ShippingMode {
   const code = (serviceCode ?? "").toLowerCase();
   if (/pickup|collect|enlevement|main ?propre|abholung/.test(code)) return "HAND_DELIVERY";
-  if (/lettre|letter|ecopli|brief|lettera|carta/.test(code)) return /suivi|suivie|tracked|track|plus|einschreiben|r1|recommande/.test(code) ? "LETTER_TRACKED" : "LETTER_UNTRACKED";
+  if (/lettre|letter|ecopli|brief|lettera|carta|envelope|royalmail(first|second)class|stamp/.test(code)) {
+    return /suivi|suivie|tracked|track|plus|einschreiben|r1|recommande|recorded|signed|registered|standardenvelope/.test(code) ? "LETTER_TRACKED" : "LETTER_UNTRACKED";
+  }
   if (code) return "PARCEL_TRACKED";
   return "LETTER_TRACKED";
 }
 
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 
-/** Commande eBay ramenée à ce dont le stock a besoin ; null si elle n'est pas à préparer. */
-export function toChannelOrder(o: EbayOrder): ChannelOrder | null {
+/**
+ * Commande eBay ramenée à ce dont le stock a besoin ; null si elle n'est pas à préparer. `homeCountry` : le pays du
+ * vendeur, dont le nom n'est pas ajouté à l'adresse d'un acheteur du même pays.
+ */
+export function toChannelOrder(o: EbayOrder, homeCountry: string = DEFAULT_COUNTRY): ChannelOrder | null {
   if (o.orderPaymentStatus !== "PAID") return null;
   if (o.cancelStatus?.cancelState === "CANCELED") return null;
   // Seules les lignes publiées par Dexlane portent une référence d'offre ; une annonce créée à la main sur eBay n'en a pas.
@@ -331,7 +340,7 @@ export function toChannelOrder(o: EbayOrder): ChannelOrder | null {
   if (lines.length === 0) return null;
   const step = o.fulfillmentStartInstructions?.[0]?.shippingStep;
   const a = step?.shipTo?.contactAddress;
-  const country = a?.countryCode && a.countryCode !== "FR" ? (regionNames.of(a.countryCode) ?? a.countryCode).toUpperCase() : null;
+  const country = a?.countryCode && a.countryCode !== homeCountry ? (regionNames.of(a.countryCode) ?? a.countryCode).toUpperCase() : null;
   const addressLines = a
     ? [a.addressLine1, a.addressLine2, [a.postalCode, a.city].filter(Boolean).join(" "), a.stateOrProvince, country].map((x) => x?.trim()).filter((x): x is string => !!x)
     : [];

@@ -66,6 +66,17 @@ async function latestRates(sql: Db, currencies: string[]): Promise<Map<string, {
   return known;
 }
 
+/**
+ * Taux d'une devise à l'autre au dernier relevé : unités de `to` pour une unité de `from` (1 sans conversion) ; null
+ * tant qu'aucun taux n'est connu pour l'une des deux.
+ */
+export async function exchangeRate(sql: Db, from: string, to: string): Promise<number | null> {
+  if (from === to) return 1;
+  const rates = await latestRates(sql, [from, to]);
+  const [a, b] = [rates.get(from), rates.get(to)];
+  return a && b ? b.perEur / a.perEur : null;
+}
+
 // ───────────────────────── Référence du compte ─────────────────────────
 
 /** Comment une source se lit dans la devise du compte. */

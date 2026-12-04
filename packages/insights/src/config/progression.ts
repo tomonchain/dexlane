@@ -37,12 +37,6 @@ export const weeklyStreakTarget = 8;
 export const defaultTimezone = "Europe/Paris";
 
 /**
- * Pays du vendeur, pour le succès « Export », quand le site eBay choisi ne le dit pas. Le site eBay (EBAY_FR, EBAY_DE…)
- * prime.
- */
-export const defaultSellerCountry = "FR";
-
-/**
  * Parrainage : pas encore en place dans Dexlane. Tant qu'il ne l'est pas, ni le récap ni l'image de partage ne
  * proposent de lien `/r/{CODE}`, et les succès de parrainage restent verrouillés.
  */

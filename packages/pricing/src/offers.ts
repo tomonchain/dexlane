@@ -16,7 +16,8 @@ export async function getPricingSettings(sql: Db): Promise<PricingSettings> {
   const { basis: _retired, ...saved } = row?.settings ?? {};
   // Fusion avec les valeurs par défaut, à l'ordre de grandeur de la devise du compte (#220) : une règle ajoutée plus
   // tard n'invalide pas des réglages déjà enregistrés.
-  const defaults = defaultSettings((await accountMarket(sql)).currency);
+  const market = await accountMarket(sql);
+  const defaults = defaultSettings(market.currency, market.country);
   return {
     ...defaults,
     ...saved,

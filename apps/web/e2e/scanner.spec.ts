@@ -1434,6 +1434,14 @@ test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-
   await page.getByLabel("Lettre suivie ($US)").fill("1,29");
   await expect(page.locator("main")).not.toContainText("€");
 
+  // Son site eBay est celui de son pays, eBay.com, et les frais de départ sont ceux de ce site, en dollars (#221).
+  const connection = (await (await page.request.get("/api/channels/ebay/connection")).json()) as { settings: { marketplaceId: string }; site: { currency: string }; currencyMismatch: boolean };
+  expect(connection).toMatchObject({ settings: { marketplaceId: "EBAY_US" }, site: { currency: "USD" }, currencyMismatch: false });
+  await page.goto("/pricing");
+  await page.getByRole("tab", { name: "Règles" }).click();
+  await expect(page.getByTestId("pricing-fees")).toContainText("eBay.com : frais de départ indicatifs pour les cartes à collectionner, 13,25 % du total de la vente et 0,40 $US par commande.");
+  await expect(page.getByTestId("pricing-fees")).not.toContainText("€");
+
   // Une carte entre en stock avec son coût, reçoit son prix : tout se lit en dollars, sans « € » nulle part.
   const { candidates } = (await (await page.request.get("/api/catalog/cards?name=fouinar")).json()) as { candidates: { variants: { id: string }[] }[] };
   await page.request.post("/api/locations", { data: { code: "BOX-USD" } });

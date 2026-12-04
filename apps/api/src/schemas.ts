@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isCountry, isCurrency } from "@dexlane/shared";
 import { CARD_CONDITIONS, CARRIERS, SHIPPING_MODES, SUPPLY_USAGES, type LocationRef } from "@dexlane/inventory";
+import { EBAY_MARKETPLACE_IDS, type EbayMarketplaceId } from "@dexlane/listings";
 import { FEE_PRESETS } from "@dexlane/pricing";
 
 const cents = z.number().int().min(0).max(2_000_000_000);
@@ -235,7 +236,7 @@ export const listingId = z.uuid();
 export const ebayConsentBody = z.strictObject({ state: z.string().min(8).max(200), code: z.string().min(1).max(4000) });
 const policyId = z.string().trim().min(1).max(40).nullable();
 export const ebaySettingsBody = z.strictObject({
-  marketplaceId: z.enum(["EBAY_FR", "EBAY_DE", "EBAY_IT", "EBAY_ES"]).optional(),
+  marketplaceId: z.enum(EBAY_MARKETPLACE_IDS as [EbayMarketplaceId, ...EbayMarketplaceId[]]).optional(),
   categoryId: z.string().regex(/^\d{1,10}$/).optional(),
   fulfillmentPolicyId: policyId.optional(),
   paymentPolicyId: policyId.optional(),

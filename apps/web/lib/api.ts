@@ -1,7 +1,7 @@
 import type {
   AcquisitionLot, Activity, CardPage, CatalogHit, Deal, DealList, EbayDeals, TelemetryInfo, InstanceNotice, InstanceSettings, InstanceSecrets, TopCard, WatchedCard, AlertSettings, AppSettings, Candidate, CardCondition, CatalogSet, ChannelId, Dashboard, SalesInsights, PriceMoves, ChannelMode, ChannelState, EbayAccountOptions, EbayConnection, EbayDefaultsInput, EbaySettings, EbayShippingService, ListingState, CatalogSetDetail, InventoryPage, InventorySummary, ListingOffer, ListingSettings,
   Location, Photo, PositionDetail, Received,
-  OfferPricing, OrderDetail, PriceHistory, OrderList, OrderStage, PricingSettings, ShippingCosts, ShippingRun, ReceivedBulkLot, ScanResult, SellableOffer, SetSyncReport,
+  FeePresets, OfferPricing, OrderDetail, PriceHistory, OrderList, OrderStage, PricingSettings, ShippingCosts, ShippingRun, ReceivedBulkLot, ScanResult, SellableOffer, SetSyncReport,
   AccountMarket, AccountSummary, DataExport, EmailPreferences, Grading, SaleLot, StockSuggestions, SupportRequest, TeamView,
   PlanResult, PublishNowResult, ScanBatch, ScanItem, Schedule, ShippingMode, StockDetail, StockFacets, StockPage, StockStatus, StoredPhoto, VariantQuote, SupplyDetail, SupplyInput, SupplyList, ShippingCostsView, CatalogImportStatus, PublicationCalendar, PublicationDay, AgentToken, Carrier, MovementPage, MovementKind, MovementCategory,
 } from "./types";
@@ -286,6 +286,7 @@ export const api = {
   refundOrder: (orderId: string, reason: string) => request<OrderDetail>("POST", `/orders/${orderId}/refund`, { json: { reason } }),
 
   pricingSettings: () => request<PricingSettings>("GET", "/pricing/settings"),
+  feePresets: () => request<FeePresets>("GET", "/pricing/fee-presets"),
   /** Fournitures d'une vente à l'unité (sleeve, top-loader, enveloppe), comptées dans le prix minimum rentable. */
   saleCost: () => request<{ saleCostCents: number }>("GET", "/pricing/sale-cost"),
   savePricingSettings: (settings: PricingSettings) =>

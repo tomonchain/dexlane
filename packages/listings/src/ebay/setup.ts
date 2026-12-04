@@ -1,16 +1,49 @@
-import type { Db } from "@dexlane/db";
+import { accountMarket, type Db } from "@dexlane/db";
 import { DomainError, amountString } from "@dexlane/shared";
 import type { EbayClient } from "./api";
 
-/** Sites eBay en euros (les prix de Dexlane sont en euros). */
+export interface EbayMarketplace {
+  label: string;
+  /** Langue du site, pour les appels de l'API (`Content-Language`). */
+  language: string;
+  /** Devise des prix du site : un compte y publie quand c'est la sienne (#219). */
+  currency: string;
+  /** Numéro du site dans l'API Trading. */
+  siteId: number;
+  web: string;
+  country: string;
+  /** Délais de retour qu'une règle de retours peut annoncer sur ce site, en jours. */
+  returnDays: readonly (14 | 30 | 60)[];
+}
+
+/**
+ * Sites eBay où Dexlane publie (#221) : ceux où l'état d'une carte se déclare de la même façon (« Non gradée » ou
+ * « Gradée », avec ses descripteurs). Les sites européens admettent 14 jours de retour, le minimum légal d'un
+ * professionnel ; les autres commencent à 30.
+ */
 export const EBAY_MARKETPLACES = {
-  EBAY_FR: { label: "eBay.fr", language: "fr-FR", currency: "EUR", siteId: 71, web: "https://www.ebay.fr", country: "FR" },
-  EBAY_DE: { label: "eBay.de", language: "de-DE", currency: "EUR", siteId: 77, web: "https://www.ebay.de", country: "DE" },
-  EBAY_IT: { label: "eBay.it", language: "it-IT", currency: "EUR", siteId: 101, web: "https://www.ebay.it", country: "IT" },
-  EBAY_ES: { label: "eBay.es", language: "es-ES", currency: "EUR", siteId: 186, web: "https://www.ebay.es", country: "ES" },
-} as const;
+  EBAY_FR: { label: "eBay.fr", language: "fr-FR", currency: "EUR", siteId: 71, web: "https://www.ebay.fr", country: "FR", returnDays: [14, 30, 60] },
+  EBAY_DE: { label: "eBay.de", language: "de-DE", currency: "EUR", siteId: 77, web: "https://www.ebay.de", country: "DE", returnDays: [14, 30, 60] },
+  EBAY_IT: { label: "eBay.it", language: "it-IT", currency: "EUR", siteId: 101, web: "https://www.ebay.it", country: "IT", returnDays: [14, 30, 60] },
+  EBAY_ES: { label: "eBay.es", language: "es-ES", currency: "EUR", siteId: 186, web: "https://www.ebay.es", country: "ES", returnDays: [14, 30, 60] },
+  EBAY_US: { label: "eBay.com", language: "en-US", currency: "USD", siteId: 0, web: "https://www.ebay.com", country: "US", returnDays: [30, 60] },
+  EBAY_GB: { label: "eBay.co.uk", language: "en-GB", currency: "GBP", siteId: 3, web: "https://www.ebay.co.uk", country: "GB", returnDays: [30, 60] },
+  EBAY_CA: { label: "eBay.ca", language: "en-CA", currency: "CAD", siteId: 2, web: "https://www.ebay.ca", country: "CA", returnDays: [30, 60] },
+  EBAY_AU: { label: "eBay.com.au", language: "en-AU", currency: "AUD", siteId: 15, web: "https://www.ebay.com.au", country: "AU", returnDays: [30, 60] },
+} as const satisfies Record<string, EbayMarketplace>;
 export type EbayMarketplaceId = keyof typeof EBAY_MARKETPLACES;
+export const EBAY_MARKETPLACE_IDS = Object.keys(EBAY_MARKETPLACES) as EbayMarketplaceId[];
 export const isEbayMarketplace = (value: string): value is EbayMarketplaceId => value in EBAY_MARKETPLACES;
+
+/**
+ * Le site proposé à un compte qui n'en a pas choisi : celui de son pays, sinon le premier dans sa devise (eBay.com
+ * pour le dollar, eBay.fr pour l'euro), sinon eBay.fr.
+ */
+export function defaultEbayMarketplace(market: { country: string; currency: string }): EbayMarketplaceId {
+  return EBAY_MARKETPLACE_IDS.find((id) => EBAY_MARKETPLACES[id].country === market.country && EBAY_MARKETPLACES[id].currency === market.currency)
+    ?? (["EBAY_FR", "EBAY_US", ...EBAY_MARKETPLACE_IDS] as EbayMarketplaceId[]).find((id) => EBAY_MARKETPLACES[id].currency === market.currency)
+    ?? "EBAY_FR";
+}
 
 /** Catégorie « Cartes à l'unité » des jeux de cartes à collectionner (CCG Individual Cards). */
 export const DEFAULT_CATEGORY_ID = "183454";
@@ -51,10 +84,12 @@ export async function readEbayConfig<T>(sql: Db, key: string): Promise<T | undef
   return (await storedConfig(sql))[key] as T | undefined;
 }
 
+/** Réglages du canal ; tant qu'aucun site n'est choisi, celui du pays et de la devise du compte (#221). */
 export async function getEbaySettings(sql: Db): Promise<EbaySettings> {
   const stored = (await storedConfig(sql)).settings ?? {};
   const settings = { ...DEFAULT_EBAY_SETTINGS, ...stored };
-  return isEbayMarketplace(settings.marketplaceId) ? settings : { ...settings, marketplaceId: DEFAULT_EBAY_SETTINGS.marketplaceId };
+  if (stored.marketplaceId && isEbayMarketplace(stored.marketplaceId)) return settings;
+  return { ...settings, marketplaceId: defaultEbayMarketplace(await accountMarket(sql)) };
 }
 
 export async function saveEbaySettings(sql: Db, change: Partial<EbaySettings>, actor: string): Promise<EbaySettings> {
@@ -160,17 +195,27 @@ const decodeXml = (s: string) =>
 
 export interface EbayDefaultsInput {
   shippingServiceCode: string;
-  /** Frais de port facturés à l'acheteur, en centimes (0 : livraison gratuite). */
+  /** Frais de port facturés à l'acheteur, en unités mineures de la devise du site (0 : livraison gratuite). */
   shippingCostCents: number;
   /** Délai de préparation annoncé, en jours ouvrés. */
   handlingDays: number;
-  /** Délai de rétractation accordé, en jours (14 au minimum pour un vendeur professionnel dans l'UE). */
+  /** Délai de retour accordé, en jours, parmi ceux du site (14 au minimum pour un vendeur professionnel dans l'UE). */
   returnDays: 14 | 30 | 60;
   postalCode: string;
   city: string;
 }
 
-const NAMES = { fulfillment: "Dexlane – Envoi", payment: "Dexlane – Paiement", returns: "Dexlane – Retours" } as const;
+type PolicyNames = { fulfillment: string; payment: string; returns: string };
+/** Noms des règles créées par Dexlane, dans la langue du site : le vendeur les retrouve ainsi dans son compte eBay. */
+const POLICY_NAMES: Record<string, PolicyNames> = {
+  fr: { fulfillment: "Dexlane – Envoi", payment: "Dexlane – Paiement", returns: "Dexlane – Retours" },
+  en: { fulfillment: "Dexlane – Shipping", payment: "Dexlane – Payment", returns: "Dexlane – Returns" },
+  de: { fulfillment: "Dexlane – Versand", payment: "Dexlane – Zahlung", returns: "Dexlane – Rücknahme" },
+  it: { fulfillment: "Dexlane – Spedizione", payment: "Dexlane – Pagamento", returns: "Dexlane – Resi" },
+  es: { fulfillment: "Dexlane – Envío", payment: "Dexlane – Pago", returns: "Dexlane – Devoluciones" },
+};
+export const ebayPolicyNames = (marketplaceId: EbayMarketplaceId): PolicyNames =>
+  POLICY_NAMES[EBAY_MARKETPLACES[marketplaceId].language.slice(0, 2)] ?? POLICY_NAMES.en!;
 const ALL_CATEGORIES = [{ name: "ALL_EXCLUDING_MOTORS_VEHICLES" }];
 
 /**
@@ -185,20 +230,24 @@ export async function createEbayDefaults(sql: Db, client: EbayClient, input: Eba
   if (!Number.isInteger(input.handlingDays) || input.handlingDays < 1 || input.handlingDays > 10) {
     throw new DomainError("INVALID_EBAY_SETTINGS", "le délai de préparation doit être compris entre 1 et 10 jours");
   }
-  if (![14, 30, 60].includes(input.returnDays)) throw new DomainError("INVALID_EBAY_SETTINGS", "délai de retour invalide");
-
   const settings = await getEbaySettings(sql);
-  const market = EBAY_MARKETPLACES[settings.marketplaceId];
+  const market: EbayMarketplace = EBAY_MARKETPLACES[settings.marketplaceId];
+  if (!market.returnDays.includes(input.returnDays)) {
+    throw new DomainError("INVALID_EBAY_SETTINGS", `délai de retour invalide sur ${market.label} : ${market.returnDays.join(", ")} jours`, { returnDays: market.returnDays });
+  }
+  const NAMES = ebayPolicyNames(settings.marketplaceId);
+  // Avant #221, les règles portaient leur nom français sur tous les sites : une règle déjà créée ainsi est reprise.
+  const LEGACY = POLICY_NAMES.fr!;
   if (!(await policiesEnabled(client))) {
     await client.request("POST", "/sell/account/v1/program/opt_in", { body: { programType: SELLING_POLICIES } });
   }
   const options = await ebayAccountOptions(client, settings).catch(() => null);
-  const named = (list: EbayChoice[] | undefined, name: string) => list?.find((p) => p.name === name)?.id ?? null;
+  const named = (list: EbayChoice[] | undefined, ...names: string[]) => names.map((name) => list?.find((p) => p.name === name)?.id).find(Boolean) ?? null;
   const money = (cents: number) => ({ value: amountString(cents, market.currency), currency: market.currency });
   const change: Partial<EbaySettings> = {};
 
   if (!settings.fulfillmentPolicyId) {
-    change.fulfillmentPolicyId = named(options?.fulfillmentPolicies, NAMES.fulfillment) ?? (await client.request<{ fulfillmentPolicyId: string }>(
+    change.fulfillmentPolicyId = named(options?.fulfillmentPolicies, NAMES.fulfillment, LEGACY.fulfillment) ?? (await client.request<{ fulfillmentPolicyId: string }>(
       "POST", "/sell/account/v1/fulfillment_policy", {
         body: {
           name: NAMES.fulfillment, marketplaceId: settings.marketplaceId, categoryTypes: ALL_CATEGORIES,
@@ -214,13 +263,13 @@ export async function createEbayDefaults(sql: Db, client: EbayClient, input: Eba
       })).fulfillmentPolicyId;
   }
   if (!settings.paymentPolicyId) {
-    change.paymentPolicyId = named(options?.paymentPolicies, NAMES.payment) ?? (await client.request<{ paymentPolicyId: string }>(
+    change.paymentPolicyId = named(options?.paymentPolicies, NAMES.payment, LEGACY.payment) ?? (await client.request<{ paymentPolicyId: string }>(
       "POST", "/sell/account/v1/payment_policy", {
         body: { name: NAMES.payment, marketplaceId: settings.marketplaceId, categoryTypes: ALL_CATEGORIES, immediatePay: true },
       })).paymentPolicyId;
   }
   if (!settings.returnPolicyId) {
-    change.returnPolicyId = named(options?.returnPolicies, NAMES.returns) ?? (await client.request<{ returnPolicyId: string }>(
+    change.returnPolicyId = named(options?.returnPolicies, NAMES.returns, LEGACY.returns) ?? (await client.request<{ returnPolicyId: string }>(
       "POST", "/sell/account/v1/return_policy", {
         body: {
           name: NAMES.returns, marketplaceId: settings.marketplaceId, categoryTypes: ALL_CATEGORIES,
@@ -237,7 +286,8 @@ export async function createEbayDefaults(sql: Db, client: EbayClient, input: Eba
       await client.request("POST", `/sell/inventory/v1/location/${DEXLANE_LOCATION_KEY}`, {
         body: {
           name: "Dexlane", merchantLocationStatus: "ENABLED", locationTypes: ["WAREHOUSE"],
-          location: { address: { postalCode, city, country: market.country } },
+          // Les cartes partent de chez le vendeur, quel que soit le site où il vend.
+          location: { address: { postalCode, city, country: (await accountMarket(sql)).country } },
         },
       });
     }

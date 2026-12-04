@@ -4,6 +4,7 @@ import { CircleSlash, ExternalLink, PackageOpen, Star } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { cardmarketSearchUrl, ebaySearchUrl } from "@/lib/shops";
 import { toast } from "sonner";
 import { Beta } from "@/components/beta";
 import { OfferPhotos } from "@/components/offer-photos";
@@ -225,10 +226,10 @@ export default function CardDetailPage() {
             </p>
             <p className="flex flex-wrap gap-1">
               <Button asChild variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
-                <a href={`https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(card.name)}`} target="_blank" rel="noopener noreferrer">Cardmarket <ExternalLink className="size-3" /></a>
+                <a href={cardmarketSearchUrl(card.name)} target="_blank" rel="noopener noreferrer">Cardmarket <ExternalLink className="size-3" /></a>
               </Button>
               <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
-                <a href={`https://www.ebay.fr/sch/i.html?_nkw=${encodeURIComponent(`${query} ${card.setName ?? ""} pokemon`.trim())}`} target="_blank" rel="noopener noreferrer">eBay <ExternalLink className="size-3" /></a>
+                <a href={ebaySearchUrl(`${query} ${card.setName ?? ""} pokemon`)} target="_blank" rel="noopener noreferrer">eBay <ExternalLink className="size-3" /></a>
               </Button>
             </p>
           </div>

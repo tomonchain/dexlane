@@ -1,7 +1,6 @@
-import { withTx, type Db } from "@dexlane/db";
-import { EBAY_MARKETPLACES, getEbaySettings } from "@dexlane/listings";
+import { accountMarket, withTx, type Db } from "@dexlane/db";
 import {
-  achievements as ACHIEVEMENTS, defaultSellerCountry, levelPerks, levelThresholds, saleConfirmationDays, type AchievementCondition, type AchievementDef, type LevelPerk,
+  achievements as ACHIEVEMENTS, levelPerks, levelThresholds, saleConfirmationDays, type AchievementCondition, type AchievementDef, type LevelPerk,
 } from "./config/progression";
 import { onboardingState } from "./onboarding";
 import { countedOrder } from "./sql";
@@ -93,8 +92,8 @@ export interface ProgressFacts {
 
 export async function progressFacts(sql: Db, timezone: string): Promise<ProgressFacts> {
   const onboarding = await onboardingState(sql);
-  const ebay = await getEbaySettings(sql);
-  const sellerCountry = EBAY_MARKETPLACES[ebay.marketplaceId]?.country ?? defaultSellerCountry;
+  // Une vente « à l'export » part vers un autre pays que celui du compte (#219), quel que soit le site eBay (#221).
+  const sellerCountry = (await accountMarket(sql)).country;
   const [f] = await sql<Omit<ProgressFacts, "onboardingComplete" | "flawlessDays" | "publishBurst">[]>`
     select (select count(*)::int from account_events where type = 'listing_published') as listings_published,
            (select coalesce(sum(on_hand), 0)::int from stock_items where kind <> 'BULK' and lifecycle <> 'ARCHIVED' and on_hand > 0) as in_stock_cards,

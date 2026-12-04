@@ -61,7 +61,7 @@ interface Member { id: string; email: string; name: string; createdAt: Date }
 
 /** Les utilisateurs du compte, le premier inscrit (le propriétaire) en tête. */
 /** Une autre devise que l'euro, une autre source de cotes que Cardmarket : en test (accès anticipé, #97) jusqu'à #236. */
-const CURRENCIES_FEATURE = "currencies";
+export const CURRENCIES_FEATURE = "currencies";
 
 const membersOf = (root: Db, accountId: string) =>
   root<Member[]>`select id, email, name, "createdAt" as created_at from auth_users where "accountId" = ${accountId} order by "createdAt", id`;

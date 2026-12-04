@@ -37,6 +37,16 @@ Retiré), avec le numéro de l'issue qu'il traite.
   fourchettes du stock sont à l'échelle de la devise. Dans Achats, chaque cote reste dans sa devise (Cardmarket en
   euros, TCGplayer en dollars, une annonce eBay dans celle de son site). L'installation lit une fois par jour le
   fichier public des taux de la BCE (`www.ecb.europa.eu`). Rien ne change pour un compte en euros (#220).
+- eBay hors zone euro, avec le même accès anticipé : eBay.com, eBay.co.uk, eBay.ca et eBay.com.au s'ajoutent aux sites
+  en euros dans Réglages › Canaux de vente, chacun avec sa devise. Le site proposé d'office est celui du pays et de la
+  devise du compte (eBay.com pour un compte américain en dollars) ; un site dans une autre devise que celle du compte
+  est signalé, et on n'y publie pas. Les règles de vente créées par Dexlane portent un nom dans la langue du site,
+  avec les durées de retour qu'il accepte (30 ou 60 jours hors d'Europe) et le pays du compte comme lieu d'expédition ;
+  les caractéristiques d'une annonce sont remplies en anglais sur ces sites. Les frais de vente de départ des règles de
+  prix sont ceux du site, à titre indicatif (à vérifier sur la page des frais d'eBay). Les bonnes affaires eBay
+  comparent chaque annonce au prix de référence du compte, converti dans la devise du site. Les liens de recherche
+  eBay et Cardmarket ouvrent le site du pays du compte et la langue de l'interface. Rien ne change pour un compte en
+  euros (#221).
 - Fuseau horaire du compte : les journées de la boutique se comptent dans le fuseau de son propriétaire, plus à l'heure
   de Paris. Mises en ligne planifiées (« aujourd'hui », « demain », le calendrier), activité par jour, jour de la
   semaine et mois des ventes, nom des lots de scan et dates affichées le suivent. Un nouveau compte prend le fuseau de

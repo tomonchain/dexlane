@@ -336,6 +336,11 @@ export const SETTINGS: Record<string, string> = {
   "Délai d'expédition (jours)": "Handling time (days)",
   "Retours acceptés": "Returns accepted",
   "14 jours au minimum pour un vendeur professionnel dans l'Union européenne. Frais de retour à la charge de l'acheteur.": "At least 14 days for a business seller in the European Union. Return shipping paid by the buyer.",
+  "Frais de retour à la charge de l'acheteur.": "The buyer pays for return shipping.",
+  "Le site où tes annonces paraissent. Chaque site vend dans sa devise et a ses propres règles de vente.":
+    "The site your listings appear on. Each site sells in its own currency and has its own business policies.",
+  "{site} vend en {siteCurrency}, tes prix sont en {currency} : tu ne peux pas y publier. Choisis un site dans ta devise, ou règle le pays et la devise du compte dans Réglages › Boutique et documents avant ton premier prix.":
+    "{site} sells in {siteCurrency} and your prices are in {currency}: you cannot publish there. Pick a site in your currency, or set the country and currency of the account in Settings › Shop and documents before your first price.",
   "Code postal": "Postcode",
   "Ville d'expédition": "Ships from (city)",
   "Créer sur eBay": "Create on eBay",

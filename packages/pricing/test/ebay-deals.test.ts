@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { useTestDb } from "@dexlane/db/testing";
+import { setTestMarket, useTestDb } from "@dexlane/db/testing";
 import { DomainError } from "@dexlane/shared";
 import {
   DEFAULT_SETTINGS, dealThresholds, judgeListing, claimNewDeals, listEbayDeals, savePricingSettings, scanEbayDeals, titleHasNumber,
-  updateEbayWatch, watchCard, type DealSource,
+  saveRates, updateEbayWatch, watchCard, type DealSource,
 } from "../src";
 
 /* Scanner de bonnes affaires eBay sur les cartes suivies (#128). */
@@ -206,3 +206,42 @@ describe("scan", () => {
     await expect(scanEbayDeals(sql, source, { defaultDiscount: 20, watchedId: c.id })).rejects.toMatchObject({ code: "EBAY_UNAVAILABLE" });
   });
 });
+
+describe("scan of a site in another currency (#221)", () => {
+  const dollars = (listings: (Listing & Detail)[]) => {
+    const fake = fakeSource(listings.map((l) => ({ ...l, currency: "USD" })));
+    return { ...fake, source: { ...fake.source, currency: "USD" } as DealSource };
+  };
+
+  it("compares a listing in dollars with the sale price of a euro account, converted at the last known rate", async () => {
+    const card = await watched("Dracaufeu", { week: 10000, month: 10000 });
+    const { source, calls } = dollars([
+      listing("deal", `Charizard ${card.number}/102 holo`, 8800, "NM"), // 90 $ port compris pour 125 $ : −28 %
+      listing("fair", `Charizard ${card.number}/102`, 9900, "NM"), // 101 $ pour 125 $ : −19 %
+    ]);
+    // Sans taux connu, rien à comparer : la carte attend le prochain relevé des taux.
+    expect(await scanEbayDeals(sql, source, { defaultDiscount: 20 })).toMatchObject({ cards: 1, searched: 0, skipped: { NO_RATE: 1 } });
+    expect(calls.search).toEqual([]);
+
+    await saveRates(sql, { day: "2026-12-03", rates: { USD: 1.25 } });
+    const scan = await scanEbayDeals(sql, source, { defaultDiscount: 20, watchedId: card.id });
+    // 100 € se vendent 125 $ : la recherche va jusqu'à 100 $ (−20 %).
+    expect(calls.search).toEqual([{ keywords: `Dracaufeu ${card.number}`, maxCents: 10000 }]);
+    expect(scan.newDeals).toMatchObject([{ itemId: "deal", totalCents: 9000, currency: "USD", thresholdCents: 12500, discountPercent: 28 }]);
+    expect((await listEbayDeals(sql))[0]!.deals).toMatchObject([{ itemId: "deal", currency: "USD", totalCents: 9000, thresholdCents: 12500 }]);
+  });
+
+  it("compares directly when the account sells in the currency of the site, from its own price source", async () => {
+    await setTestMarket(sql, "US", "USD");
+    const card = await watched("Pikachu", {}, "en");
+    const [w] = await sql<{ variantId: string }[]>`select variant_id from watched_cards where id = ${card.id}`;
+    await sql`
+      insert into price_snapshots (variant_id, source, quote_type, currency, amount_cents, observed_at)
+      values (${w!.variantId}, 'tcgplayer_via_tcgdex', 'MARKET', 'USD', 6000, now() - interval '1 day')`;
+    const { source, calls } = dollars([listing("deal", `Pikachu ${card.number}/102`, 4000, "NM", { language: "en" })]);
+    const scan = await scanEbayDeals(sql, source, { defaultDiscount: 20 });
+    expect(calls.search).toEqual([{ keywords: `Pikachu ${card.number}`, maxCents: 4800 }]);
+    expect(scan.newDeals).toMatchObject([{ itemId: "deal", totalCents: 4200, currency: "USD", thresholdCents: 6000, discountPercent: 30 }]);
+  });
+});
+

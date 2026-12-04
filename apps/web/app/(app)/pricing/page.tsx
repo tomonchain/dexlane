@@ -15,10 +15,11 @@ import { StrategyPicker } from "@/components/strategy-picker";
 import { Pagination, SegmentedTabs } from "@/components/ui/tabs";
 import { Choice, ChoiceGroup } from "@/components/ui/toggle-group";
 import { ApiError, api } from "@/lib/api";
-import { formatMoney, formatNumber, inCurrency, parseMoney, variantLabel } from "@/lib/format";
-import { t, tn } from "@/lib/i18n";
+import { parseAmount } from "@dexlane/shared";
+import { amountInput, formatMoney, formatNumber, inCurrency, parseMoney, variantLabel } from "@/lib/format";
+import { currency, t, tn } from "@/lib/i18n";
 import { CATEGORY_LABEL, CATEGORY_VARIANT, DECIDABLE_CATEGORIES, FEE_PRESETS, age, moneyInput, minimumSingleCents, quoteLabel, reasonLabel, roundPrice, tierOf, type Category } from "@/lib/pricing";
-import { CONDITIONS, type OfferPricing, type PricingSettings } from "@/lib/types";
+import { CONDITIONS, type FeePresets, type OfferPricing, type PricingSettings } from "@/lib/types";
 import { ListSkeleton } from "@/components/skeletons";
 import { SaveBar } from "@/components/ui/action-bar";
 import { useCachedState } from "@/lib/cache";
@@ -292,13 +293,24 @@ function useSaleCost(): number | null {
   return cents;
 }
 
+/** Frais de départ du site eBay du compte (#221) ; ceux d'eBay.fr tant qu'ils ne sont pas lus. */
+function useFeePresets(): FeePresets {
+  const [presets, setPresets] = useState<FeePresets>({ site: { id: "EBAY_FR", label: "eBay.fr", country: "FR" }, own: false, presets: FEE_PRESETS });
+  useEffect(() => {
+    api.feePresets().then(setPresets).catch(() => undefined);
+  }, []);
+  return presets;
+}
+
+/** Un pourcentage en centièmes, tel que saisi : 1122 → « 11,22 », quelle que soit la devise du compte. */
+const percentInput = (basisPoints: number) => amountInput(basisPoints, "EUR");
+
 /** Valeurs du formulaire des règles, telles que saisies, à partir des réglages enregistrés. */
 const rulesForm = (settings: PricingSettings) => ({
   strategy: settings.strategy,
   fees: {
     sellerStatus: settings.sellerStatus,
-    // Centièmes de pour cent, saisis comme des euros : 1122 → « 11,22 ».
-    percent: moneyInput(settings.feeBasisPoints), perSale: moneyInput(settings.feePerSaleCents), perListing: moneyInput(settings.feePerListingCents),
+    percent: percentInput(settings.feeBasisPoints), perSale: moneyInput(settings.feePerSaleCents), perListing: moneyInput(settings.feePerListingCents),
   },
   numbers: { maxAgeDays: String(settings.maxAgeDays), floorPercent: String(settings.floorPercent), driftPercent: String(settings.driftPercent) },
   euros: {
@@ -316,6 +328,7 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
   const [strategy, setStrategy] = useState(initial.strategy);
   const [fees, setFees] = useState(initial.fees);
   const saleCost = useSaleCost();
+  const feePresets = useFeePresets();
   const [numbers, setNumbers] = useState(initial.numbers);
   const [euros, setEuros] = useState(initial.euros);
   const [conditions, setConditions] = useState(initial.conditions);
@@ -335,7 +348,7 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
     numbers: Object.fromEntries(Object.entries(numbers).map(([k, v]) => [k, int(v)])),
     euros: Object.fromEntries(Object.entries(euros).map(([k, v]) => [k, parseMoney(v)])),
     conditions: Object.fromEntries(Object.entries(conditions).map(([k, v]) => [k, int(v)])),
-    fees: { feeBasisPoints: parseMoney(fees.percent), feePerSaleCents: parseMoney(fees.perSale), feePerListingCents: parseMoney(fees.perListing) },
+    fees: { feeBasisPoints: parseAmount(fees.percent, "EUR"), feePerSaleCents: parseMoney(fees.perSale), feePerListingCents: parseMoney(fees.perListing) },
   };
   const feesValid = Object.values(parsed.fees).every((v) => v !== null) && parsed.fees.feeBasisPoints! <= 5000;
   const valid = feesValid && [...Object.values(parsed.numbers), ...Object.values(parsed.euros), ...Object.values(parsed.conditions)].every((v) => v !== null);
@@ -345,8 +358,8 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
     minMarginCents: parsed.euros.minMarginCents as number,
   } : null;
   const chooseStatus = (sellerStatus: PricingSettings["sellerStatus"]) => {
-    const preset = FEE_PRESETS[sellerStatus];
-    setFees({ sellerStatus, percent: moneyInput(preset.feeBasisPoints), perSale: moneyInput(preset.feePerSaleCents), perListing: moneyInput(preset.feePerListingCents) });
+    const preset = feePresets.presets[sellerStatus];
+    setFees({ sellerStatus, percent: percentInput(preset.feeBasisPoints), perSale: moneyInput(preset.feePerSaleCents), perListing: moneyInput(preset.feePerListingCents) });
   };
 
   async function submit(e: FormEvent) {
@@ -414,9 +427,16 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
             </Field>
           </div>
           <p className="text-xs text-muted-foreground">
-            {fees.sellerStatus === "PROFESSIONAL"
-              ? t("eBay.fr, professionnel : 9 % et 0,35 % de frais réglementaires, plus 0,35 € par commande, TVA de 20 % comprise. Vérifie les montants sur la page des frais d'eBay.")
-              : t("eBay.fr, particulier : ni commission ni frais par commande ; 0,35 € par annonce au-delà de 150 annonces par mois.")}
+            {feePresets.own
+              ? t("{site} : frais de départ indicatifs pour les cartes à collectionner, {percent} % du total de la vente et {perSale} par commande. Vérifie-les sur la page des frais d'eBay : ils changent selon ton statut, ta boutique et le montant de la commande.", {
+                  site: feePresets.site.label, percent: formatNumber(feePresets.presets[fees.sellerStatus].feeBasisPoints / 100),
+                  perSale: formatMoney(feePresets.presets[fees.sellerStatus].feePerSaleCents),
+                })
+              : currency() !== "EUR"
+                ? t("Frais de départ d'après ceux d'eBay.fr, à l'échelle de ta devise. Vérifie-les sur la page des frais de ton site eBay.")
+              : fees.sellerStatus === "PROFESSIONAL"
+                ? t("eBay.fr, professionnel : 9 % et 0,35 % de frais réglementaires, plus 0,35 € par commande, TVA de 20 % comprise. Vérifie les montants sur la page des frais d'eBay.")
+                : t("eBay.fr, particulier : ni commission ni frais par commande ; 0,35 € par annonce au-delà de 150 annonces par mois.")}
           </p>
           {draft && saleCost !== null && (
             <p className="text-sm" data-testid="pricing-minimum-single">

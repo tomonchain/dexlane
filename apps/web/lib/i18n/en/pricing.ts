@@ -323,8 +323,8 @@ export const PRICING: Record<string, string> = {
   // Achats : bonnes affaires eBay (en test, #128)
   "Bonnes affaires eBay": "eBay deals",
   "Autres devises": "Other currencies",
-  "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Les prix suggérés partent des cotes de Cardmarket ou de TCGplayer, converties au taux du jour.":
-    "The account's country and currency: prices, costs and sales in a currency other than the euro. Suggested prices start from Cardmarket or TCGplayer prices, converted at the day's rate.",
+  "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Les prix suggérés partent des cotes de Cardmarket ou de TCGplayer, converties au taux du jour. Les sites eBay hors zone euro : eBay.com, eBay.co.uk, eBay.ca et eBay.com.au.":
+    "The account's country and currency: prices, costs and sales in a currency other than the euro. Suggested prices start from Cardmarket or TCGplayer prices, converted at the day's rate. eBay sites outside the euro zone: eBay.com, eBay.co.uk, eBay.ca and eBay.com.au.",
   "Les annonces eBay des cartes suivies, comparées au prix de vente de leur état : une alerte dès qu'une carte est assez sous ce prix.": "eBay listings of watched cards, compared with the sale price for their condition: an alert as soon as a card is far enough below it.",
   "{n} affaire eBay": "{n} eBay deal",
   "{n} affaires eBay": "{n} eBay deals",
@@ -363,7 +363,11 @@ export const PRICING: Record<string, string> = {
   "Par commande, TVA comprise.": "Per order, VAT included.",
   "Frais par annonce": "Fee per listing",
   "Frais d'insertion, au-delà des annonces gratuites.": "Insertion fee, beyond the free listings.",
+  "{site} : frais de départ indicatifs pour les cartes à collectionner, {percent} % du total de la vente et {perSale} par commande. Vérifie-les sur la page des frais d'eBay : ils changent selon ton statut, ta boutique et le montant de la commande.":
+    "{site}: indicative starting fees for trading cards, {percent}% of the total sale amount and {perSale} per order. Check them on eBay's fee page: they depend on your status, your store and the order amount.",
   "eBay.fr, professionnel : 9 % et 0,35 % de frais réglementaires, plus 0,35 € par commande, TVA de 20 % comprise. Vérifie les montants sur la page des frais d'eBay.": "eBay.fr, business seller: 9% plus a 0.35% regulatory fee, and €0.35 per order, 20% VAT included. Check the amounts on eBay's fees page.",
   "eBay.fr, particulier : ni commission ni frais par commande ; 0,35 € par annonce au-delà de 150 annonces par mois.": "eBay.fr, private seller: no commission and no per-order fee; €0.35 per listing beyond 150 listings a month.",
   "Prix minimum d'une carte vendue seule, sans prix d'achat : {min} (fournitures {supplies} et marge minimale {margin} comprises).": "Minimum price for a card sold on its own, with no purchase cost: {min} (supplies {supplies} and minimum margin {margin} included).",
+  "Frais de départ d'après ceux d'eBay.fr, à l'échelle de ta devise. Vérifie-les sur la page des frais de ton site eBay.":
+    "Starting fees based on eBay.fr's, scaled to your currency. Check them on your eBay site's fees page.",
 };
