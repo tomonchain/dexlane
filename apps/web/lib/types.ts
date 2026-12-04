@@ -262,6 +262,8 @@ export interface AccountSummary {
   /** Photo de profil de l'utilisateur (#189) : son adresse, ou null. */
   avatar: string | null;
   role: string;
+  /** Fuseau horaire du compte (#218) : celui de son propriétaire. */
+  timezone: string;
   /** Forfait choisi sur le site avant l'inscription. */
   requestedPlan: string | null;
   isOwner: boolean;

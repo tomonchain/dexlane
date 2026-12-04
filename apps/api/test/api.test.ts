@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { syncSet, type TcgdexClient } from "@dexlane/catalog";
 import { OWNER_ACCOUNT_ID } from "@dexlane/db";
-import { testDatabaseUrl, useTestDb } from "@dexlane/db/testing";
+import { setTestTimezone, testDatabaseUrl, useTestDb } from "@dexlane/db/testing";
 import { RecognitionError, type CardReadingRaw, type CardRecognizer } from "@dexlane/scan";
 import { card, fakeClient } from "../../../packages/catalog/test/fixtures";
 import { DomainError, UNLIMITED, type Entitlements, type Feature } from "@dexlane/shared";
@@ -1253,6 +1253,35 @@ describe("what sells", () => {
     await sql`insert into listings (offer_id, channel, price_cents, status) values (${listedLater}, 'ebay', 100, 'ACTIVE')`;
     expect((await call("GET", "/api/stats/sales?days=30")).json.totals.listed).toBe(9);
     expect((await call("GET", "/api/stats/sales?days=3")).status).toBe(400);
+  });
+
+  it("counts a sale on the weekday of the account's time zone (#218)", async () => {
+    await call("POST", "/api/locations", { body: { code: "BOX-01" } });
+    const offerId = (await call("POST", "/api/inventory/receive", { body: { variantId: await fouinarReverse(), condition: "NM", quantity: 1, locationCode: "BOX-01", unitCostCents: 20 } })).json.offer.id as string;
+    const order = (await call("POST", "/api/orders", { body: { lines: [{ offerId, qty: 1, unitPriceCents: 80 }], shippingMode: "HAND_DELIVERY" } })).json.id as string;
+    // Vendue à 3 h UTC : le matin à Paris, la veille au soir à New York.
+    const at = new Date();
+    at.setUTCHours(3, 0, 0, 0);
+    if (at > new Date()) at.setUTCDate(at.getUTCDate() - 1);
+    await sql`update orders set ordered_at = ${at} where id = ${order}`;
+    const isoDay = at.getUTCDay() || 7;
+    const weekdays = async () => ((await call("GET", "/api/stats/sales?days=30")).json.byWeekday as { weekday: number; orders: number }[]).filter((d) => d.orders > 0).map((d) => d.weekday);
+    expect(await weekdays()).toEqual([isoDay]);
+    await setTestTimezone(sql, "America/New_York");
+    expect(await weekdays()).toEqual([isoDay === 1 ? 7 : isoDay - 1]);
+
+    // De même pour les mois : vendue le 1er à 3 h UTC, elle compte dans le mois d'avant à New York.
+    const first = new Date();
+    first.setUTCDate(1);
+    first.setUTCHours(3, 0, 0, 0);
+    if (first > new Date()) first.setUTCMonth(first.getUTCMonth() - 1);
+    await sql`update orders set ordered_at = ${first} where id = ${order}`;
+    const before = new Date(first.getTime() - 86_400_000);
+    const month = (d: Date) => d.toISOString().slice(0, 7);
+    const months = async () => ((await call("GET", "/api/stats/sales?days=90")).json.months as { month: string; cards: number }[]).filter((m) => m.cards > 0).map((m) => m.month);
+    expect(await months()).toEqual([month(before)]);
+    await sql`update user_preferences set timezone = 'Europe/Paris'`;
+    expect(await months()).toEqual([month(first)]);
   });
 });
 

@@ -41,6 +41,15 @@ export function withAccount<T>(sql: Db, accountId: string, fn: (tx: Db) => Promi
   }) as Promise<T>;
 }
 
+/**
+ * Le fuseau horaire du compte en cours (#218) : celui de son propriétaire, sinon celui de Paris. Les journées de la
+ * boutique s'y comptent : mises en ligne planifiées, activité, statistiques.
+ */
+export async function accountTimezone(sql: Db): Promise<string> {
+  const [row] = await sql<{ timezone: string }[]>`select account_timezone() as timezone`;
+  return row!.timezone;
+}
+
 // `migrate` vit dans "@dexlane/db/migrate" : il lit des fichiers .sql sur disque et ne doit pas
 // être embarqué dans un bundle applicatif (Next).
 export * from "./events";

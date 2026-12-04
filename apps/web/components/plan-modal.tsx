@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ApiError, api } from "@/lib/api";
 import { dayLabel, formatNumber } from "@/lib/format";
-import { t, tn } from "@/lib/i18n";
+import { accountToday, t, tn } from "@/lib/i18n";
 import type { ChannelId, ChannelState } from "@/lib/types";
 import { composeMissingVisuals } from "@/lib/visuals";
 import { Button } from "./ui/button";
@@ -29,10 +29,11 @@ export function PlanModal({ channels, selected, readyCount, scope, onClose, onPl
   onClose: () => void;
   onPlanned: () => void;
 }) {
+  // Demain, au calendrier du compte (son fuseau horaire) : c'est celui dans lequel le serveur planifie.
   const tomorrow = (() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return new Intl.DateTimeFormat("en-CA").format(d);
+    const d = new Date(`${accountToday()}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
   })();
   const [channel, setChannel] = useState<ChannelId>(channels[0]!.id);
   const [startOn, setStartOn] = useState(tomorrow);

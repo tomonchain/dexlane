@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { useTestDb } from "@dexlane/db/testing";
+import { setTestTimezone, useTestDb } from "@dexlane/db/testing";
+import { todayIn } from "@dexlane/shared";
 import { attachPhotos, cancelOrder, createDirectSale, createLocation, receiveCard, recordPhoto } from "@dexlane/inventory";
-import { endListing, getActivity, publishListing, setChannelMode, todayInParis } from "../src";
+import { endListing, getActivity, publishListing, setChannelMode } from "../src";
 
 const sql = useTestDb("listings");
 const ACTOR = "test";
@@ -24,7 +25,7 @@ const sell = (offerId: string, qty: number, unitPriceCents: number, over: object
 
 describe("recent activity", () => {
   it("counts sales per day over thirty days, without cancelled ones, and lists the latest sales and listings", async () => {
-    const today = todayInParis();
+    const today = todayIn("Europe/Paris");
     const empty = await getActivity(sql);
     expect(empty.days).toHaveLength(30);
     expect(empty.days.at(-1)).toEqual({ day: today, orders: 0, grossCents: 0 });
@@ -58,5 +59,15 @@ describe("recent activity", () => {
     expect(activity.listings[0]).toMatchObject({ channel: "ebay", priceCents: 9000, simulated: true, condition: "NM", finish: "holo" });
     await endListing(sql, {}, { listingId: listedMew.id, actor: ACTOR });
     expect((await getActivity(sql, { limit: 1 })).listings.map((l) => l.name)).toEqual(["Pikachu"]);
+  });
+
+  it("counts the days of the account in its own time zone (#218)", async () => {
+    // Un fuseau où la date du jour n'est pas celle de Paris : très à l'est l'après-midi (heure de Paris), très à l'ouest le matin.
+    const far = ["Pacific/Kiritimati", "Pacific/Pago_Pago"].find((tz) => todayIn(tz) !== todayIn("Europe/Paris"))!;
+    await setTestTimezone(sql, far);
+    await sell(await offer("Pikachu"), 1, 500);
+    const activity = await getActivity(sql);
+    expect(activity.days).toHaveLength(30);
+    expect(activity.days.at(-1)).toEqual({ day: todayIn(far), orders: 1, grossCents: 500 });
   });
 });

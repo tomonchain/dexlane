@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { useTestDb } from "@dexlane/db/testing";
+import { setTestTimezone, useTestDb } from "@dexlane/db/testing";
+import { todayIn } from "@dexlane/shared";
 import { attachPhotos, createLocation, receiveCard, recordPhoto } from "@dexlane/inventory";
 import {
-  DEFAULT_LISTING_SETTINGS, cancelPublications, getSchedule, listStock, planPublications, publishListing, queuePublications, runDuePublications, saveListingSettings,
-  setChannelMode, todayInParis, type ChannelAdapter, type PublishInput,
+  DEFAULT_LISTING_SETTINGS, accountToday, cancelPublications, getPublicationCalendar, getPublicationDay, getSchedule, reschedulePublication, listStock, planPublications, publishListing, queuePublications, runDuePublications, saveListingSettings,
+  setChannelMode, type ChannelAdapter, type PublishInput,
 } from "../src";
 
 const sql = useTestDb("listings");
 const ACTOR = "test";
 let seq = 0;
-const today = todayInParis();
+const today = todayIn("Europe/Paris");
 const day = (offset: number) => {
   const d = new Date(`${today}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + offset);
@@ -131,5 +132,41 @@ describe("scheduling publications", () => {
     expect(await runDuePublications(sql, live, ACTOR, day(1))).toEqual({ published: 1, failed: 0, postponed: 0, packsAdded: 0 });
     expect(await runDuePublications(sql, live, ACTOR, day(1))).toEqual({ published: 0, failed: 0, postponed: 0, packsAdded: 0 });
     expect(published).toHaveLength(2);
+  });
+});
+
+describe("the days of an account, in its own time zone (#218)", () => {
+  // Un fuseau où la date du jour n'est pas celle de Paris : très à l'est l'après-midi (heure de Paris), très à l'ouest le matin.
+  const far = ["Pacific/Kiritimati", "Pacific/Pago_Pago"].find((tz) => todayIn(tz) !== today)!;
+  const farDay = (offset: number) => {
+    const d = new Date(`${todayIn(far)}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + offset);
+    return d.toISOString().slice(0, 10);
+  };
+
+  it("plans, publishes and counts by the calendar of the account, not by the one of Paris", async () => {
+    // Sans fuseau choisi, un compte reste à l'heure de Paris.
+    expect(await accountToday(sql)).toBe(today);
+    await setTestTimezone(sql, far);
+    expect(await accountToday(sql)).toBe(farDay(0));
+
+    await setChannelMode(sql, {}, "ebay", "SIMULATION", ACTOR);
+    const [a, b] = [await ready("A"), await ready("B")];
+    // Hier, pour le compte, est passé ; aujourd'hui se planifie, même si ce n'est pas la date de Paris.
+    await expect(planPublications(sql, { offerIds: [a], channel: "ebay", startOn: farDay(-1), perDay: 5, actor: ACTOR })).rejects.toMatchObject({ code: "INVALID_SCHEDULE" });
+    expect(await queuePublications(sql, { offerIds: [a], channel: "ebay", perDay: null, actor: ACTOR })).toEqual({ queued: 1, lastDay: farDay(0) });
+    expect(await runDuePublications(sql, {}, ACTOR)).toMatchObject({ published: 1, failed: 0 });
+
+    // L'annonce compte le jour du compte où elle est partie.
+    expect((await getPublicationCalendar(sql, farDay(0), farDay(0))).days).toEqual([{ date: farDay(0), planned: {}, published: 1, failed: 0 }]);
+    expect((await getPublicationDay(sql, farDay(0))).entries).toMatchObject([{ offerId: a, status: "DONE" }]);
+    expect((await getPublicationCalendar(sql, today, today)).days).toEqual([]);
+
+    // Planifiée pour demain puis publiée à la main : faite aujourd'hui, au calendrier du compte.
+    await planPublications(sql, { offerIds: [b], channel: "ebay", startOn: farDay(1), perDay: 5, actor: ACTOR });
+    const [planned] = await sql<{ id: string }[]>`select id from scheduled_publications where offer_id = ${b}`;
+    await expect(reschedulePublication(sql, planned!.id, farDay(-1))).rejects.toMatchObject({ code: "DATE_IN_PAST" });
+    await publishListing(sql, {}, { offerId: b, channel: "ebay", actor: ACTOR });
+    expect(await sql`select status, to_char(planned_on, 'YYYY-MM-DD') as day from scheduled_publications where offer_id = ${b}`).toEqual([{ status: "DONE", day: farDay(0) }]);
   });
 });

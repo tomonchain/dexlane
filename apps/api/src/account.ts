@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Hono } from "hono";
-import { OWNER_ACCOUNT_ID, withTx, type Db } from "@dexlane/db";
+import { OWNER_ACCOUNT_ID, accountTimezone, withTx, type Db } from "@dexlane/db";
 import { FEATURES, type Feature, type PlanRef } from "@dexlane/shared";
-import { hasBetaAccess } from "@dexlane/insights";
+import { detectTimezone, hasBetaAccess } from "@dexlane/insights";
 import { entitlements, planWith, quotaState, requireFeature, scanQuotaState } from "@dexlane/listings";
 import { apiEdition, type EditionAccountContext } from "./edition";
 import type { Env } from "./env";
@@ -100,6 +100,8 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
       role: user?.role ?? "user",
       /** Langue de l'utilisateur (#217) ; null tant qu'aucun appareil ne l'a renseignée. */
       locale: user?.locale ?? null,
+      /** Fuseau horaire du compte (#218) : celui de son propriétaire. Les journées de la boutique s'y comptent. */
+      timezone: await accountTimezone(sql),
       /** Forfait choisi sur le site avant l'inscription (proposé au changement de forfait). */
       requestedPlan: user?.plan ?? null,
       isOwner: !user || members[0]?.id === user.id || members.length === 0,
@@ -129,6 +131,10 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
    * Langue de l'utilisateur (#217). `locale` la choisit (Compte, écran de connexion). `device` est la langue de
    * l'appareil qui ouvre l'application : elle n'est gardée que si l'utilisateur n'en a pas encore, et la réponse donne
    * celle qui vaut, pour que l'appareil s'y range (la langue suit la personne d'un appareil à l'autre).
+   *
+   * De même pour le fuseau horaire (#218) : `deviceTimezone`, celui de l'appareil, devient celui de l'utilisateur s'il
+   * n'en a pas encore (compte tout juste créé). La réponse donne le fuseau du compte, dans lequel l'application
+   * affiche ses dates.
    */
   app.put("/api/account/locale", async (c) => {
     const user = c.var.user;
@@ -136,7 +142,8 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
     const body = await parseJsonBody(c, s.localeBody);
     const locale = body.locale ?? user.locale ?? body.device ?? null;
     if (locale && locale !== user.locale) await root`update auth_users set locale = ${locale}, "updatedAt" = now() where id = ${user.id}`;
-    return c.json({ locale });
+    await detectTimezone(sql, user.id, body.deviceTimezone);
+    return c.json({ locale, timezone: await accountTimezone(sql) });
   });
 
   /** Le lien de gestion de l'abonnement (factures, moyen de paiement, résiliation), quand l'édition en gère un. */

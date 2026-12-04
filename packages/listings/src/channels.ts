@@ -207,7 +207,7 @@ export async function publishListing(
     // planifiée est faite, aujourd'hui (#184). Elle ne repasse pas en révision le jour prévu.
     await tx`
       update scheduled_publications set status = 'DONE', listing_id = ${row!.id}, done_at = now(),
-             planned_on = least(planned_on, (now() at time zone 'Europe/Paris')::date)
+             planned_on = least(planned_on, (now() at time zone account_timezone())::date)
        where offer_id = ${offer.offerId} and channel = ${input.channel} and status = 'PENDING'`;
     // Une nouvelle annonce publiée pour de vrai (une révision ou une annonce simulée n'en est pas une).
     if (!existing && !simulated) {

@@ -1055,6 +1055,8 @@ test("mise en ligne planifiée : image de fin d'annonce, sélection de cartes, r
   await page.getByRole("menuitem", { name: "Mettre en ligne" }).click();
   const dialog = page.getByRole("dialog", { name: "Planifier la mise en ligne" });
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+  // Proposé par défaut : demain, au calendrier du compte.
+  await expect(dialog.getByLabel("À partir du")).toHaveValue(new Date(new Date(`${today}T12:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10));
   await dialog.getByLabel("À partir du").fill(today);
   await dialog.getByLabel("Cartes par jour").fill("1");
   await expect(dialog.getByTestId("plan-summary")).toContainText("2 cartes sur 2 jours");
@@ -1333,6 +1335,54 @@ test.describe("navigateur en anglais", () => {
     await expect(second.locator("html")).toHaveAttribute("lang", "en");
     await expect(second.getByRole("heading", { name: "Your shop" })).toBeVisible();
     await other.close();
+  });
+});
+
+test.describe("navigateur à New York", () => {
+  test.use({ timezoneId: "America/New_York" });
+
+  test("fuseau horaire : un compte ouvert à New York compte ses journées à l'heure de New York ; changé dans Compte, le calendrier suit", async ({ page }) => {
+    const dayIn = (timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const account = async () => (await (await page.request.get("/api/account")).json()) as { timezone: string };
+    const cookie = async () => decodeURIComponent((await page.context().cookies()).find((c) => c.name === "dexlane-tz")?.value ?? "");
+    // L'installation a son propriétaire, inscrit depuis la France : son compte reste à l'heure de Paris.
+    await login(page);
+    await page.goto("/");
+    await expect(page.getByTestId("stock-totals").or(page.getByRole("heading", { level: 1 })).first()).toBeVisible();
+    expect((await account()).timezone).toBe("Europe/Paris");
+    await page.request.post("/api/auth/sign-out", { data: {} });
+
+    const email = `new-york-${Date.now()}@example.com`;
+    await page.goto("/signup");
+    await page.getByLabel("Adresse e-mail").fill(email);
+    await page.getByLabel(/^Mot de passe/).fill("un-bon-mot-de-passe-de-vendeur");
+    await page.getByRole("button", { name: "Créer mon compte" }).click();
+    await expect(page.getByTestId("signup-sent")).toBeVisible();
+    await page.goto((await lastMail(page, email)).path);
+    await page.waitForURL(/\/welcome$/);
+    // À sa première ouverture, le compte prend le fuseau de l'appareil, et l'appareil affiche les dates dans ce fuseau.
+    await expect.poll(async () => (await account()).timezone).toBe("America/New_York");
+    await expect.poll(cookie).toBe("America/New_York");
+    expect((await page.request.put("/api/app-settings", { data: { onboardingDone: true } })).ok()).toBe(true);
+
+    // « Aujourd'hui », au calendrier des mises en ligne, est le jour qu'il est à New York.
+    await page.goto("/listings");
+    await page.getByRole("tab", { name: "Calendrier" }).click();
+    const calendar = page.getByTestId("publication-calendar");
+    await expect(calendar.locator('[aria-current="date"]')).toHaveAttribute("data-testid", `calendar-day-${dayIn("America/New_York")}`);
+
+    // Changé dans Compte pour un fuseau où la date n'est pas la même : la page se recharge, le serveur et l'écran suivent.
+    const far = ["Pacific/Kiritimati", "Pacific/Pago_Pago"].find((tz) => dayIn(tz) !== dayIn("America/New_York"))!;
+    await page.goto("/account");
+    await expect(page.getByTestId("timezone")).toHaveValue("America/New_York");
+    await page.getByTestId("timezone").selectOption(far);
+    await expect.poll(cookie).toBe(far);
+    expect((await account()).timezone).toBe(far);
+    const activity = (await (await page.request.get("/api/stats/activity")).json()) as { days: { day: string }[] };
+    expect(activity.days.at(-1)!.day).toBe(dayIn(far));
+    await page.goto("/listings");
+    await page.getByRole("tab", { name: "Calendrier" }).click();
+    await expect(calendar.locator('[aria-current="date"]')).toHaveAttribute("data-testid", `calendar-day-${dayIn(far)}`);
   });
 });
 

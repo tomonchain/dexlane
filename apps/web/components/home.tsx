@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { dateFormat, formatDateTime, formatEuros, formatNumber, variantLabel } from "@/lib/format";
-import { intlLocale, t, tn } from "@/lib/i18n";
+import { accountToday, intlLocale, t, tn, timeZone } from "@/lib/i18n";
 import type { Activity, WatchedCard, OrderList, PriceMoves, ScanBatch, Schedule, StockPage } from "@/lib/types";
 import { AddMenu } from "./add-menu";
 import { CardThumb } from "./card-chooser";
@@ -31,7 +31,7 @@ interface Data {
 
 const CHANNEL_LABEL: Record<string, string> = { direct: "Vente directe", ebay: "eBay", cardtrader: "CardTrader" };
 const SALE_STATUS: Record<string, string> = { PENDING: "À préparer", PACKED: "Emballée", SHIPPED: "Remise" };
-const shortDay = () => dateFormat({ day: "numeric", month: "short", timeZone: "Europe/Paris" });
+const shortDay = () => dateFormat({ day: "numeric", month: "short", timeZone: timeZone() });
 const wholeEuros = () => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 /** Graduation en euros : sans centimes quand le montant est rond. */
 const axisEuros = (cents: number) => (cents % 100 === 0 ? wholeEuros().format(cents / 100) : formatEuros(cents));
@@ -138,7 +138,7 @@ export function Home() {
   const { stock, schedule, orders, moves, activity } = data;
   // L'activité n'apparaît qu'une fois qu'il s'est passé quelque chose : une première vente ou une première annonce.
   const active = activity !== null && (activity.sales.length > 0 || activity.listings.length > 0);
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+  const day = accountToday();
   const openBatches = data.batches.filter((b) => !b.receivedAt && b.counts.items > 0);
   const dueToday = schedule.days.filter((d) => d.plannedOn <= day).reduce((sum, d) => sum + d.count, 0);
   const unplanned = Math.max(stock.counts.READY - schedule.pending, 0);

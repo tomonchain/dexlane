@@ -13,7 +13,7 @@ import { Modal } from "@/components/ui/modal";
 import { api } from "@/lib/api";
 import { useCachedState } from "@/lib/cache";
 import { dateFormat, formatEuros, formatNumber } from "@/lib/format";
-import { t, tn } from "@/lib/i18n";
+import { accountToday, t, tn } from "@/lib/i18n";
 import type { ChannelId, ChannelState, PublicationCalendar, PublicationDay } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +24,6 @@ const STATUS: Record<PublicationDay["entries"][number]["status"], { label: strin
   FAILED: { label: "En échec", variant: "destructive" },
 };
 
-const todayParis = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const at = (day: string) => new Date(`${day}T12:00:00Z`);
 function addDays(day: string, n: number) {
@@ -50,7 +49,7 @@ function shiftMonth(month: string, n: number) {
  * un échec.
  */
 export function PublicationCalendarView({ channels, onChanged }: { channels: ChannelState[]; onChanged: () => void }) {
-  const today = todayParis();
+  const today = accountToday();
   const [month, setMonth] = useState(today.slice(0, 7));
   const days = monthGrid(month);
   const [data, setData] = useCachedState<PublicationCalendar>(`publications:calendar:${month}`, { keepPrevious: true });
@@ -98,6 +97,7 @@ export function PublicationCalendarView({ channels, onChanged }: { channels: Cha
                 onClick={() => setOpen(day)}
                 aria-label={`${dateFormat({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(at(day))}${count ? `, ${tn(count, "{n} prévue", "{n} prévues")}` : ""}${d?.published ? `, ${tn(d.published, "{n} publiée", "{n} publiées")}` : ""}${d?.failed ? `, ${tn(d.failed, "{n} en échec", "{n} en échec")}` : ""}`}
                 data-testid={`calendar-day-${day}`}
+                aria-current={isToday ? "date" : undefined}
                 className={cn(
                   "grid min-h-16 content-start gap-1 border-b p-1 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent sm:min-h-24 sm:p-1.5",
                   i % 7 !== 6 && "border-r",

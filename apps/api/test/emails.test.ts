@@ -395,7 +395,7 @@ describe("language of the user (#217)", () => {
     expect(subjects().sort()).toEqual(["Confirm your new email address", "Reset your password", "The email address of your account was changed"]);
 
     // La langue se change dans Compte : les e-mails suivants la prennent.
-    expect((await req("PUT", "/api/account/locale", { body: { locale: "fr" }, cookie })).json).toEqual({ locale: "fr" });
+    expect((await req("PUT", "/api/account/locale", { body: { locale: "fr" }, cookie })).json).toEqual({ locale: "fr", timezone: "Europe/Paris" });
     expect((await req("GET", "/api/account", { cookie })).json.locale).toBe("fr");
     mails.length = 0;
     await req("POST", "/api/auth/request-password-reset", { body: { email: "sam@example.com", redirectTo: "/reset-password" } });
@@ -409,12 +409,31 @@ describe("language of the user (#217)", () => {
     await req("POST", "/api/auth/request-password-reset", { body: { email: u.email, redirectTo: "/reset-password" } });
     expect(subjects()).toEqual(["Réinitialise ton mot de passe"]);
 
-    expect((await req("PUT", "/api/account/locale", { body: { device: "en" }, cookie: u.cookie })).json).toEqual({ locale: "en" });
+    expect((await req("PUT", "/api/account/locale", { body: { device: "en" }, cookie: u.cookie })).json).toEqual({ locale: "en", timezone: "Europe/Paris" });
     // Un autre appareil, en français : il se range à la langue du compte.
-    expect((await req("PUT", "/api/account/locale", { body: { device: "fr" }, cookie: u.cookie })).json).toEqual({ locale: "en" });
+    expect((await req("PUT", "/api/account/locale", { body: { device: "fr" }, cookie: u.cookie })).json).toEqual({ locale: "en", timezone: "Europe/Paris" });
     expect((await req("GET", "/api/account", { cookie: u.cookie })).json.locale).toBe("en");
     expect((await req("PUT", "/api/account/locale", { body: { locale: "xx" }, cookie: u.cookie })).status).toBeGreaterThanOrEqual(400);
     expect((await req("PUT", "/api/account/locale", { body: { locale: "fr" } })).status).toBe(403);
+  });
+
+  it("takes the time zone of the device for a user who has none yet; a chosen one stays (#218)", async () => {
+    const u = await register("ny@example.com");
+    const sync = async (deviceTimezone: string) => (await req("PUT", "/api/account/locale", { body: { device: "en", deviceTimezone }, cookie: u.cookie })).json.timezone;
+    // Sans fuseau connu, l'heure de Paris ; un nom inconnu ou un décalage n'est pas gardé.
+    expect((await req("GET", "/api/account", { cookie: u.cookie })).json.timezone).toBe("Europe/Paris");
+    expect(await sync("Mars/Olympus_Mons")).toBe("Europe/Paris");
+    expect(await sync("+05:00")).toBe("Europe/Paris");
+    // Un autre réglage enregistré d'abord ne fige pas le fuseau.
+    expect((await req("PUT", "/api/insights/preferences", { body: { onboardingHidden: true }, cookie: u.cookie })).status).toBe(200);
+    expect(await sync("America/New_York")).toBe("America/New_York");
+    // Un autre appareil, ailleurs : le fuseau du compte ne bouge pas.
+    expect(await sync("Asia/Tokyo")).toBe("America/New_York");
+    // Choisi dans Compte : il vaut pour le compte, et un appareil ne le change plus.
+    expect((await req("PUT", "/api/insights/preferences", { body: { timezone: "Asia/Tokyo" }, cookie: u.cookie })).json.timezone).toBe("Asia/Tokyo");
+    expect((await req("PUT", "/api/insights/preferences", { body: { timezone: "+05:00" }, cookie: u.cookie })).json.error.code).toBe("INVALID_TIMEZONE");
+    expect(await sync("Europe/Paris")).toBe("Asia/Tokyo");
+    expect((await req("GET", "/api/account", { cookie: u.cookie })).json).toMatchObject({ timezone: "Asia/Tokyo", isOwner: true });
   });
 
   it("does not keep a language the application does not speak", async () => {

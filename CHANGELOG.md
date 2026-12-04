@@ -23,6 +23,11 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Fuseau horaire du compte : les journées de la boutique se comptent dans le fuseau de son propriétaire, plus à l'heure
+  de Paris. Mises en ligne planifiées (« aujourd'hui », « demain », le calendrier), activité par jour, jour de la
+  semaine et mois des ventes, nom des lots de scan et dates affichées le suivent. Un nouveau compte prend le fuseau de
+  l'appareil à sa première ouverture ; il se change dans Compte › Fuseau horaire. Un compte existant reste à l'heure de
+  Paris. Le mois des quotas reste celui de Paris (#218).
 - Langue par utilisateur : la langue de l'interface est gardée sur le compte, plus seulement sur l'appareil. Elle est
   prise à l'inscription (celle de l'écran), se change dans Compte, et se retrouve à la connexion sur un autre
   appareil. Un compte créé avant cette version prend la langue de l'appareil à sa prochaine ouverture (#217).

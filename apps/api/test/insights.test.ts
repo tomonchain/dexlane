@@ -1,10 +1,9 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { OWNER_ACCOUNT_ID } from "@dexlane/db";
+import { OWNER_ACCOUNT_ID, accountTimezone } from "@dexlane/db";
 import { useTestDb } from "@dexlane/db/testing";
 import { createApp } from "../src/app";
 import { localTimeOn } from "@dexlane/email";
-import { accountTimezone } from "../src/insights";
 import type { Mail } from "../src/mailer";
 
 const sql = useTestDb("api");
@@ -102,12 +101,12 @@ describe("insights routes", () => {
   });
 
   it("takes the account time zone from its owner, the first user to sign up", async () => {
-    expect(await accountTimezone(sql, sql, OWNER_ACCOUNT_ID)).toBe("Europe/Paris");
+    expect(await accountTimezone(sql)).toBe("Europe/Paris");
     await sql`insert into auth_users (id, name, email, "emailVerified", "accountId", "createdAt") values
       ('owner', 'Sam', 'sam@example.test', true, ${OWNER_ACCOUNT_ID}, now() - interval '1 day'),
       ('member', 'Lou', 'lou@example.test', true, ${OWNER_ACCOUNT_ID}, now())`;
     await sql`insert into user_preferences (user_id, timezone) values ('owner', 'America/Montreal'), ('member', 'Asia/Tokyo')`;
-    expect(await accountTimezone(sql, sql, OWNER_ACCOUNT_ID)).toBe("America/Montreal");
+    expect(await accountTimezone(sql)).toBe("America/Montreal");
   });
 
   it("refunds a sale only once it has been handed over", async () => {

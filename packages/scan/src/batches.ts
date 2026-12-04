@@ -1,5 +1,5 @@
 import type { Candidate, CandidateVariant } from "@dexlane/catalog";
-import { withTx, type Db } from "@dexlane/db";
+import { accountTimezone, withTx, type Db } from "@dexlane/db";
 import { attachPhotos, receiveCard, resolveLocation, type CardCondition, type LocationRef, type ReceivedPosition } from "@dexlane/inventory";
 import { DomainError } from "@dexlane/shared";
 import type { Identification } from "./identify";
@@ -88,7 +88,9 @@ const batchSelect = (sql: Db) => sql`
 
 export async function createBatch(sql: Db, input: CreateBatchInput): Promise<ScanBatch> {
   const location = await resolveLocation(sql, input.location);
-  const name = input.name?.trim() || `Lot du ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date())}`;
+  // Sans nom, le lot porte la date et l'heure de sa création, à l'heure du compte (#218).
+  const name = input.name?.trim()
+    || `Lot du ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: await accountTimezone(sql) }).format(new Date())}`;
   const auto = autopilotOf({
     autopilot: input.autopilot ?? false, publishMode: input.publishMode ?? "NONE", publishPerDay: input.publishPerDay ?? null,
     defaultCondition: input.defaultCondition ?? null,
