@@ -21,7 +21,7 @@ import {
 import {
   MAX_IMAGE_BYTES, RecognitionError, assertSupportedImage, identifyCard, type CardImage, type CardRecognizer, type ImageMediaType, addItem, createBatch, findItem, getBatch, listBatches, listItems, receiveBatch, receiveReady, setItemBack, updateBatch, updateItem,
 } from "@dexlane/scan";
-import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, DomainError, cardLanguageOf } from "@dexlane/shared";
+import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, DomainError, cardLanguageOf, interfaceLocale } from "@dexlane/shared";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { categoryAvailable, emailLocale, openEditionCategories, registerTemplates, setEmailPreferences } from "@dexlane/email";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -380,7 +380,7 @@ export function createApp(deps: AppDeps) {
       if ((session?.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy && c.req.method !== "GET") {
         throw new HttpError(403, "READ_ONLY_SESSION", "une session du support est en lecture seule");
       }
-      c.set("user", { id: user.id, name: user.name, email: user.email, role: user.role ?? "user", plan: user.plan ?? null, locale: emailLocale(user.locale) });
+      c.set("user", { id: user.id, name: user.name, email: user.email, role: user.role ?? "user", plan: user.plan ?? null, locale: interfaceLocale(user.locale) });
     } else {
       // Scripts, tâches planifiées et outils internes désignent le compte ; sans lui, c'est le compte d'installation.
       accountId = c.req.header("X-Dexlane-Account") ?? OWNER_ACCOUNT_ID;

@@ -87,6 +87,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
   à poser sur les coins de la carte et une loupe sous le doigt ; proposé aussi quand la carte n'a pas été repérée (#214).
 
 ### Modifié
+- Langues de l'interface : le dictionnaire d'une langue ne se télécharge que pour qui lit cette langue (plus rien en
+  français), et l'accord en nombre suit les règles de chaque langue. Avant toute connexion, la langue est la première
+  du navigateur que l'interface parle. Ajouter une langue se résume à un dictionnaire, que la vérification contrôle
+  (#225).
 - Dates, nombres et montants suivent la région du navigateur dans la langue choisie : un vendeur américain lit ses
   dates mois en tête, un vendeur britannique jour en tête (#217).
 - Photos prises au téléphone : la carte recadrée garde une marge de fond autour d'elle, ses bords et ses quatre angles

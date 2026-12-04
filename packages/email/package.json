@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@dexlane/db": "workspace:*"
+    "@dexlane/db": "workspace:*",
+    "@dexlane/shared": "workspace:*"
   }
 }

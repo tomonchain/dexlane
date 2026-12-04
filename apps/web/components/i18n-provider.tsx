@@ -1,16 +1,23 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
-import { COUNTRY_COOKIE, CURRENCY_COOKIE, LOCALE_COOKIE, TIMEZONE_COOKIE, country, currency, getLocale, setCurrentLocale, timeZone, type Locale } from "@/lib/i18n";
+import { use, useEffect, type ReactNode } from "react";
+import {
+  COUNTRY_COOKIE, CURRENCY_COOKIE, LOCALE_COOKIE, TIMEZONE_COOKIE, country, currency, getLocale, hasDictionary, loadDictionary, setCurrentLocale, timeZone,
+  type Locale,
+} from "@/lib/i18n";
 
 /**
  * Pose la langue de l'interface avant le rendu des composants qui traduisent (serveur comme navigateur). `intl` est la
  * région des formats (dates, nombres), lue par le serveur dans les langues du navigateur ; `timeZone`, `currency` et
  * `country` sont le fuseau horaire, la devise et le pays du compte : les mêmes des deux côtés.
+ *
+ * Le dictionnaire de la langue se charge à la demande (#225) : le rendu attend qu'il soit là, côté serveur comme à
+ * l'hydratation, pour que rien ne s'affiche d'abord en français.
  */
 export function I18nProvider({ locale, intl, timeZone, currency, country, children }: {
   locale: Locale; intl?: string; timeZone?: string; currency?: string; country?: string; children: ReactNode;
 }) {
+  if (!hasDictionary(locale)) use(loadDictionary(locale));
   setCurrentLocale(locale, intl, { timeZone, currency, country });
   useEffect(() => {
     document.documentElement.lang = locale;

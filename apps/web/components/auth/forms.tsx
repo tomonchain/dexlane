@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, MailCheck } from "lucide-react";
-import { TEXTS as EMAIL_TEXTS } from "@dexlane/email/texts";
+import { textsFor as emailTexts } from "@dexlane/email/texts";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { PasswordInput } from "@/components/password-input";
@@ -151,7 +151,7 @@ export function SignupForm() {
         {EDITION.marketingEmails && (
           <label className="flex items-start gap-2.5 text-sm leading-relaxed text-muted-foreground" data-testid="marketing-consent">
             <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} className="mt-1 size-4 shrink-0 accent-[var(--brand)]" />
-            <span>{EMAIL_TEXTS[getLocale()].marketingConsent}</span>
+            <span>{emailTexts(getLocale()).marketingConsent}</span>
           </label>
         )}
         {error && <Alert variant="destructive">{error}</Alert>}

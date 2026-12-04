@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isCountry, isCurrency } from "@dexlane/shared";
+import { INTERFACE_LOCALE_CODES, isCountry, isCurrency } from "@dexlane/shared";
 import { CARD_CONDITIONS, CARRIERS, SHIPPING_MODES, SUPPLY_USAGES, type LocationRef } from "@dexlane/inventory";
 import { EBAY_MARKETPLACE_IDS, LISTING_LANGUAGES, type EbayMarketplaceId } from "@dexlane/listings";
 import { FEE_PRESETS } from "@dexlane/pricing";
@@ -332,7 +332,7 @@ export const appSettingsBody = z.strictObject({
 export const pushSubscriptionBody = z.strictObject({
   endpoint: z.url().max(1000),
   keys: z.strictObject({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
-  locale: z.enum(["fr", "en"]).default("fr"),
+  locale: z.enum(INTERFACE_LOCALE_CODES).default("fr"),
 });
 export const pushEndpointBody = z.strictObject({ endpoint: z.url().max(1000) });
 const postage = z.number().int().min(0).max(100_000).nullable();
@@ -428,7 +428,7 @@ export const packBody = z.strictObject({ packs: z.number().int().min(1).max(20).
  * fuseau horaire de cet appareil (`deviceTimezone`), gardé si l'utilisateur n'en a pas encore.
  */
 export const localeBody = z.object({
-  locale: z.enum(["fr", "en"]).optional(), device: z.enum(["fr", "en"]).optional(), deviceTimezone: z.string().max(64).optional(),
+  locale: z.enum(INTERFACE_LOCALE_CODES).optional(), device: z.enum(INTERFACE_LOCALE_CODES).optional(), deviceTimezone: z.string().max(64).optional(),
 });
 /** Pays (ISO 3166-1 alpha-2) et devise (ISO 4217) du compte. */
 export const marketBody = z.strictObject({

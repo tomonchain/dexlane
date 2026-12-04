@@ -1,7 +1,7 @@
 import type { Db } from "@dexlane/db";
 import { hasBetaAccess } from "@dexlane/insights";
 import { listWatched } from "@dexlane/pricing";
-import { formatAmount } from "@dexlane/shared";
+import { formatAmount, type InterfaceLocale } from "@dexlane/shared";
 import * as webpush from "web-push";
 
 /**
@@ -11,11 +11,14 @@ import * as webpush from "web-push";
  * mises en ligne publiées ou en échec.
  */
 
+/** Langue d'une notification. Celle de l'appareil est une langue de l'interface (#225) ; les textes n'existent qu'en
+ * français et en anglais : les autres langues reçoivent l'anglais (`pushLocale`). */
 export type PushLocale = "fr" | "en";
+export const pushLocale = (locale: InterfaceLocale): PushLocale => (locale === "fr" ? "fr" : "en");
 export interface PushSubscriptionInput {
   endpoint: string;
   keys: { p256dh: string; auth: string };
-  locale: PushLocale;
+  locale: InterfaceLocale;
   userAgent?: string;
 }
 export interface PushMessage {
@@ -29,7 +32,7 @@ interface StoredSubscription {
   endpoint: string;
   p256dh: string;
   auth: string;
-  locale: PushLocale;
+  locale: InterfaceLocale;
 }
 export interface VapidKeys {
   publicKey: string;
@@ -100,7 +103,7 @@ export async function broadcast(sql: Db, send: PushSender, build: (locale: PushL
   let sent = 0, removed = 0, failed = 0;
   for (const subscription of subscriptions) {
     try {
-      if ((await send(subscription, build(subscription.locale), keys)) === "gone") {
+      if ((await send(subscription, build(pushLocale(subscription.locale)), keys)) === "gone") {
         await removeSubscription(sql, subscription.endpoint);
         removed++;
       } else sent++;

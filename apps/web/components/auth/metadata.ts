@@ -1,7 +1,7 @@
 import "server-only";
 import type { Metadata } from "next";
 import { EDITION } from "@/config/edition";
-import { translate } from "@/lib/i18n";
+import { defaultIntl, translate } from "@/lib/i18n";
 import { requestLocale } from "@/lib/request-locale";
 import type { PageSeo } from "./content";
 
@@ -18,7 +18,7 @@ export async function authMetadata(seo: PageSeo, path: string, opts: { noindex?:
     description,
     alternates: { canonical: path },
     robots: opts.noindex ? { index: false, follow: false } : { index: true, follow: true },
-    openGraph: { type: "website", locale: locale === "en" ? "en_GB" : "fr_FR", siteName: "Dexlane", url: path, title, description, images },
+    openGraph: { type: "website", locale: defaultIntl(locale).replace("-", "_"), siteName: "Dexlane", url: path, title, description, images },
     twitter: { card: images ? "summary_large_image" : "summary", title, description, images: images?.map((i) => i.url) },
   };
 }
