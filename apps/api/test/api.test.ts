@@ -2056,7 +2056,9 @@ describe("accounts", () => {
 
     // Une autre adresse ne peut pas utiliser le lien.
     const intruder = await register("intrus@example.com");
-    expect((await req("POST", "/api/team/invitations/accept", { body: { token }, cookie: intruder.cookie })).json.error.code).toBe("INVITATION_OTHER_EMAIL");
+    // L'interface redit l'erreur dans la langue de l'utilisateur d'après son code : l'adresse attendue vient avec (#224).
+    expect((await req("POST", "/api/team/invitations/accept", { body: { token }, cookie: intruder.cookie })).json.error)
+      .toMatchObject({ code: "INVITATION_OTHER_EMAIL", details: { email: "vendeur@example.com" } });
     expect((await req("POST", "/api/team/invitations/preview", { body: { token }, cookie: clerk.cookie })).json).toEqual({ email: "vendeur@example.com", invitedBy: "gerant@example.com", matches: true });
     expect((await req("POST", "/api/team/invitations/accept", { body: { token }, cookie: clerk.cookie })).json).toEqual({ ok: true, accountId: owner.accountId });
     expect((await req("POST", "/api/team/invitations/accept", { body: { token }, cookie: clerk.cookie })).status).toBe(404);

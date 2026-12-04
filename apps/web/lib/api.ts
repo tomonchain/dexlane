@@ -6,9 +6,8 @@ import type {
   PlanResult, PublishNowResult, ScanBatch, ScanItem, Schedule, ShippingMode, StockDetail, StockFacets, StockPage, StockStatus, StoredPhoto, VariantQuote, SupplyDetail, SupplyInput, SupplyList, ShippingCostsView, CatalogImportStatus, PublicationCalendar, PublicationDay, AgentToken, Carrier, MovementPage, MovementKind, MovementCategory,
 } from "./types";
 import { clearCache } from "./cache";
+import { errorText } from "./errors";
 import { t } from "./i18n";
-
-const PLAN_NAMES: Record<string, string> = { decouverte: "Découverte", solo: "Solo", pro: "Pro", boutique: "Boutique" };
 
 export class ApiError extends Error {
   constructor(
@@ -57,21 +56,9 @@ async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", p
   const data = (await res.json().catch(() => null)) as { error?: { code: string; message: string; details?: unknown } } | null;
   if (!res.ok) {
     const e = data?.error;
-    if (e?.code === "DATABASE_UNAVAILABLE") throw new ApiError(res.status, e.code, t("La base de données ne répond pas pour l'instant. Réessaie dans quelques secondes."));
-    // Forfait : le message du serveur est remplacé par un texte de l'interface, qui dit où agir.
-    if (e?.code === "SCAN_QUOTA_EXCEEDED") {
-      throw new ApiError(res.status, e.code, t("Scans du mois épuisés : ajoute un pack ou change de forfait (Réglages › Forfait). La carte peut se rechercher à la main."), e.details);
-    }
-    if (e?.code === "REVIEW_ALREADY_REQUESTED") throw new ApiError(res.status, e.code, t("La demande d'avis a déjà été faite."), e.details);
-    if (e?.code === "SCAN_RATE_LIMITED") throw new ApiError(res.status, e.code, t("Trop de scans en une minute. Patiente un instant, puis reprends."), e.details);
-    if (e?.code === "QUOTA_EXCEEDED") {
-      throw new ApiError(res.status, e.code, t("Quota du mois atteint : ajoute un pack de cartes ou change de forfait (Réglages › Forfait). Tes annonces en ligne ne bougent pas."), e.details);
-    }
-    if (e?.code === "FEATURE_NOT_IN_PLAN") {
-      const required = (e.details as { requiredPlan?: string } | undefined)?.requiredPlan ?? "";
-      throw new ApiError(res.status, e.code, t("Disponible à partir du forfait {plan} (Réglages › Forfait).", { plan: PLAN_NAMES[required] ?? required }), e.details);
-    }
-    throw new ApiError(res.status, e?.code ?? "HTTP_ERROR", e?.message ?? t("Erreur {status}", { status: res.status }), e?.details);
+    // Le texte vient de la table des codes (`lib/errors.ts`), dans la langue de l'utilisateur ; le message de l'API ne
+    // s'affiche que pour un code qu'elle laisse à ses mots (l'explication d'eBay) ou que l'interface ne connaît pas.
+    throw new ApiError(res.status, e?.code ?? "HTTP_ERROR", errorText(e?.code, e?.details) ?? e?.message ?? t("Erreur {status}", { status: res.status }), e?.details);
   }
   return data as T;
 }
@@ -88,7 +75,7 @@ async function send<T>(url: string, method: "GET" | "POST", body?: unknown): Pro
   const data = (await res.json().catch(() => null)) as { error?: { code: string; message: string; details?: unknown }; code?: string; message?: string } | null;
   if (!res.ok) {
     const code = data?.error?.code ?? data?.code ?? (res.status === 429 ? "TOO_MANY_ATTEMPTS" : "HTTP_ERROR");
-    throw new ApiError(res.status, code, data?.error?.message ?? data?.message ?? t("Erreur {status}", { status: res.status }), data?.error?.details);
+    throw new ApiError(res.status, code, errorText(code, data?.error?.details) ?? data?.error?.message ?? data?.message ?? t("Erreur {status}", { status: res.status }), data?.error?.details);
   }
   return data as T;
 }

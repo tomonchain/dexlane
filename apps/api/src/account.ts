@@ -277,9 +277,9 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
     const { token } = await parseJsonBody(c, s.acceptInvitationBody);
     const invitation = await findInvitation(token);
     if (invitation.email !== user.email.toLowerCase()) {
-      throw new HttpError(403, "INVITATION_OTHER_EMAIL", `cette invitation est pour ${invitation.email} : connecte-toi avec cette adresse`);
+      throw new HttpError(403, "INVITATION_OTHER_EMAIL", `cette invitation est pour ${invitation.email} : connecte-toi avec cette adresse`, { email: invitation.email });
     }
-    if (invitation.accountId === c.var.accountId) throw new HttpError(409, "ALREADY_MEMBER", "tu fais déjà partie de ce compte");
+    if (invitation.accountId === c.var.accountId) throw new HttpError(409, "ALREADY_MEMBER", "tu fais déjà partie de ce compte", { reason: "SELF" });
     if ((await membersOf(root, c.var.accountId)).length > 1) {
       throw new HttpError(409, "TEAM_HAS_MEMBERS", "ton compte actuel a une équipe : retire ses membres avant d'en rejoindre un autre");
     }
