@@ -27,6 +27,7 @@ import type { Movement, PositionDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PageSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
+import { conditionCode } from "@/lib/conditions";
 
 const KIND: Record<string, string> = { UNIQUE: "Exemplaire unique", FUNGIBLE: "Interchangeable", BULK: "Vrac" };
 const PHOTO_KIND: Record<string, string> = { SCAN_FRONT: "Recto", SCAN_BACK: "Verso", LISTING: "Annonce" };
@@ -190,7 +191,7 @@ export default function PositionPage() {
                 <Fact label={t("Position")}><Code>{p.unitSku}</Code></Fact>
                 <Fact label={t("Emplacement")}><Code>{p.locationCode}</Code></Fact>
                 {p.offer && <Fact label={t("Offre")}><Code className="whitespace-normal">{p.offer.offerSku}</Code></Fact>}
-                {p.offer && <Fact label={t("État")}>{p.offer.condition}</Fact>}
+                {p.offer && <Fact label={t("État")}>{conditionCode(p.offer.condition)}</Fact>}
                 {p.inspection > 0 && <Fact label={t("En inspection")}>{p.inspection}</Fact>}
                 {p.quarantine > 0 && <Fact label={t("En quarantaine")}>{p.quarantine}</Fact>}
                 <Fact label={t("Entrée le")}>{formatDateTime(p.createdAt)}</Fact>

@@ -19,10 +19,10 @@ async function stockCharizard(opts: { draft?: boolean } = {}) {
 
 describe("listing settings", () => {
   it("starts from the defaults, saves changes with an audit trail and refuses invalid ones", async () => {
-    expect(await getListingSettings(sql)).toEqual({ ...DEFAULT_LISTING_SETTINGS, language: "fr" });
+    expect(await getListingSettings(sql)).toEqual({ ...DEFAULT_LISTING_SETTINGS, language: "fr", conditionScale: "EU" });
     const next = { ...DEFAULT_LISTING_SETTINGS, titleTemplate: "{nom} {etat}", photo: { ...DEFAULT_LISTING_SETTINGS.photo, caption: "ma boutique" } };
     await saveListingSettings(sql, next, ACTOR);
-    expect(await getListingSettings(sql)).toEqual({ ...next, language: "fr" });
+    expect(await getListingSettings(sql)).toEqual({ ...next, language: "fr", conditionScale: "EU" });
     expect(await sql`select actor from audit_events where action = 'listing_settings_changed'`).toHaveLength(1);
     await expect(saveListingSettings(sql, { ...next, descriptionTemplate: "" }, ACTOR)).rejects.toMatchObject({ code: "INVALID_LISTING_SETTINGS" });
   });
@@ -84,16 +84,16 @@ describe("listings in the language of the sales site (#223)", () => {
     await setTestMarket(sql, "US", "USD");
     expect(await listingLanguage(sql)).toBe("en");
     const english = await getListingSettings(sql);
-    expect(english).toMatchObject({ language: "en", ...defaultTemplates("en") });
+    expect(english).toMatchObject({ language: "en", conditionScale: "US", ...defaultTemplates("en") });
     expect(english.titleTemplate).toBe("{nom} {numero} {serie} {variante} {langue} {etat} Pokémon Card");
     expect(english.descriptionTemplate).toContain("Condition: {etat_nom} ({etat})");
 
     // Enregistrer autre chose que les modèles ne les fige pas dans la langue du moment.
     await saveListingSettings(sql, { ...english, photo: { ...english.photo, caption: "my shop" } }, ACTOR);
     const [row] = await sql<{ settings: Record<string, unknown> }[]>`select settings from listing_settings`;
-    expect(Object.keys(row!.settings)).not.toEqual(expect.arrayContaining(["titleTemplate", "descriptionTemplate", "language"]));
+    for (const derived of ["titleTemplate", "descriptionTemplate", "language", "conditionScale"]) expect(Object.keys(row!.settings)).not.toContain(derived);
     await saveEbaySettings(sql, { marketplaceId: "EBAY_DE" }, ACTOR);
-    expect(await getListingSettings(sql)).toMatchObject({ language: "de", ...defaultTemplates("de"), photo: { caption: "my shop" } });
+    expect(await getListingSettings(sql)).toMatchObject({ language: "de", conditionScale: "EU", ...defaultTemplates("de"), photo: { caption: "my shop" } });
 
     // Un modèle écrit par le vendeur reste le sien, quel que soit le site.
     const mine = { ...(await getListingSettings(sql)), titleTemplate: "{nom} {numero} — mint from my binder" };
@@ -121,5 +121,22 @@ describe("listings in the language of the sales site (#223)", () => {
     const { title } = await stockSuggestions(sql, offer.id);
     expect(title.current).toBe(listed!.text.title);
     expect(title.suggested).toMatch(/^Dracaufeu \d+\/102 Set de Base EX Holo FR Rare/);
+  });
+
+  it("writes the condition in the scale of the site: TCGplayer's on eBay.com, Cardmarket's elsewhere", async () => {
+    await setTestMarket(sql, "US", "USD");
+    const { offer } = await stockCharizard();
+    // La carte est enregistrée « EX » : un acheteur américain lit « Lightly Played (LP) ».
+    expect(offer.offerSku).toMatch(/-EX$/);
+    const [american] = (await listListingOffers(sql)).items;
+    expect(american!.condition).toBe("EX");
+    expect(american!.text.title).toMatch(/^Dracaufeu \d+\/102 Set de Base Holo FR LP Pokémon Card$/);
+    expect(american!.text.description).toContain("Condition: Lightly Played (LP)");
+    expect((await stockSuggestions(sql, offer.id)).title.suggested).toMatch(/Set de Base LP Holo FR/);
+
+    await saveEbaySettings(sql, { marketplaceId: "EBAY_GB" }, ACTOR);
+    const [british] = (await listListingOffers(sql)).items;
+    expect(british!.text.title).toMatch(/Holo FR EX Pokémon Card$/);
+    expect(british!.text.description).toContain("Condition: Excellent (EX)");
   });
 });

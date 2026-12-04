@@ -20,9 +20,10 @@ import { preloadOpenCv, scanCardPhoto } from "@/lib/card-scan";
 import { prepareImage } from "@/lib/image";
 import { AUTOPILOT_KEY, DEFAULT_AUTOPILOT, publishModeLabel, type AutopilotPrefs } from "@/lib/scan";
 import { canWatchFolder, cardsFromFiles, cardsInFolder, pickFolder, readFolder, type FolderCard } from "@/lib/scan-source";
-import { CONDITIONS, type Candidate, type CardCondition, type ChannelState, type ScanBatch, type ScanItem } from "@/lib/types";
+import { type Candidate, type CardCondition, type ChannelState, type ScanBatch, type ScanItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { composeMissingVisuals } from "@/lib/visuals";
+import { conditionChoices, conditionCode } from "@/lib/conditions";
 import { BatchSkeleton } from "@/components/skeletons";
 
 const CONCURRENCY = 3;
@@ -394,7 +395,7 @@ export default function ScanBatchPage() {
               className="h-9 w-auto text-sm md:h-9"
             >
               <option value="">{t("À choisir par carte")}</option>
-              {CONDITIONS.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.label}</option>)}
+              {conditionChoices(batch.defaultCondition).map((c) => <option key={c.value} value={c.value}>{c.code} · {c.name}</option>)}
             </Select>
           </div>
         )}
@@ -592,10 +593,10 @@ export default function ScanBatchPage() {
                         )}
                       </td>
                       <td className="hidden px-3 sm:table-cell">
-                        {item.unitSku || item.skipped ? <span className="font-mono text-xs text-muted-foreground">{item.condition ?? batch.defaultCondition ?? "—"}</span> : (
+                        {item.unitSku || item.skipped ? <span className="font-mono text-xs text-muted-foreground">{conditionCode(item.condition ?? batch.defaultCondition) || "—"}</span> : (
                           <Select value={item.condition ?? ""} onChange={(e) => patchItem(item, { condition: (e.target.value || null) as CardCondition | null })} aria-label={t("État de la carte {n}", { n: item.position })} aria-invalid={!item.condition && !batch.defaultCondition} className="h-8 text-[13px] md:h-8">
-                            <option value="">{batch.defaultCondition ?? t("À choisir…")}</option>
-                            {CONDITIONS.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
+                            <option value="">{batch.defaultCondition ? conditionCode(batch.defaultCondition) : t("À choisir…")}</option>
+                            {conditionChoices(item.condition).map((c) => <option key={c.value} value={c.value}>{c.code}</option>)}
                           </Select>
                         )}
                       </td>
@@ -715,8 +716,8 @@ function ItemEditor({ item, language, batchCondition, hasNext, onClose, onSave }
       <label className="grid gap-1.5">
         <span className="text-[13px] leading-none font-medium text-foreground/80">{t("État de cette carte")}</span>
         <Select value={condition ?? ""} onChange={(e) => setCondition((e.target.value || null) as CardCondition | null)}>
-          <option value="">{batchCondition ? t("Celui du lot ({condition})", { condition: batchCondition }) : t("À choisir…")}</option>
-          {CONDITIONS.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.label}</option>)}
+          <option value="">{batchCondition ? t("Celui du lot ({condition})", { condition: conditionCode(batchCondition) }) : t("À choisir…")}</option>
+          {conditionChoices(condition).map((c) => <option key={c.value} value={c.value}>{c.code} · {c.name}</option>)}
         </Select>
       </label>
       <div className="grid gap-2">

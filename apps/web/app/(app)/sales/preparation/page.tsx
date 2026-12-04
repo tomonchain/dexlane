@@ -16,6 +16,7 @@ import { shippingLabel } from "@/lib/sales";
 import type { OrderDetail, Seller, ShippingRun, SlipPaper } from "@/lib/types";
 import { PreparationSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
+import { conditionCode } from "@/lib/conditions";
 
 /** Papier : largeur du document à l'écran et à l'impression, et règle de page envoyée à l'imprimante. */
 const PAPERS: Record<SlipPaper, { label: string; width: string; page: string }> = {
@@ -29,7 +30,7 @@ const CHANNEL_LABEL: Record<string, string> = { direct: "Vente directe", ebay: "
 const day = () => dateFormat({ dateStyle: "long", timeZone: timeZone() });
 
 const cardLine = (line: OrderDetail["lines"][number]) =>
-  [line.card.name, `${line.card.setId.toUpperCase()} ${line.card.localNumber}`, variantLabel({ ...line.card, stamp: "", subtype: "" }), line.card.language.toUpperCase(), line.condition]
+  [line.card.name, `${line.card.setId.toUpperCase()} ${line.card.localNumber}`, variantLabel({ ...line.card, stamp: "", subtype: "" }), line.card.language.toUpperCase(), conditionCode(line.condition)]
     .filter(Boolean).join(" · ");
 
 /** Une feuille du document : une page à l'impression (le rouleau est coupé après chacune). */

@@ -63,6 +63,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
   en Allemagne, japonais au Japon…), plus du français d'office ; chaque écran permet d'en choisir une autre. Le
   catalogue s'importe de lui-même dans cette langue, et une demande à l'API sans langue (recherche, scan, séries) la
   prend aussi. Rien ne change pour un compte en France (#223).
+- États des cartes selon le marché : un compte aux États-Unis ou au Canada lit et choisit ses états dans l'échelle de
+  TCGplayer (NM, LP, MP, HP, DMG) partout dans l'application, et ses annonces sur eBay.com et eBay.ca écrivent
+  « Lightly Played (LP) » là où l'Europe lit « Excellent (EX) ». L'état enregistré ne change pas : rien ne bouge pour
+  un compte ailleurs, ni dans les références d'offre (#223).
 - Fuseau horaire du compte : les journées de la boutique se comptent dans le fuseau de son propriétaire, plus à l'heure
   de Paris. Mises en ligne planifiées (« aujourd'hui », « demain », le calendrier), activité par jour, jour de la
   semaine et mois des ventes, nom des lots de scan et dates affichées le suivent. Un nouveau compte prend le fuseau de

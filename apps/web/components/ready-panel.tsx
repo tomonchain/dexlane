@@ -12,6 +12,7 @@ import { Code, EmptyState } from "@/components/ui/misc";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import type { ChannelState, StockPage, StockRow } from "@/lib/types";
+import { conditionCode } from "@/lib/conditions";
 
 /** Ce qui manque pour publier, d'après la ligne du stock (le serveur a le dernier mot). */
 function blockers(row: StockRow): string[] {
@@ -84,7 +85,7 @@ export function ReadyPanel({ page, channels, onMore, onChanged }: {
                     type="checkbox"
                     checked={checked.has(row.offerId)}
                     onChange={() => toggle(row.offerId)}
-                    aria-label={t("Sélectionner {name} {condition}", { name: row.name, condition: row.condition })}
+                    aria-label={t("Sélectionner {name} {condition}", { name: row.name, condition: conditionCode(row.condition) })}
                     className="size-4 cursor-pointer accent-foreground"
                   />
                 </label>
@@ -94,7 +95,7 @@ export function ReadyPanel({ page, channels, onMore, onChanged }: {
                 <span className="grid min-w-0 flex-1 gap-0.5">
                   <Link href={`/stock?offer=${row.offerId}`} className="truncate text-sm font-medium underline-offset-2 outline-none hover:underline focus-visible:underline">{row.name}</Link>
                   <span className="truncate text-xs text-muted-foreground">
-                    <Code>{row.setCode}</Code> · {row.condition}{row.targetPriceCents !== null && ` · ${formatMoney(row.targetPriceCents)}`}
+                    <Code>{row.setCode}</Code> · {conditionCode(row.condition)}{row.targetPriceCents !== null && ` · ${formatMoney(row.targetPriceCents)}`}
                   </span>
                   {missing.length > 0 && (
                     <span className="text-xs text-warning">{t("Pour publier, il manque {list}.", { list: missing.map((m) => t(m)).join(t(" et ")) })}</span>
@@ -102,11 +103,11 @@ export function ReadyPanel({ page, channels, onMore, onChanged }: {
                 </span>
                 <span className="flex shrink-0 gap-1">
                   <Button size="sm" variant="outline" disabled={!usable} className="max-sm:px-2.5"
-                    onClick={() => setPublishing({ ids: [row.offerId], scope: `${row.name} · ${row.setCode} · ${row.condition}` })}>
+                    onClick={() => setPublishing({ ids: [row.offerId], scope: `${row.name} · ${row.setCode} · ${conditionCode(row.condition)}` })}>
                     <Send /><span className="max-sm:sr-only">{t("Publier")}</span>
                   </Button>
                   <Button size="sm" variant="ghost" disabled={!usable} className="max-sm:px-2.5"
-                    onClick={() => setPlanning({ ids: [row.offerId], scope: `${row.name} · ${row.setCode} · ${row.condition}` })}>
+                    onClick={() => setPlanning({ ids: [row.offerId], scope: `${row.name} · ${row.setCode} · ${conditionCode(row.condition)}` })}>
                     <CalendarClock /><span className="max-sm:sr-only">{t("Planifier")}</span>
                   </Button>
                 </span>

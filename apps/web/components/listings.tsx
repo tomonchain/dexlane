@@ -126,7 +126,7 @@ export function TemplateEditor({ settings, onSaved }: { settings: ListingSetting
     setDescription((v) => (v === before.descriptionTemplate ? settings.descriptionTemplate : v));
   }, [settings]);
 
-  const preview = useMemo(() => buildListingText({ ...SAMPLE, currency: currency(), country: country() }, { titleTemplate: title, descriptionTemplate: description, language: settings.language }), [title, description, settings.language]);
+  const preview = useMemo(() => buildListingText({ ...SAMPLE, currency: currency(), country: country() }, { titleTemplate: title, descriptionTemplate: description, language: settings.language, conditionScale: settings.conditionScale }), [title, description, settings.language, settings.conditionScale]);
   const dirty = title !== settings.titleTemplate || description !== settings.descriptionTemplate;
 
   /** Insère la variable à l'endroit du curseur, dans le champ qui avait le focus. */

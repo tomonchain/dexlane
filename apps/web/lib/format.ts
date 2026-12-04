@@ -1,6 +1,7 @@
 import { currencyDecimals, currencySymbol, defaultAmount, formatAmount, parseAmount, toMajor } from "@dexlane/shared";
 import { currency, intlLocale, t, timeZone } from "./i18n";
 import type { CandidateVariant, Movement, Position } from "./types";
+import { conditionCode } from "./conditions";
 
 /**
  * Montant dans la devise du compte (#219), dans le format de la langue de l'interface : « 12,50 € », « €12.50 »,
@@ -92,7 +93,7 @@ export function positionTitle(p: Pick<Position, "card" | "bulk">): string {
 
 export function positionSubtitle(p: Pick<Position, "card" | "bulk" | "offer">): string {
   if (p.card) {
-    return [`${p.card.setId} ${p.card.localNumber}`, p.card.language.toUpperCase(), variantLabel({ ...p.card, stamp: "", subtype: "" }), p.offer?.condition]
+    return [`${p.card.setId} ${p.card.localNumber}`, p.card.language.toUpperCase(), variantLabel({ ...p.card, stamp: "", subtype: "" }), conditionCode(p.offer?.condition)]
       .filter(Boolean).join(" · ");
   }
   return t("Lot de vrac");

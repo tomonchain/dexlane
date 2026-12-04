@@ -207,6 +207,7 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 export const listingSettingsBody = z.strictObject({
   // Renvoyée avec les réglages, déduite du site de vente : acceptée pour qu'ils se renvoient tels quels, jamais enregistrée (#223).
   language: z.enum(LISTING_LANGUAGES).optional(),
+  conditionScale: z.enum(["EU", "US"]).optional(),
   titleTemplate: z.string().max(300),
   descriptionTemplate: z.string().max(4000),
   photo: z.strictObject({

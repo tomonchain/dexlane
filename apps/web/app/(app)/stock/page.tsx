@@ -27,12 +27,13 @@ import { useCardImage } from "@/lib/card-image";
 import { dayLabel, formatMoney, formatNumber, inCurrency, moneyRange, moneySymbol, parseMoney, scaledAmount, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { CONFIDENCE_LABEL, age, moneyInput, quoteLabel, reasonLabel, sourceNote } from "@/lib/pricing";
-import { CONDITIONS, type AccountSummary, type ChannelState, type ListingBlocker, type StockDetail, type StockFacets, type StockPage, type StockRow, type StockStatus } from "@/lib/types";
+import { type AccountSummary, type ChannelState, type ListingBlocker, type StockDetail, type StockFacets, type StockPage, type StockRow, type StockStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { composeMissingVisuals } from "@/lib/visuals";
 import { exportStockCsv } from "@/lib/export";
 import { InspectorSkeleton, StockRowsSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
+import { conditionCode, conditionLabel, conditionName } from "@/lib/conditions";
 import { StockPositions } from "@/components/stock-positions";
 import { StockTabs, stockCategory } from "@/components/stock-tabs";
 import { SuppliesView } from "@/components/supplies";
@@ -182,7 +183,7 @@ function activeFilters(filters: Filters, facets: StockFacets): { key: keyof Filt
   const out: { key: keyof Filters; label: string; value: string }[] = [];
   if (filters.setId) out.push({ key: "setId", label: t("Série"), value: facets.sets.find((x) => x.id === filters.setId)?.name ?? filters.setId });
   if (filters.location) out.push({ key: "location", label: t("Boîte"), value: filters.location });
-  if (filters.condition) out.push({ key: "condition", label: t("État"), value: CONDITIONS.find((c) => c.code === filters.condition)?.label ?? filters.condition });
+  if (filters.condition) out.push({ key: "condition", label: t("État"), value: conditionName(filters.condition) });
   if (filters.price) {
     const range = priceRange(filters.price);
     out.push({ key: "price", label: t("Prix"), value: range ? moneyRange(range.min, range.max) : filters.price });
@@ -225,7 +226,7 @@ function FiltersPopover({ facets, filters, onChange, onClear, sort, onSort, desk
           <FilterSelect label={t("Boîte")} value={filters.location} onChange={(v) => onChange("location", v)} all={t("Toutes les boîtes")}
             options={facets.locations.map((l) => ({ value: l.code, label: l.code, count: l.cards }))} />
           <FilterSelect label={t("État")} value={filters.condition} onChange={(v) => onChange("condition", v)} all={t("Tous les états")}
-            options={facets.conditions.map((c) => ({ value: c.code, label: `${c.code} · ${CONDITIONS.find((k) => k.code === c.code)?.label ?? c.code}`, count: c.cards }))} />
+            options={facets.conditions.map((c) => ({ value: c.code, label: conditionLabel(c.code), count: c.cards }))} />
         </>
       )}
       <FilterSelect label={t("Prix")} value={filters.price} onChange={(v) => onChange("price", v)} all={t("Tous les prix")}
@@ -666,7 +667,7 @@ function Stock({ tabs }: { tabs: ReactNode }) {
                       )}
                     >
                       <td className="w-9 pl-3" onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" checked={checked.has(row.offerId)} onChange={() => toggle(row)} aria-label={t("Sélectionner {name} {condition}", { name: row.name, condition: row.condition })} className="size-4 cursor-pointer accent-foreground" />
+                        <input type="checkbox" checked={checked.has(row.offerId)} onChange={() => toggle(row)} aria-label={t("Sélectionner {name} {condition}", { name: row.name, condition: conditionCode(row.condition) })} className="size-4 cursor-pointer accent-foreground" />
                       </td>
                       <td className="px-3 py-1.5">
                         <span className="flex items-center gap-3">
@@ -675,12 +676,12 @@ function Stock({ tabs }: { tabs: ReactNode }) {
                             : <CardThumb imageUrl={row.imageUrl} size="sm" className="w-8 rounded-[3px]" />}
                           <span className="grid min-w-0">
                             <span className="truncate font-medium">{row.name}</span>
-                            <span className="truncate text-xs text-muted-foreground"><span className="sm:hidden">{row.condition} · {row.setCode} · </span>{subtitle(row)}</span>
+                            <span className="truncate text-xs text-muted-foreground"><span className="sm:hidden">{conditionCode(row.condition)} · {row.setCode} · </span>{subtitle(row)}</span>
                           </span>
                         </span>
                       </td>
                       <td className="hidden px-3 sm:table-cell" title={row.setName ?? undefined}><Code className="text-xs font-medium" data-testid="stock-set-code">{row.setCode}</Code></td>
-                      <td className="hidden px-3 font-mono text-xs sm:table-cell">{row.condition}</td>
+                      <td className="hidden px-3 font-mono text-xs sm:table-cell">{conditionCode(row.condition)}</td>
                       <td className="tabular px-3 text-right whitespace-nowrap">
                         {row.onHand}
                         {row.reserved > 0 && <span className="block text-[11px] leading-tight text-muted-foreground" title={tn(row.reserved, "{n} réservée par une vente", "{n} réservées par une vente")}>{t("{n} rés.", { n: formatNumber(row.reserved) })}</span>}
@@ -882,12 +883,12 @@ function Inspector({ offerId, version, channels, account, onChanged, onClose }: 
         {views.length > 0
           ? <PhotoStack front={views[0]!} back={frontScan && backScan ? views[1] : null} onOpen={setViewing} className="w-24" />
           : <CardThumb imageUrl={null} size="lg" />}
-        {viewing !== null && <PhotoViewer photos={views} start={viewing} title={`${d.name} · ${d.condition}`} onClose={() => setViewing(null)} />}
+        {viewing !== null && <PhotoViewer photos={views} start={viewing} title={`${d.name} · ${conditionCode(d.condition)}`} onClose={() => setViewing(null)} />}
         <div className="grid min-w-0 flex-1 content-start gap-1">
           <h2 className="text-base leading-snug font-semibold [overflow-wrap:anywhere]">
             <Link href={`/card/${d.catalogCardId}`} className="underline-offset-2 outline-none hover:underline focus-visible:underline" title={t("Fiche de la carte : toutes ses variantes et tous ses exemplaires")}>{d.name}</Link>
           </h2>
-          <p className="text-[13px] text-muted-foreground"><Code className="font-medium text-foreground/80">{d.setCode}</Code> · {subtitle(d)} · {d.condition}</p>
+          <p className="text-[13px] text-muted-foreground"><Code className="font-medium text-foreground/80">{d.setCode}</Code> · {subtitle(d)} · {conditionCode(d.condition)}</p>
           <div className="mt-1"><StatusMark status={d.status} /></div>
         </div>
         <button type="button" onClick={onClose} aria-label={t("Fermer la fiche")} className="hidden size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/30 lg:flex">

@@ -13,7 +13,8 @@ import { api } from "@/lib/api";
 import { formatIn } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { age } from "@/lib/pricing";
-import { CONDITIONS, type CardCondition, type EbayDeals, type EbayWatch } from "@/lib/types";
+import { type CardCondition, type EbayDeals, type EbayWatch } from "@/lib/types";
+import { conditionLabel } from "@/lib/conditions";
 
 /*
  * Scanner de bonnes affaires eBay sur les cartes suivies (#128), en test : montré dans `<Beta feature="ebay-deals">`.
@@ -26,7 +27,6 @@ const DISCOUNTS = [10, 15, 20, 25, 30, 40, 50];
 const EBAY_LEVELS: CardCondition[] = ["NM", "EX", "GD", "PL"];
 /** Les écarts proposés, plus celui déjà réglé s'il n'en fait pas partie. */
 const discountChoices = (current: number | null) => (current === null || DISCOUNTS.includes(current) ? DISCOUNTS : [...DISCOUNTS, current].sort((a, b) => a - b));
-const conditionName = (code: CardCondition) => `${code} · ${CONDITIONS.find((c) => c.code === code)?.label ?? code}`;
 
 /** Le réglage commun d'Achats, au-dessus de la liste des cartes suivies. */
 export function EbayDealsSettings({ data, onChanged }: { data: EbayDeals; onChanged: () => void }) {
@@ -103,7 +103,7 @@ export function EbayWatchPanel({ watch, defaultDiscount, cardName, onChanged }: 
         <Select value={watch.minCondition ?? ""} disabled={busy !== null} onChange={(e) => void update({ minCondition: e.target.value === "" ? null : (e.target.value as CardCondition) })}
           aria-label={t("État minimum pour {name}", { name: cardName })} className="h-8 w-auto text-[13px] md:h-8">
           <option value="">{t("Tous les états")}</option>
-          {EBAY_LEVELS.map((c) => <option key={c} value={c}>{t("{condition} ou mieux", { condition: conditionName(c) })}</option>)}
+          {EBAY_LEVELS.map((c) => <option key={c} value={c}>{t("{condition} ou mieux", { condition: conditionLabel(c) })}</option>)}
         </Select>
         <span className="text-xs text-muted-foreground">{watch.checkedAt ? t("Relevé eBay {age}", { age: age(watch.checkedAt) }) : t("Pas encore relevée sur eBay")}</span>
         <Button variant="ghost" size="sm" onClick={scan} disabled={busy !== null} className="ml-auto">{busy === "scan" ? <Spinner /> : <RefreshCw />} {t("Relever maintenant")}</Button>
@@ -117,7 +117,7 @@ export function EbayWatchPanel({ watch, defaultDiscount, cardName, onChanged }: 
               <a href={d.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 basis-full items-center gap-1 text-[13px] sm:basis-0 sm:flex-1 font-medium underline-offset-2 outline-none hover:underline focus-visible:underline">
                 <span className="truncate">{d.title}</span> <ExternalLink className="size-3 shrink-0" aria-hidden />
               </a>
-              <Badge variant="outline">{conditionName(d.condition)}</Badge>
+              <Badge variant="outline">{conditionLabel(d.condition)}</Badge>
               <span className="tabular text-[13px]">
                 <span className="font-medium">{formatIn(d.totalCents, d.currency)}</span>{" "}
                 <span className="text-muted-foreground">{d.shippingCents > 0 ? t("dont {price} de port", { price: formatIn(d.shippingCents, d.currency) }) : t("port offert")}</span>

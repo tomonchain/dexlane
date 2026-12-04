@@ -1442,6 +1442,10 @@ test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-
   await page.getByRole("tab", { name: "Règles" }).click();
   await expect(page.getByTestId("pricing-fees")).toContainText("eBay.com : frais de départ indicatifs pour les cartes à collectionner, 13,25 % du total de la vente et 0,40 $US par commande.");
   await expect(page.getByTestId("pricing-fees")).not.toContainText("€");
+  // Les états se lisent dans l'échelle américaine, cinq niveaux de NM à DMG (#223).
+  await expect(page.getByLabel("Part pour Lightly Played")).toBeVisible();
+  await expect(page.getByLabel("Part pour Damaged")).toBeVisible();
+  await expect(page.getByLabel("Part pour Excellent")).toHaveCount(0);
 
   // Ses annonces s'écrivent dans la langue de ce site, l'anglais, sans rien régler (#223).
   await page.goto("/settings/listing");

@@ -26,8 +26,9 @@ import { preloadOpenCv, scanCardPhoto, type CropOutcome, type Quad } from "@/lib
 import { prepareImage } from "@/lib/image";
 import { LANGUAGES, SCAN_SESSION_KEY, defaultScanSession, scanErrorMessage, submitErrorMessage, type ScanSession } from "@/lib/scan";
 import { useStored } from "@/lib/storage";
-import { CONDITIONS, type AcquisitionLot, type Candidate, type CardCondition, type PositionDetail, type Received, type ScanResult } from "@/lib/types";
+import { type AcquisitionLot, type Candidate, type CardCondition, type PositionDetail, type Received, type ScanResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { conditionChoices, conditionColumns, conditionName } from "@/lib/conditions";
 
 type Phase = "idle" | "reading" | "form" | "done";
 interface Entry {
@@ -553,7 +554,7 @@ function Scanner() {
               <Field label={t("État par défaut")}>
                 <Select value={session.condition ?? ""} onChange={(e) => setSession({ ...session, condition: e.target.value as CardCondition | "" })}>
                   <option value="">{t("À choisir à chaque carte")}</option>
-                  {CONDITIONS.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.label}</option>)}
+                  {conditionChoices(session.condition).map((c) => <option key={c.value} value={c.value}>{c.code} · {c.name}</option>)}
                 </Select>
               </Field>
             </div>
@@ -638,7 +639,8 @@ function Scanner() {
 
   const reading = scan?.reading;
   const read = reading ? [reading.name, reading.collector_number, reading.set_code, scan?.language.toUpperCase()].filter(Boolean).join(" · ") : "";
-  const conditionLabel = CONDITIONS.find((c) => c.code === condition)?.label;
+  const conditionLabel = condition ? conditionName(condition) : undefined;
+  const conditions = conditionChoices(condition);
   // Le cadrage se reprend à la main dès que la photo d'origine est lisible, que la carte ait été repérée ou non.
   const canAdjust = !!photoFile && crop !== "unreadable" && crop !== "too-small" && crop !== "pending";
 
@@ -830,9 +832,9 @@ function Scanner() {
 
         <div className="grid gap-5 lg:sticky lg:top-6">
           <Step n={3} title={t("État")} done={!!condition} id="etape-etat" attention={attention === "etape-etat"} aside={conditionLabel && <Badge variant="brand">{conditionLabel}</Badge>}>
-            <ChoiceGroup value={condition} onValueChange={setCondition} aria-label={t("État")} className="grid grid-cols-7 gap-1.5">
-              {CONDITIONS.map((c) => (
-                <Choice key={c.code} value={c.code} aria-label={c.label} title={c.label} className="px-0 font-mono text-[13px]">
+            <ChoiceGroup value={condition} onValueChange={setCondition} aria-label={t("État")} className={cn("grid gap-1.5", conditionColumns(conditions.length))}>
+              {conditions.map((c) => (
+                <Choice key={c.value} value={c.value} aria-label={c.name} title={c.name} className="px-0 font-mono text-[13px]">
                   {c.code}
                 </Choice>
               ))}

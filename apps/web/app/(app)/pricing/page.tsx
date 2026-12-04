@@ -15,14 +15,16 @@ import { StrategyPicker } from "@/components/strategy-picker";
 import { Pagination, SegmentedTabs } from "@/components/ui/tabs";
 import { Choice, ChoiceGroup } from "@/components/ui/toggle-group";
 import { ApiError, api } from "@/lib/api";
-import { parseAmount } from "@dexlane/shared";
+import { CARD_CONDITIONS, parseAmount } from "@dexlane/shared";
 import { amountInput, formatMoney, formatNumber, inCurrency, parseMoney, variantLabel } from "@/lib/format";
 import { currency, t, tn } from "@/lib/i18n";
 import { CATEGORY_LABEL, CATEGORY_VARIANT, DECIDABLE_CATEGORIES, FEE_PRESETS, age, moneyInput, minimumSingleCents, quoteLabel, reasonLabel, roundPrice, tierOf, type Category } from "@/lib/pricing";
-import { CONDITIONS, type FeePresets, type OfferPricing, type PricingSettings } from "@/lib/types";
+import { type FeePresets, type OfferPricing, type PricingSettings } from "@/lib/types";
 import { ListSkeleton } from "@/components/skeletons";
 import { SaveBar } from "@/components/ui/action-bar";
 import { useCachedState } from "@/lib/cache";
+import { conditionChoices, conditionCode, conditionColumns, conditionName } from "@/lib/conditions";
+import { cn } from "@/lib/utils";
 import { useAccount } from "@/components/plan";
 
 const PAGE_SIZE = 25;
@@ -158,7 +160,7 @@ export default function PricingPage() {
                         <span className="tabular text-xs text-muted-foreground">× {o.onHand}</span>
                       </div>
                       <p className="truncate text-xs text-muted-foreground">
-                        {o.card.setId} {o.card.localNumber} · {o.card.language.toUpperCase()} · {variantLabel({ ...o.card, stamp: "", subtype: "" })} · {o.condition}{o.isUnique ? ` · ${t("unique")}` : ""}
+                        {o.card.setId} {o.card.localNumber} · {o.card.language.toUpperCase()} · {variantLabel({ ...o.card, stamp: "", subtype: "" })} · {conditionCode(o.condition)}{o.isUnique ? ` · ${t("unique")}` : ""}
                       </p>
                       {o.reasons.length > 0 && (
                         <ul className="grid gap-0.5 text-xs text-warning">
@@ -246,7 +248,7 @@ function PriceModal({ offer, settings, onClose, onSaved }: { offer: OfferPricing
   }
 
   return (
-    <Modal title={t("Prix de {name}", { name: offer.card.name })} description={`${CONDITIONS.find((c) => c.code === offer.condition)?.label ?? offer.condition} · ${t("{n} en stock", { n: formatNumber(offer.onHand) })}`} onClose={onClose}>
+    <Modal title={t("Prix de {name}", { name: offer.card.name })} description={`${conditionName(offer.condition)} · ${t("{n} en stock", { n: formatNumber(offer.onHand) })}`} onClose={onClose}>
       <form className="grid gap-4" onSubmit={submit}>
         <dl className="tabular grid grid-cols-3 gap-px overflow-hidden rounded-lg border bg-border text-sm">
           {[
@@ -319,7 +321,7 @@ const rulesForm = (settings: PricingSettings) => ({
     minMarginCents: moneyInput(settings.minMarginCents), roundFromCents: moneyInput(settings.roundFromCents),
     roundStepCents: moneyInput(settings.roundStepCents),
   },
-  conditions: Object.fromEntries(CONDITIONS.map((c) => [c.code, String(settings.conditionPercent[c.code])])),
+  conditions: Object.fromEntries(CARD_CONDITIONS.map((c) => [c, String(settings.conditionPercent[c])])),
 });
 
 function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: PricingSettings) => void }) {
@@ -458,11 +460,11 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
           {number("maxAgeDays", t("Ancienneté maximale (jours)"), t("Au-delà, le relevé est jugé périmé et l'offre part en revue."))}
           <div className="grid gap-2">
             <span className="text-[13px] leading-none font-medium text-foreground/80">{t("Part du prix des ventes selon l'état (%)")}</span>
-            <div className="grid grid-cols-7 gap-1.5">
-              {CONDITIONS.map((c) => (
-                <label key={c.code} className="grid gap-1 text-center">
-                  <span className="font-mono text-xs text-muted-foreground" title={c.label}>{c.code}</span>
-                  <Input inputMode="numeric" value={conditions[c.code]} onChange={(e) => setConditions({ ...conditions, [c.code]: e.target.value })} aria-label={t("Part pour {condition}", { condition: c.label })} aria-invalid={parsed.conditions[c.code] === null} className="tabular px-1 text-center" />
+            <div className={cn("grid gap-1.5", conditionColumns(conditionChoices().length))}>
+              {conditionChoices().map((c) => (
+                <label key={c.value} className="grid gap-1 text-center">
+                  <span className="font-mono text-xs text-muted-foreground" title={c.name}>{c.code}</span>
+                  <Input inputMode="numeric" value={conditions[c.value]} onChange={(e) => setConditions({ ...conditions, [c.value]: e.target.value })} aria-label={t("Part pour {condition}", { condition: c.name })} aria-invalid={parsed.conditions[c.value] === null} className="tabular px-1 text-center" />
                 </label>
               ))}
             </div>

@@ -133,6 +133,12 @@ describe("listing words by language (#223)", () => {
     const graded = buildListingText({ ...charizard, grader: "PSA", grade: "10", certNumber: "12345678" }, { ...defaultTemplates("en"), language: "en" });
     expect(graded.title).toContain("PSA 10");
     expect(graded.description).toContain("Condition: Graded PSA 10, certificate no. 12345678");
+    // L'échelle des états du site : « EX » se lit « LP » sur eBay.com.
+    const played = buildListingText({ ...charizard, condition: "EX" }, { ...defaultTemplates("en"), language: "en", conditionScale: "US" });
+    expect(played.title).toBe("Dracaufeu 4/102 Set de Base Holo 1st Edition FR LP Pokémon Card");
+    expect(played.description).toContain("Condition: Lightly Played (LP)");
+    expect(variablesOf({ ...charizard, condition: "PO", conditionScale: "US" })).toMatchObject({ etat: "DMG", etat_nom: "Damaged" });
+    expect(variablesOf({ ...charizard, condition: "EX" })).toMatchObject({ etat: "EX", etat_nom: "Excellent" });
     expect(lotWords("en", 3)).toEqual({ heading: "Lot of 3 Pokémon cards:", reference: "Reference:" });
     expect(lotWords("fr", 3)).toEqual({ heading: "Lot de 3 cartes Pokémon :", reference: "Référence :" });
   });
