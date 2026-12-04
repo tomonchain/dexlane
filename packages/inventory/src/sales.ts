@@ -1,5 +1,5 @@
 import { accountMarket, recordEvent, withTx, type Db } from "@dexlane/db";
-import { DomainError } from "@dexlane/shared";
+import { DomainError, normalizeTracking } from "@dexlane/shared";
 import type { AllocationStatus, CardCondition } from "./internal";
 import { likePrefix } from "./locations";
 import { allocateOrder, importOrder, releaseAllocation } from "./orders";
@@ -404,8 +404,8 @@ export function shipOrder(sql: Db, input: ShipOrderInput) {
     const [shipment] = await tx<{ id: string; mode: ShippingMode }[]>`
       select id, mode from shipments where order_id = ${input.orderId} order by created_at desc limit 1 for update`;
     if (!shipment) throw new DomainError("SHIPMENT_NOT_FOUND", "this order has no shipment");
-    const tracking = input.tracking?.replace(/\s+/g, "").toUpperCase() || null;
-    const carrier = input.carrier ?? detectCarrier(tracking);
+    const tracking = normalizeTracking(input.tracking) || null;
+    const carrier = input.carrier ?? detectCarrier(tracking, (await accountMarket(tx)).country);
     if (needsTracking(shipment.mode) && !tracking) {
       throw new DomainError("TRACKING_REQUIRED", "a tracked shipment needs a tracking number before handover");
     }

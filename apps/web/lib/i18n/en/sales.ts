@@ -3,6 +3,10 @@ export const SALES: Record<string, string> = {
   // lib/sales.ts : modes de remise, étapes, erreurs (constantes traduites à l'affichage)
   "Lettre non suivie": "Untracked letter",
   "Lettre suivie": "Tracked letter",
+  "Courrier simple": "Untracked mail",
+  "Courrier suivi": "Tracked mail",
+  "Les autres transporteurs (USPS, UPS, FedEx, Royal Mail, Evri, Deutsche Post, DHL, Canada Post, Australia Post) sont reconnus à leur numéro de suivi et ont leur lien de suivi sur la vente ; la livraison s'y note à la main.":
+    "Other carriers (USPS, UPS, FedEx, Royal Mail, Evri, Deutsche Post, DHL, Canada Post, Australia Post) are recognised from their tracking number and get their tracking link on the sale; delivery is noted there by hand.",
   "Colis suivi": "Tracked parcel",
   "Remise en main propre": "Hand delivery",
   "À préparer": "To prepare",

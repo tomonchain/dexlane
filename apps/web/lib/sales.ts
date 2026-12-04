@@ -1,14 +1,19 @@
+import { CARRIER_NAMES, carriersFor, detectCarrier as detectCarrierIn, trackingUrl as carrierTrackingUrl } from "@dexlane/shared";
 import { ApiError } from "./api";
-import { t } from "./i18n";
+import { country, t } from "./i18n";
 import type { Carrier, OrderStage, ShippingMode } from "./types";
 
-export const SHIPPING_LABEL: Record<ShippingMode, string> = {
-  LETTER_UNTRACKED: "Lettre non suivie",
-  LETTER_TRACKED: "Lettre suivie",
-  PARCEL_TRACKED: "Colis suivi",
-  HAND_DELIVERY: "Remise en main propre",
-};
-export const SHIPPING_MODES = Object.keys(SHIPPING_LABEL) as ShippingMode[];
+/** Nom d'un mode d'envoi : ceux de La Poste en France, des noms qui valent pour toute poste ailleurs (#222). */
+export function shippingLabel(mode: ShippingMode): string {
+  const france = country() === "FR";
+  switch (mode) {
+    case "LETTER_UNTRACKED": return france ? t("Lettre non suivie") : t("Courrier simple");
+    case "LETTER_TRACKED": return france ? t("Lettre suivie") : t("Courrier suivi");
+    case "PARCEL_TRACKED": return t("Colis suivi");
+    case "HAND_DELIVERY": return t("Remise en main propre");
+  }
+}
+export const SHIPPING_MODES: ShippingMode[] = ["LETTER_UNTRACKED", "LETTER_TRACKED", "PARCEL_TRACKED", "HAND_DELIVERY"];
 export const needsTracking = (mode: ShippingMode) => mode === "LETTER_TRACKED" || mode === "PARCEL_TRACKED";
 
 export const STAGE_LABEL: Record<OrderStage, string> = {
@@ -30,26 +35,17 @@ const ERRORS: Record<string, string> = {
 };
 export const salesMessage = (e: unknown) => (e instanceof ApiError ? (ERRORS[e.code] ? t(ERRORS[e.code]!) : e.message) : (e as Error).message);
 
-export const CARRIER_LABEL: Record<Carrier, string> = { LA_POSTE: "La Poste / Colissimo", MONDIAL_RELAY: "Mondial Relay", OTHER: "Autre" };
-export const CARRIERS = Object.keys(CARRIER_LABEL) as Carrier[];
+/** Nom d'un transporteur : sa marque, la même dans toutes les langues. */
+export const carrierLabel = (carrier: Carrier): string => (carrier === "OTHER" ? t("Autre") : CARRIER_NAMES[carrier]);
+/** Transporteurs à proposer, ceux du pays du compte en tête. */
+export const carrierChoices = (): Carrier[] => carriersFor(country());
 
-/** Même règle que le serveur : La Poste (13 caractères ou format international), Mondial Relay (8 à 12 chiffres). */
-export function detectCarrier(tracking: string): Carrier | null {
-  const code = tracking.replace(/\s+/g, "").toUpperCase();
-  if (!code) return null;
-  if (/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(code) || (/^[0-9A-Z]{13}$/.test(code) && /[A-Z]/.test(code) && /\d{8,}/.test(code))) return "LA_POSTE";
-  if (/^\d{8,12}$/.test(code)) return "MONDIAL_RELAY";
-  return null;
-}
+/** Même règle que le serveur (`packages/shared/src/carriers.ts`) : le numéro et le pays du compte désignent le transporteur. */
+export const detectCarrier = (tracking: string): Carrier | null => detectCarrierIn(tracking, country());
 
-/** Page de suivi publique du transporteur. */
+/** Page de suivi publique du transporteur ; Mondial Relay y veut le code postal de livraison, lu dans l'adresse. */
 export function trackingUrl(carrier: Carrier | null, tracking: string, addressLines: string[] = []): string | null {
-  if (carrier === "LA_POSTE") return `https://www.laposte.fr/outils/suivre-vos-envois?code=${encodeURIComponent(tracking)}`;
-  if (carrier === "MONDIAL_RELAY") {
-    const postcode = addressLines.join(" ").match(/\b\d{5}\b/)?.[0];
-    return `https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition=${encodeURIComponent(tracking)}${postcode ? `&codePostal=${postcode}` : ""}`;
-  }
-  return null;
+  return carrierTrackingUrl(carrier, tracking, { postcode: addressLines.join(" ").match(/\b\d{5}\b/)?.[0] ?? null });
 }
 
 export const DELIVERY_LABEL: Record<string, string> = {

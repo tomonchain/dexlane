@@ -47,6 +47,12 @@ Retiré), avec le numéro de l'issue qu'il traite.
   comparent chaque annonce au prix de référence du compte, converti dans la devise du site. Les liens de recherche
   eBay et Cardmarket ouvrent le site du pays du compte et la langue de l'interface. Rien ne change pour un compte en
   euros (#221).
+- Transporteurs hors de France : USPS, UPS, FedEx, Royal Mail, Evri, Deutsche Post / DHL Paket, DHL Express,
+  Canada Post et Australia Post s'ajoutent à La Poste et Mondial Relay. À la remise, le numéro de suivi et le pays du
+  compte désignent le transporteur (modifiable), ceux du pays sont proposés en premier, et la vente porte le lien vers
+  la page de suivi du transporteur. Hors de France, les modes d'envoi s'appellent « Courrier simple », « Courrier
+  suivi » et « Colis suivi ». Le suivi automatique reste celui de La Poste et de Mondial Relay : pour les autres, la
+  livraison se note à la main (#222).
 - Fuseau horaire du compte : les journées de la boutique se comptent dans le fuseau de son propriétaire, plus à l'heure
   de Paris. Mises en ligne planifiées (« aujourd'hui », « demain », le calendrier), activité par jour, jour de la
   semaine et mois des ventes, nom des lots de scan et dates affichées le suivent. Un nouveau compte prend le fuseau de

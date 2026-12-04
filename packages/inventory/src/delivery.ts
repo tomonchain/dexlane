@@ -1,31 +1,19 @@
-import { recordEvent, type Db } from "@dexlane/db";
-import { DomainError } from "@dexlane/shared";
+import { accountMarket, recordEvent, type Db } from "@dexlane/db";
+import { CARRIERS, DomainError, detectCarrier, normalizeTracking, type Carrier } from "@dexlane/shared";
 
 /**
- * Livraison des envois et demandes d'avis. Le transporteur se déduit du numéro de suivi (ou se choisit à la remise) ;
- * la tâche quotidienne interroge La Poste et Mondial Relay pour les envois en route, et une livraison peut aussi se
- * noter à la main. 24 h après la livraison, la vente est « avis à demander » : un rappel part une fois, et la vente
- * le reste jusqu'à ce que la demande soit marquée faite.
+ * Livraison des envois et demandes d'avis. Le transporteur se déduit du numéro de suivi et du pays du compte (ou se
+ * choisit à la remise ; table des transporteurs : `packages/shared/src/carriers.ts`, #222) ; la tâche quotidienne
+ * interroge La Poste et Mondial Relay pour les envois en route, et une livraison peut aussi se noter à la main. 24 h
+ * après la livraison, la vente est « avis à demander » : un rappel part une fois, et la vente le reste jusqu'à ce que
+ * la demande soit marquée faite.
  */
 
-export const CARRIERS = ["LA_POSTE", "MONDIAL_RELAY", "OTHER"] as const;
-export type Carrier = (typeof CARRIERS)[number];
+export { CARRIERS, detectCarrier, type Carrier };
 export type DeliveryStatus = "HANDED_OVER" | "IN_TRANSIT" | "DELIVERED" | "RETURNED" | "LOST";
 
 /** Délai après la livraison avant de demander un avis. */
 export const REVIEW_DELAY_HOURS = 24;
-
-/**
- * Transporteur d'après le numéro : La Poste (lettre suivie « 1K… », Colissimo « 6A… », 13 caractères ou format
- * international « LA123456789FR ») ou Mondial Relay (8 à 12 chiffres) ; null s'il n'est pas reconnu.
- */
-export function detectCarrier(tracking: string | null | undefined): Carrier | null {
-  const code = tracking?.replace(/\s+/g, "").toUpperCase() ?? "";
-  if (!code) return null;
-  if (/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(code) || /^[0-9A-Z]{13}$/.test(code) && /[A-Z]/.test(code) && /\d{8,}/.test(code)) return "LA_POSTE";
-  if (/^\d{8,12}$/.test(code)) return "MONDIAL_RELAY";
-  return null;
-}
 
 /** Résultat d'une interrogation du transporteur. */
 export interface TrackingResult {
@@ -103,8 +91,9 @@ export async function markDelivered(sql: Db, orderId: string, actor: string): Pr
 /** Corrige le transporteur ou le numéro de suivi d'un envoi. */
 export async function updateTracking(sql: Db, orderId: string, input: { carrier?: Carrier | null; tracking?: string | null }): Promise<void> {
   const shipment = await shipmentOf(sql, orderId);
-  const tracking = input.tracking === undefined ? undefined : input.tracking?.replace(/\s+/g, "").toUpperCase() || null;
-  const carrier = input.carrier !== undefined ? input.carrier : tracking !== undefined ? detectCarrier(tracking) : undefined;
+  const tracking = input.tracking === undefined ? undefined : normalizeTracking(input.tracking) || null;
+  const carrier = input.carrier !== undefined ? input.carrier
+    : tracking !== undefined ? detectCarrier(tracking, (await accountMarket(sql)).country) : undefined;
   await sql`
     update shipments set
       tracking = ${tracking === undefined ? sql`tracking` : tracking},

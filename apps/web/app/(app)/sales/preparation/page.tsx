@@ -12,7 +12,7 @@ import { SwitchRow } from "@/components/ui/switch";
 import { api } from "@/lib/api";
 import { dateFormat, formatMoney, variantLabel } from "@/lib/format";
 import { t, timeZone, tn } from "@/lib/i18n";
-import { SHIPPING_LABEL } from "@/lib/sales";
+import { shippingLabel } from "@/lib/sales";
 import type { OrderDetail, Seller, ShippingRun, SlipPaper } from "@/lib/types";
 import { PreparationSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
@@ -57,7 +57,7 @@ function OrderHeader({ order }: { order: OrderDetail }) {
     <>
       <p className="text-[11px] leading-snug">
         {t("Commande")} <strong className="font-mono">{order.externalId}</strong> · {CHANNEL_LABEL[order.channel] ? t(CHANNEL_LABEL[order.channel]!) : order.channel}
-        <br />{day().format(new Date(order.orderedAt))}{order.shipment ? ` · ${t(SHIPPING_LABEL[order.shipment.mode])}` : ""}
+        <br />{day().format(new Date(order.orderedAt))}{order.shipment ? ` · ${shippingLabel(order.shipment.mode)}` : ""}
       </p>
       {(order.buyerName || order.addressLines.length > 0) && (
         <p className="text-[12px] leading-snug">

@@ -15,7 +15,7 @@ import { api, createKeyring } from "@/lib/api";
 import { formatMoney, inCurrency, parseMoney, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { moneyInput } from "@/lib/pricing";
-import { SHIPPING_LABEL, SHIPPING_MODES, salesMessage } from "@/lib/sales";
+import { SHIPPING_MODES, salesMessage, shippingLabel } from "@/lib/sales";
 import type { SellableOffer, ShippingMode } from "@/lib/types";
 import { ActionBar } from "@/components/ui/action-bar";
 
@@ -171,7 +171,7 @@ export default function NewSalePage() {
             <CardContent className="grid gap-4">
               <h2 className="text-[15px] font-semibold tracking-tight">{t("Mode de remise")}</h2>
               <ChoiceGroup value={mode} onValueChange={setMode} aria-label={t("Mode de remise")} className="grid grid-cols-2 gap-2">
-                {SHIPPING_MODES.map((m) => <Choice key={m} value={m} className="h-auto min-h-11 px-2 py-2 text-center text-[13px] leading-tight">{t(SHIPPING_LABEL[m])}</Choice>)}
+                {SHIPPING_MODES.map((m) => <Choice key={m} value={m} className="h-auto min-h-11 px-2 py-2 text-center text-[13px] leading-tight">{shippingLabel(m)}</Choice>)}
               </ChoiceGroup>
               <Field label={inCurrency(t("Frais de port facturés"))} hint={t("Ajoutés au total encaissé.")}>
                 <Input inputMode="decimal" value={shipping} onChange={(e) => setShipping(e.target.value)} onFocus={(e) => e.target.select()} aria-invalid={shippingCents === null} className="tabular" />

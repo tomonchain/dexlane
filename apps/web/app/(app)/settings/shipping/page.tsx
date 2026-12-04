@@ -16,9 +16,8 @@ import { api } from "@/lib/api";
 import { formatMoney, inCurrency, parseMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { moneyInput } from "@/lib/pricing";
-import { SHIPPING_LABEL } from "@/lib/sales";
 import type { ShippingCosts, ShippingCostsView } from "@/lib/types";
-import { CARRIER_LABEL, SHIPPING_MODES } from "@/lib/sales";
+import { SHIPPING_MODES, carrierLabel, shippingLabel } from "@/lib/sales";
 
 type PostalMode = keyof ShippingCosts["postage"];
 const POSTAL: PostalMode[] = ["LETTER_UNTRACKED", "LETTER_TRACKED", "PARCEL_TRACKED"];
@@ -97,7 +96,7 @@ export default function ShippingCostsPage() {
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 {POSTAL.map((m) => (
-                  <Field key={m} label={inCurrency(t(SHIPPING_LABEL[m]))}>
+                  <Field key={m} label={inCurrency(shippingLabel(m))}>
                     <Input inputMode="decimal" value={form.postage[m]} placeholder="—" aria-invalid={invalid(form.postage[m], parsed!.postage[m])}
                       onChange={(e) => setForm({ ...form, postage: { ...form.postage, [m]: e.target.value } })} className="tabular" />
                   </Field>
@@ -129,7 +128,7 @@ export default function ShippingCostsPage() {
                   <p className="text-xs text-muted-foreground" data-testid="supplies-per-card">
                     {t("Soit {amount} de fournitures par carte, plus par envoi : {modes}.", {
                       amount: formatMoney(stock.perCardCents),
-                      modes: SHIPPING_MODES.map((m) => `${t(SHIPPING_LABEL[m]).toLowerCase()} ${formatMoney(stock.perShipmentCents[m])}`).join(", "),
+                      modes: SHIPPING_MODES.map((m) => `${shippingLabel(m).toLowerCase()} ${formatMoney(stock.perShipmentCents[m])}`).join(", "),
                     })}
                   </p>
                   <Button asChild variant="outline" size="sm" className="justify-self-start"><Link href="/stock?section=supplies"><PackageOpen /> {t("Gérer les fournitures")}</Link></Button>
@@ -160,13 +159,14 @@ export default function ShippingCostsPage() {
                 {([["LA_POSTE", "LAPOSTE_OKAPI_KEY", "Clé « Suivi » gratuite sur developer.laposte.fr"], ["MONDIAL_RELAY", "MONDIAL_RELAY_ENSEIGNE, MONDIAL_RELAY_PRIVATE_KEY", "Code enseigne et clé privée du compte Mondial Relay"]] as const).map(([carrier, env, hint]) => (
                   <li key={carrier} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
                     <span className="min-w-0 flex-1">
-                      <span className="block font-medium">{t(CARRIER_LABEL[carrier])}</span>
+                      <span className="block font-medium">{carrierLabel(carrier)}</span>
                       {!carriers?.[carrier] && <span className="block text-xs text-muted-foreground">{t(hint)} · <Code className="text-[11px]">{env}</Code></span>}
                     </span>
                     {carriers && <Badge variant={carriers[carrier] ? "success" : "outline"}>{carriers[carrier] ? t("Relié") : t("Non relié")}</Badge>}
                   </li>
                 ))}
               </ul>
+              <p className="text-xs text-muted-foreground">{t("Les autres transporteurs (USPS, UPS, FedEx, Royal Mail, Evri, Deutsche Post, DHL, Canada Post, Australia Post) sont reconnus à leur numéro de suivi et ont leur lien de suivi sur la vente ; la livraison s'y note à la main.")}</p>
               <p className="text-xs text-muted-foreground">{t("Les identifiants se renseignent dans les variables d'environnement du déploiement (Vercel), jamais dans l'application.")}</p>
             </CardContent>
           </Card>

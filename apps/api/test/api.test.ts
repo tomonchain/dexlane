@@ -513,6 +513,39 @@ describe("delivery tracking and reviews", () => {
     expect([refused.status, refused.json.error.code]).toEqual([409, "REVIEW_NOT_SENDABLE"]);
   });
 
+  it("recognises the carrier of a tracking number from the country of the account (#222)", async () => {
+    await call("POST", "/api/locations", { body: { code: "BOX-01" } });
+    const variantId = await fouinarReverse();
+    const received = (await call("POST", "/api/inventory/receive", { body: { variantId, condition: "NM", quantity: 6, locationCode: "BOX-01", unitCostCents: 20 } })).json;
+    const sell = async (handover: Record<string, string>) => {
+      const order = (await call("POST", "/api/orders", { body: { lines: [{ offerId: received.offer.id, qty: 1, unitPriceCents: 100 }], shippingMode: "PARCEL_TRACKED" } })).json;
+      await call("POST", `/api/orders/${order.id}/pick`, { body: { allocationId: order.lines[0].allocations[0].id, unitSku: order.lines[0].allocations[0].unitSku } });
+      await call("POST", `/api/orders/${order.id}/pack`);
+      return (await call("POST", `/api/orders/${order.id}/handover`, { body: handover })).json;
+    };
+    const market = (country: string) => call("PUT", "/api/account/market", { body: { country } });
+
+    // Douze chiffres : Mondial Relay en France, FedEx aux États-Unis, à choisir au Royaume-Uni.
+    expect((await sell({ tracking: "123456789012" })).delivery).toMatchObject({ carrier: "MONDIAL_RELAY" });
+    expect((await market("US")).status).toBe(200);
+    expect((await sell({ tracking: "123456789012" })).delivery).toMatchObject({ carrier: "FEDEX" });
+    const usps = await sell({ tracking: "9400 1118 9922 3344 5566 77" });
+    expect(usps.delivery).toMatchObject({ carrier: "USPS", tracking: "9400111899223344556677", status: "HANDED_OVER" });
+    expect((await market("GB")).status).toBe(200);
+    const royal = await sell({ tracking: "rr 1234 5678 5gb" });
+    expect(royal.delivery).toMatchObject({ carrier: "ROYAL_MAIL", tracking: "RR123456785GB" });
+    const unknown = await sell({ tracking: "123456789012" });
+    expect(unknown.delivery).toMatchObject({ carrier: null, tracking: "123456789012" });
+
+    // Le numéro corrigé désigne un autre transporteur ; le vendeur peut aussi le choisir lui-même.
+    expect((await call("PATCH", `/api/orders/${unknown.id}/tracking`, { body: { tracking: "1234567890123456" } })).json.delivery).toMatchObject({ carrier: "EVRI" });
+    expect((await call("PATCH", `/api/orders/${unknown.id}/tracking`, { body: { carrier: "DHL" } })).json.delivery).toMatchObject({ carrier: "DHL", tracking: "1234567890123456" });
+    expect((await sell({ tracking: "X1", carrier: "AUSTRALIA_POST" })).delivery).toMatchObject({ carrier: "AUSTRALIA_POST" });
+    expect((await call("PATCH", `/api/orders/${unknown.id}/tracking`, { body: { carrier: "PONY_EXPRESS" } })).status).toBe(400);
+    // La livraison de ces transporteurs se note à la main : aucun n'est suivi automatiquement.
+    expect((await call("POST", `/api/orders/${royal.id}/delivered`)).json.delivery).toMatchObject({ status: "DELIVERED", carrier: "ROYAL_MAIL" });
+  });
+
   it("sends the review request to an eBay buyer through the channel, once, and notes nothing when eBay refuses (#201)", async () => {
     const messages: { orderExternalId: string; subject: string; body: string }[] = [];
     let refuse = true;
