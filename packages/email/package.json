@@ -7,7 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./catalog": "./src/catalog.ts",
-    "./texts": "./src/i18n/fr.ts"
+    "./texts": "./src/i18n/index.ts"
   },
   "scripts": {
     "test": "vitest run"

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { OWNER_ACCOUNT_ID, type Db } from "@dexlane/db";
 import { useTestDb } from "@dexlane/db/testing";
 import {
-  addressStatus, enqueueEmail, getEmailPreferences, handleProviderEvent, processEmailQueue, sendEmailNow, setEmailPreferences, unsubscribeToken,
+  addressStatus, enqueueEmail, getEmailPreferences, handleProviderEvent, openEditionCategories, processEmailQueue, sendEmailNow, setEmailPreferences, unsubscribeToken,
   verifyUnsubscribeToken, verifyWebhookSignature, type EmailTransport, type OutgoingEmail,
 } from "../src";
 import { createHmac } from "node:crypto";
@@ -28,10 +28,10 @@ function fakeTransport(opts: { fail?: number } = {}) {
   return { transport, sent };
 }
 
-async function user(db: Db, opts: { email?: string; timezone?: string } = {}) {
+async function user(db: Db, opts: { email?: string; timezone?: string; locale?: string } = {}) {
   const [account] = await db<{ id: string }[]>`insert into accounts default values returning id`;
   const id = randomUUID();
-  await db`insert into auth_users (id, name, email, "emailVerified", "accountId") values (${id}, 'Vendeur', ${opts.email ?? `${id}@exemple.fr`}, true, ${account!.id})`;
+  await db`insert into auth_users (id, name, email, "emailVerified", "accountId", locale) values (${id}, 'Vendeur', ${opts.email ?? `${id}@exemple.fr`}, true, ${account!.id}, ${opts.locale ?? null})`;
   if (opts.timezone) await db`insert into user_preferences (account_id, user_id, timezone) values (${account!.id}, ${id}, ${opts.timezone})`;
   return { accountId: account!.id, userId: id, email: opts.email ?? `${id}@exemple.fr` };
 }
@@ -57,6 +57,46 @@ describe("file d'envoi", () => {
     expect(sent[0]!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
     const [row] = await sql<{ status: string; providerId: string }[]>`select status, provider_id from email_log`;
     expect(row).toEqual({ status: "sent", providerId: "re_1" });
+  });
+
+  it("l'e-mail s'écrit dans la langue de l'utilisateur, relue à l'envoi ; une adresse figée prend celle de l'expéditeur (#217)", async () => {
+    const u = await user(sql, { locale: "en" });
+    const french = await user(sql);
+    const unknown = await user(sql, { locale: "xx" });
+    const at = MORNING.toISOString();
+    await enqueueEmail(sql, { template: "password_changed", key: "en-1", accountId: u.accountId, userId: u.userId, vars: { at } });
+    await enqueueEmail(sql, { template: "password_changed", key: "fr-1", accountId: french.accountId, userId: french.userId, vars: { at } });
+    await enqueueEmail(sql, { template: "password_changed", key: "xx-1", accountId: unknown.accountId, userId: unknown.userId, vars: { at } });
+    // Invitation : la personne invitée n'a pas encore de compte, l'e-mail part dans la langue de qui l'invite.
+    await enqueueEmail(sql, { template: "team_invitation", key: "inv-1", accountId: u.accountId, to: "Invitee@Example.com", locale: "en", vars: { inviter: u.email }, secret: { url: "https://dexlane.example/join?token=x" } });
+    // La langue change avant l'envoi : c'est la nouvelle qui vaut.
+    await sql`update auth_users set locale = 'en' where id = ${french.userId}`;
+    const { transport, sent } = fakeTransport();
+    await run(transport);
+    const subjectTo = (address: string) => sent.find((m) => m.to === address)?.subject;
+    expect(subjectTo(u.email)).toBe("Your password was changed");
+    expect(subjectTo(french.email)).toBe("Your password was changed");
+    expect(subjectTo(unknown.email)).toBe("Ton mot de passe a été modifié");
+    expect(subjectTo("invitee@example.com")).toBe("You are invited to Dexlane");
+    expect(sent.find((m) => m.to === u.email)!.text).toContain("The Dexlane team");
+
+    const now = fakeTransport();
+    await sendEmailNow({ root: sql, transport: now.transport, settings }, { template: "verify_email", key: "v-1", accountId: u.accountId, userId: u.userId, vars: {}, secret: { url: "https://dexlane.example/verify?token=x" } });
+    expect(now.sent[0]!.subject).toBe("Confirm your email address");
+  });
+
+  it("le consentement à la lettre d'information garde le texte lu, dans sa langue", async () => {
+    const u = await user(sql, { locale: "en" });
+    // La lettre d'information n'existe que si l'édition l'ouvre.
+    openEditionCategories(["marketing"]);
+    try {
+      await setEmailPreferences(sql, { accountId: u.accountId, userId: u.userId, change: { marketing: true }, source: "settings", locale: "en" });
+      await setEmailPreferences(sql, { accountId: u.accountId, userId: u.userId, change: { marketing: false }, source: "settings" });
+    } finally {
+      openEditionCategories([]);
+    }
+    const rows = await sql<{ text: string }[]>`select text from email_consents where user_id = ${u.userId} order by created_at`;
+    expect(rows.map((r) => r.text)).toEqual(["I want to receive Dexlane news (one email a month at most).", "Je veux recevoir les nouveautés de Dexlane (un e-mail par mois au maximum)."]);
   });
 
   it("une catégorie désactivée n'envoie plus rien ; une catégorie obligatoire envoie toujours", async () => {

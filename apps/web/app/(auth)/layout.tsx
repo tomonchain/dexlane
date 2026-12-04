@@ -3,14 +3,18 @@ import { GeistSans } from "geist/font/sans";
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { I18nProvider } from "@/components/i18n-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SITE_URL } from "@/config/site";
+import { setRequestLocale } from "@/lib/i18n";
+import { requestLocale } from "@/lib/request-locale";
 import "../globals.css";
 
 /**
  * Layout racine des écrans de compte du site (inscription, vérification de l'adresse, mot de passe oublié) : sans
- * l'en-tête ni le pied de page marketing, chaque page se pose dans AuthLayout. Comme le site marketing, sans cookie ni
- * session, pour un rendu statique. La connexion, elle, vit dans l'application (app/(app)/login).
+ * l'en-tête ni le pied de page marketing, chaque page se pose dans AuthLayout. Sans session ; la langue est celle de
+ * l'appareil (cookie posé par le choix de la langue, sinon la langue du navigateur), comme dans l'application : ces
+ * écrans sont donc rendus à la demande (#217). La connexion, elle, vit dans l'application (app/(app)/login).
  */
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -27,14 +31,18 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function AuthRootLayout({ children }: { children: ReactNode }) {
+export default async function AuthRootLayout({ children }: { children: ReactNode }) {
+  const { locale, intl } = await requestLocale();
+  setRequestLocale(locale, intl);
   return (
     // suppressHydrationWarning : la classe de thème est posée avant l'hydratation par next-themes.
-    <html lang="fr" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
+    <html lang={locale} className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <body>
-        <ThemeProvider>
-          <main>{children}</main>
-        </ThemeProvider>
+        <I18nProvider locale={locale} intl={intl}>
+          <ThemeProvider>
+            <main>{children}</main>
+          </ThemeProvider>
+        </I18nProvider>
         <Analytics />
       </body>
     </html>

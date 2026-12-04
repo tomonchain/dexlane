@@ -15,12 +15,18 @@ const CATEGORY_LABEL: Record<string, string> = {
  * Prévisualisation des e-mails (#156), en développement seulement : chaque modèle avec des données fictives, en HTML
  * (clair ou sombre, selon le système) et en texte brut.
  */
-export default async function EmailPreviewPage({ searchParams }: { searchParams: Promise<{ id?: string; view?: string }> }) {
+export default async function EmailPreviewPage({ searchParams }: { searchParams: Promise<{ id?: string; view?: string; lang?: string }> }) {
   if (!previewEnabled()) notFound();
-  const { id, view } = await searchParams;
+  const { id, view, lang } = await searchParams;
+  // Langue de l'aperçu, gardée d'un lien à l'autre.
+  const english = lang === "en";
+  const query = (params: Record<string, string | undefined>) => {
+    const q = new URLSearchParams(Object.entries({ ...params, lang: english ? "en" : undefined }).flatMap(([k, v]) => (v ? [[k, v]] : [])));
+    return q.size ? `?${q}` : "";
+  };
   const templates = previewTemplates();
   const current = id && templates.some((t) => t.id === id) ? id : templates[0]!.id;
-  const preview = renderPreview(current)!;
+  const preview = renderPreview(current, lang)!;
   const groups = Object.entries(Object.groupBy(templates, (t) => t.category));
 
   return (
@@ -33,7 +39,7 @@ export default async function EmailPreviewPage({ searchParams }: { searchParams:
             <ul className="grid gap-0.5">
               {list!.map((t) => (
                 <li key={t.id}>
-                  <Link href={`/dev/emails?id=${t.id}${view === "text" ? "&view=text" : ""}`}
+                  <Link href={`/dev/emails${query({ id: t.id, view: view === "text" ? "text" : undefined })}`}
                     className={`block rounded px-2 py-1 font-mono text-[13px] hover:bg-accent ${t.id === current ? "bg-accent font-semibold" : ""}`}>
                     {t.id}
                   </Link>
@@ -49,9 +55,10 @@ export default async function EmailPreviewPage({ searchParams }: { searchParams:
           <h1 className="text-xl font-semibold">{preview.subject}</h1>
           <p className="text-sm text-muted-foreground">{preview.trigger}</p>
           <p className="flex flex-wrap gap-3 text-sm">
-            <Link className="underline" href={`/dev/emails?id=${current}`}>HTML</Link>
-            <Link className="underline" href={`/dev/emails?id=${current}&view=text`}>Texte brut</Link>
-            <a className="underline" href={`/dev/emails/${current}`} target="_blank" rel="noreferrer">Ouvrir seul</a>
+            <Link className="underline" href={`/dev/emails${query({ id: current })}`}>HTML</Link>
+            <Link className="underline" href={`/dev/emails${query({ id: current, view: "text" })}`}>Texte brut</Link>
+            <a className="underline" href={`/dev/emails/${current}${query({})}`} target="_blank" rel="noreferrer">Ouvrir seul</a>
+            <Link className="underline" href={`/dev/emails?id=${current}${view === "text" ? "&view=text" : ""}${english ? "" : "&lang=en"}`}>{english ? "Français" : "English"}</Link>
             {Object.keys(preview.headers).length > 0 && <span className="text-muted-foreground">En-têtes : {Object.keys(preview.headers).join(", ")}</span>}
           </p>
         </header>

@@ -121,20 +121,22 @@ ${items}${callout}${highlights}${action}${signature}${note}
 /** La version texte brut : le même contenu, dans le même ordre ; le lien d'action en clair. */
 export function renderText(subject: string, body: Body, frame: Frame): string {
   const blocks: string[] = [body.heading ?? subject];
-  if (body.details?.length) blocks.push(body.details.map((d) => `${d.label} : ${d.value}`).join("\n"));
+  // Le deux-points français se détache du mot qui le précède ; l'anglais le colle.
+  const colon = frame.lang === "fr" ? " : " : ": ";
+  if (body.details?.length) blocks.push(body.details.map((d) => `${d.label}${colon}${d.value}`).join("\n"));
   blocks.push(...body.paragraphs);
-  if (body.items?.length) blocks.push(body.items.map((it) => `- ${it.label}${it.detail ? ` : ${it.detail}` : ""}`).join("\n"));
+  if (body.items?.length) blocks.push(body.items.map((it) => `- ${it.label}${it.detail ? `${colon}${it.detail}` : ""}`).join("\n"));
   if (body.callout) {
     const rule = "=".repeat(Math.min(72, Math.max(20, body.callout.length)));
     blocks.push(`${rule}\n${body.callout}\n${rule}`);
   }
   if (body.highlights?.length) blocks.push(body.highlights.map((h) => `${h.value} ${h.label}`).join("\n"));
-  if (body.action) blocks.push(`${body.action.label} : ${body.action.url}`);
+  if (body.action) blocks.push(`${body.action.label}${colon}${body.action.url}`);
   if (frame.signature) blocks.push(frame.signature);
   if (body.note) blocks.push(body.note);
   const footer = frame.footer.kind === "mandatory"
     ? frame.footer.text
-    : `${frame.footer.unsubscribe.label} : ${frame.footer.unsubscribe.url}\n${frame.footer.manage.label} : ${frame.footer.manage.url}`;
+    : `${frame.footer.unsubscribe.label}${colon}${frame.footer.unsubscribe.url}\n${frame.footer.manage.label}${colon}${frame.footer.manage.url}`;
   blocks.push(`--\n${footer}${frame.publisher ? `\n${frame.publisher}` : ""}`);
   return `${blocks.join("\n\n")}\n`;
 }

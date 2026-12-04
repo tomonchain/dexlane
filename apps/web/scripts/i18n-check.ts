@@ -7,6 +7,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { progressionTexts } from "@dexlane/insights/config";
 import { BETA_FEATURES } from "@dexlane/shared";
+import { AUTH, AUTH_SEO } from "../components/auth/content";
+import { EDITION } from "../config/edition";
 import { EN } from "../lib/i18n/en";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -78,6 +80,19 @@ for (const text of progressionTexts()) {
 for (const text of BETA_FEATURES.flatMap((f) => [f.name, f.description])) {
   keys++;
   if (EN[text] === undefined) missing.push(`@dexlane/shared (BETA_FEATURES)  ${JSON.stringify(text)}`);
+}
+
+// Textes des écrans de compte (inscription, mot de passe, liens reçus par e-mail), traduits à l'affichage par t() (#217).
+// Ceux que l'édition fournit (config/edition.ts) se traduisent par son champ `en` : ils ne sont pas contrôlés ici.
+const strings = (node: unknown): string[] =>
+  typeof node === "string" ? [node] : node && typeof node === "object" ? Object.values(node).flatMap(strings) : [];
+const fromEdition = new Set(strings(EDITION));
+for (const text of new Set([...strings(AUTH), ...strings(AUTH_SEO)])) {
+  if (fromEdition.has(text)) continue;
+  keys++;
+  const en = EN[text];
+  if (en === undefined) missing.push(`components/auth/content.ts  ${JSON.stringify(text)}`);
+  else if (vars(en) !== vars(text)) mismatched.push(`components/auth/content.ts  ${JSON.stringify(text)} → ${JSON.stringify(en)}`);
 }
 
 console.log(`${keys} textes traduisibles, ${Object.keys(EN).length} traductions.`);

@@ -376,3 +376,52 @@ describe("eBay and orders", () => {
     expect(mails[0]!.text).not.toMatch(/Jean|Secrète/);
   });
 });
+
+describe("language of the user (#217)", () => {
+  const password = "un-bon-mot-de-passe";
+
+  it("writes every e-mail of an account opened in English in English, from sign-up on, and follows a later change", async () => {
+    await req("POST", "/api/auth/sign-up/email", { body: { name: "sam", email: "sam@example.com", password, callbackURL: "/signup/verify", locale: "en" } });
+    expect(subjects()).toEqual(["Confirm your email address"]);
+    expect(mails[0]!.text).toContain("Welcome to Dexlane! Confirm your address to activate your account.");
+    expect(mails[0]!.html).toContain('<html lang="en">');
+    const { cookie } = await req("GET", linkIn(mails[0]!));
+    expect((await req("GET", "/api/account", { cookie })).json.locale).toBe("en");
+
+    mails.length = 0;
+    await req("POST", "/api/auth/request-password-reset", { body: { email: "sam@example.com", redirectTo: "/reset-password" } });
+    expect((await req("POST", "/api/account/email", { body: { email: "sam.new@example.com", password }, cookie })).status).toBe(200);
+    await processQueue();
+    expect(subjects().sort()).toEqual(["Confirm your new email address", "Reset your password", "The email address of your account was changed"]);
+
+    // La langue se change dans Compte : les e-mails suivants la prennent.
+    expect((await req("PUT", "/api/account/locale", { body: { locale: "fr" }, cookie })).json).toEqual({ locale: "fr" });
+    expect((await req("GET", "/api/account", { cookie })).json.locale).toBe("fr");
+    mails.length = 0;
+    await req("POST", "/api/auth/request-password-reset", { body: { email: "sam@example.com", redirectTo: "/reset-password" } });
+    expect(subjects()).toEqual(["Réinitialise ton mot de passe"]);
+  });
+
+  it("takes the language of the device only for a user who has none yet; afterwards the stored one wins", async () => {
+    const u = await register("ancien@example.com");
+    expect((await req("GET", "/api/account", { cookie: u.cookie })).json.locale).toBeNull();
+    // Sans langue connue, les e-mails restent en français.
+    await req("POST", "/api/auth/request-password-reset", { body: { email: u.email, redirectTo: "/reset-password" } });
+    expect(subjects()).toEqual(["Réinitialise ton mot de passe"]);
+
+    expect((await req("PUT", "/api/account/locale", { body: { device: "en" }, cookie: u.cookie })).json).toEqual({ locale: "en" });
+    // Un autre appareil, en français : il se range à la langue du compte.
+    expect((await req("PUT", "/api/account/locale", { body: { device: "fr" }, cookie: u.cookie })).json).toEqual({ locale: "en" });
+    expect((await req("GET", "/api/account", { cookie: u.cookie })).json.locale).toBe("en");
+    expect((await req("PUT", "/api/account/locale", { body: { locale: "xx" }, cookie: u.cookie })).status).toBeGreaterThanOrEqual(400);
+    expect((await req("PUT", "/api/account/locale", { body: { locale: "fr" } })).status).toBe(403);
+  });
+
+  it("does not keep a language the application does not speak", async () => {
+    await req("POST", "/api/auth/sign-up/email", { body: { name: "kim", email: "kim@example.com", password, callbackURL: "/signup/verify", locale: "tlh" } });
+    expect(subjects()).toEqual(["Confirme ton adresse e-mail"]);
+    const [row] = await sql<{ locale: string | null }[]>`select locale from auth_users where email = 'kim@example.com'`;
+    expect(row!.locale).toBeNull();
+  });
+});
+

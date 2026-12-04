@@ -42,7 +42,8 @@ Le README décrit l'application ; ce fichier dit comment y travailler. Le dépô
 ## Code
 
 - Textes de l'interface en français dans `t()`, traduction anglaise dans `apps/web/lib/i18n/en` (vérifié par
-  `pnpm --filter @dexlane/web test`).
+  `pnpm --filter @dexlane/web test`). Textes des e-mails dans `packages/email/src/i18n/fr.ts` et `en.ts`, de même forme
+  (vérifié par les tests du paquet). L'internationalisation se suit dans l'issue chapeau #216.
 - Avant de pousser : `pnpm typecheck` et `pnpm test` (base de test : `TEST_DATABASE_URL`).
 - Ce dépôt est le cœur : une installation sert une boutique. Ce qui ne sert qu'à l'édition hébergée (site public,
   puis comptes multiples, forfaits, facturation) n'y entre pas ; elle s'y accroche par `apps/web/config/edition.ts`

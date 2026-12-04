@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORIES, CORE_TEMPLATES, publishFailuresDigest, quotaReached, renderTemplate, twoFactorChanged, maskEmail } from "../src";
+import { CATEGORIES, CORE_TEMPLATES, en, fr, publishFailuresDigest, quotaReached, renderTemplate, twoFactorChanged, maskEmail } from "../src";
 
 const ctx = { baseUrl: "https://dexlane.example", timeZone: "Europe/Paris", unsubscribeUrl: "https://dexlane.example/email/unsubscribe?t=jeton", publisher: "Éditeur SAS, 1 rue de l'Exemple, 75000 Paris" };
 
@@ -105,3 +105,56 @@ describe("catalogue des e-mails", () => {
     expect(maskEmail("al@x.io")).toBe("a***@x***.io");
   });
 });
+
+describe("e-mails en anglais (#217)", () => {
+  const english = { ...ctx, locale: "en" as const };
+
+  /** Chaque texte d'une langue, avec son chemin : « verify_email.subject ». */
+  const flatten = (node: unknown, path = ""): [string, string][] =>
+    typeof node === "string" ? [[path, node]] : Object.entries(node as object).flatMap(([key, value]) => flatten(value, path ? `${path}.${key}` : key));
+  const variables = (text: string) => [...text.matchAll(/\{([a-z0-9_]+)\}/g)].map((m) => m[1]).sort().join(",");
+
+  it("chaque texte a sa traduction, avec les mêmes variables", () => {
+    const french = new Map(flatten(fr));
+    const translated = new Map(flatten(en));
+    expect([...translated.keys()].sort()).toEqual([...french.keys()].sort());
+    for (const [path, text] of french) {
+      expect(variables(translated.get(path)!), path).toBe(variables(text));
+      // Un texte laissé en français se voit : seuls le nom de la marque et quelques mots communs s'écrivent pareil.
+      if (!["common.brand", "categories.service.label", "categories.service.explanation"].includes(path)) expect(translated.get(path), path).not.toBe(text);
+    }
+  });
+
+  for (const template of CORE_TEMPLATES) {
+    it(`${template.id} : rendu en anglais`, () => {
+      const out = renderTemplate(template, template.sample, english);
+      expect(out.subject).toMatchSnapshot("objet");
+      expect(out.text).toMatchSnapshot("texte");
+      expect(`${out.subject}\n${out.text}`).not.toMatch(/\{[a-z0-9_]+\}/);
+      expect(out.html).toContain('<html lang="en">');
+      // Ni texte fixe ni format français : pied de page, signature, dates et heures suivent la langue.
+      expect(out.text).not.toMatch(/L'équipe Dexlane|E-mail de service|Se désabonner|Gérer mes notifications|\d h \d\d(?! min)|1er /);
+    });
+  }
+
+  it("dates, heures, montants et nombres s'écrivent à l'anglaise", () => {
+    const changed = CORE_TEMPLATES.find((t) => t.id === "password_changed")!;
+    expect(renderTemplate(changed, { at: "2026-11-30T23:30:00Z" }, english).text).toContain("on 1 December 2026 at 00:30");
+    expect(renderTemplate(quotaReached, quotaReached.sample, english).text).toContain("a pack of 500 cards for €10.00, or the Pro plan.");
+    const failures = Array.from({ length: 12 }, (_, i) => ({ name: `Card ${i + 1}`, reason: "MISSING_PHOTO" }));
+    const digest = renderTemplate(publishFailuresDigest, { total: 1250, failures }, english);
+    expect(digest.subject).toBe("1,250 listings could not be published");
+    expect(digest.text).toContain("- Card 10: a photo is missing");
+    expect(digest.text).toContain("- and 1,240 more");
+    const recap = CORE_TEMPLATES.find((t) => t.id === "monthly_recap")!;
+    const out = renderTemplate(recap, { ...(recap.sample as object), period: "2026-11", timeSavedMinutes: 125 } as never, english);
+    expect(out.subject).toBe("Your November 2026 on Dexlane");
+    expect(out.text).toContain("2 h 05 min");
+  });
+
+  it("sans langue connue, l'e-mail part en français", () => {
+    expect(renderTemplate(twoFactorChanged, { enabled: true, at: "2026-11-30T13:05:00Z" }, ctx).subject).toBe("Double authentification activée");
+    expect(renderTemplate(twoFactorChanged, { enabled: true, at: "2026-11-30T13:05:00Z" }, english).subject).toBe("Two-factor authentication turned on");
+  });
+});
+

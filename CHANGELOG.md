@@ -23,6 +23,14 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Langue par utilisateur : la langue de l'interface est gardée sur le compte, plus seulement sur l'appareil. Elle est
+  prise à l'inscription (celle de l'écran), se change dans Compte, et se retrouve à la connexion sur un autre
+  appareil. Un compte créé avant cette version prend la langue de l'appareil à sa prochaine ouverture (#217).
+- E-mails en anglais : tous les e-mails (compte et sécurité, eBay, quota, récaps, commandes à préparer, invitation)
+  partent dans la langue de l'utilisateur, avec ses formats de date, d'heure et de montant ; une invitation ou un
+  changement d'adresse part dans la langue de la personne qui le demande (#217).
+- Écrans de compte en anglais : inscription, vérification de l'adresse, mot de passe oublié, changement d'adresse,
+  désinscription et page introuvable suivent la langue de l'appareil, comme le reste de l'application (#217).
 - Ajouter une carte : le verso se photographie après le recto, sur l'écran de confirmation. Il est mis à plat et
   recadré comme le recto (cadrage ajustable à la main), puis rattaché à la position avec lui. Réglage de session
   « Demander le verso » : la validation le rappelle tant qu'il manque, « Sans verso » passe outre pour une carte (#215).
@@ -30,6 +38,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
   à poser sur les coins de la carte et une loupe sous le doigt ; proposé aussi quand la carte n'a pas été repérée (#214).
 
 ### Modifié
+- Dates, nombres et montants suivent la région du navigateur dans la langue choisie : un vendeur américain lit ses
+  dates mois en tête, un vendeur britannique jour en tête (#217).
 - Photos prises au téléphone : la carte recadrée garde une marge de fond autour d'elle, ses bords et ses quatre angles
   restent visibles au lieu d'être rognés. Le repérage de la carte tient compte des coins arrondis, d'un doigt posé sur
   un coin et des fonds colorés, pour une carte vraiment à plat (#214).

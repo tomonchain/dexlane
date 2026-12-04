@@ -3,7 +3,7 @@ import { CATEGORIES, OPTIONAL_CATEGORIES, categoryAvailable, type CategoryId } f
 import { getTemplate } from "./catalog";
 import { emailConfig } from "./config";
 import { categoryEnabled } from "./preferences";
-import { renderTemplate, type RenderedEmail } from "./template";
+import { emailLocale, renderTemplate, type Locale, type RenderedEmail } from "./template";
 import { localTimeOn, nextInWindow, safeTimeZone, startOfLocalDay } from "./time";
 import { unsubscribeToken } from "./tokens";
 
@@ -62,6 +62,11 @@ export interface EnqueueInput {
   secret?: Record<string, string>;
   /** Pas avant cette date (récapitulatif du matin). */
   sendAfter?: Date;
+  /**
+   * Langue de l'e-mail, pour une adresse figée (invitation, changement d'adresse) : celle de la personne qui le
+   * déclenche. Un e-mail adressé à un utilisateur s'écrit dans la langue de son compte, relue à l'envoi.
+   */
+  locale?: Locale | null;
 }
 
 export type EnqueueResult = { status: "queued"; id: string } | { status: "duplicate" } | { status: "skipped"; reason: string };
@@ -85,9 +90,10 @@ export async function enqueueEmail(sql: Db, input: EnqueueInput): Promise<Enqueu
   }
   const priority = template.immediate && CATEGORIES[template.category].mandatory ? 0 : 1;
   const [row] = await sql<{ id: string }[]>`
-    insert into email_log (account_id, user_id, to_address, recipient, template, category, dedup_key, payload, secret, priority, send_after)
+    insert into email_log (account_id, user_id, to_address, recipient, template, category, dedup_key, payload, secret, priority, send_after, locale)
     values (${input.accountId}, ${input.userId ?? null}, ${input.to?.trim().toLowerCase() ?? null}, ${recipientOf(input)}, ${template.id}, ${template.category},
-            ${input.key}, ${sql.json(input.vars as never)}, ${input.secret ? sql.json(input.secret) : null}, ${priority}, ${input.sendAfter ?? new Date()})
+            ${input.key}, ${sql.json(input.vars as never)}, ${input.secret ? sql.json(input.secret) : null}, ${priority}, ${input.sendAfter ?? new Date()},
+            ${emailLocale(input.locale)})
     on conflict (template, dedup_key, recipient) do nothing
     returning id`;
   return row ? { status: "queued", id: row.id } : { status: "duplicate" };
@@ -96,14 +102,18 @@ export async function enqueueEmail(sql: Db, input: EnqueueInput): Promise<Enqueu
 interface Recipient {
   address: string;
   timeZone: string;
+  /** Langue de l'e-mail : celle posée à la mise en file, sinon celle de l'utilisateur, sinon le français. */
+  locale: Locale;
 }
 
-async function resolveRecipient(root: Db, row: { accountId: string | null; userId: string | null; toAddress: string | null }): Promise<Recipient | null> {
+async function resolveRecipient(root: Db, row: { accountId: string | null; userId: string | null; toAddress: string | null; locale?: string | null }): Promise<Recipient | null> {
   let address = row.toAddress;
+  let locale = emailLocale(row.locale);
   if (row.userId) {
-    const [user] = await root<{ email: string }[]>`select email from auth_users where id = ${row.userId}`;
+    const [user] = await root<{ email: string; locale: string | null }[]>`select email, locale from auth_users where id = ${row.userId}`;
     if (!user) return null;
     address = user.email;
+    locale ??= emailLocale(user.locale);
   }
   if (!address) return null;
   let timeZone = "Europe/Paris";
@@ -111,7 +121,7 @@ async function resolveRecipient(root: Db, row: { accountId: string | null; userI
     const [prefs] = await root<{ timezone: string }[]>`select timezone from user_preferences where account_id = ${row.accountId} and user_id = ${row.userId}`;
     timeZone = safeTimeZone(prefs?.timezone);
   }
-  return { address: address.trim().toLowerCase(), timeZone };
+  return { address: address.trim().toLowerCase(), timeZone, locale: locale ?? "fr" };
 }
 
 /** L'adresse ne reçoit-elle plus rien (rebond définitif) ? */
@@ -120,7 +130,7 @@ export async function isSuppressed(root: Db, address: string): Promise<boolean> 
   return !!row;
 }
 
-function render(settings: EmailSettings, row: { template: string; category: string; accountId: string | null; userId: string | null; payload: unknown; secret: unknown }, timeZone: string): RenderedEmail {
+function render(settings: EmailSettings, row: { template: string; category: string; accountId: string | null; userId: string | null; payload: unknown; secret: unknown }, recipient: Recipient): RenderedEmail {
   const template = getTemplate(row.template)!;
   const optional = !CATEGORIES[template.category].mandatory;
   // Le lien du pied de page mène à la page de désinscription ; l'en-tête List-Unsubscribe, à l'adresse « un clic ».
@@ -130,7 +140,7 @@ function render(settings: EmailSettings, row: { template: string; category: stri
   const base = settings.baseUrl.replace(/\/+$/, "");
   const vars = { ...(row.payload as object), ...((row.secret as object | null) ?? {}) };
   return renderTemplate(template, vars, {
-    baseUrl: settings.baseUrl, timeZone, productSignature: settings.productSignature, publisher: settings.publisher,
+    baseUrl: settings.baseUrl, timeZone: recipient.timeZone, locale: recipient.locale, productSignature: settings.productSignature, publisher: settings.publisher,
     ...(token ? { unsubscribeUrl: `${base}/email/unsubscribe?t=${token}`, oneClickUrl: `${base}/email/unsubscribe/one-click?t=${token}` } : {}),
   });
 }
@@ -170,6 +180,7 @@ interface ClaimedRow {
   payload: unknown;
   secret: unknown;
   attempts: number;
+  locale: string | null;
 }
 
 /** Un passage de la file : envoie ce qui est dû, reporte ce qui doit attendre, réessaie plus tard ce qui a échoué. */
@@ -187,7 +198,7 @@ export async function processEmailQueue(deps: QueueDeps, limit: number = emailCo
        limit ${limit}
        for update skip locked)
     update email_log e set status = 'sending', updated_at = ${now} from due where e.id = due.id
-    returning e.id, e.account_id, e.user_id, e.to_address, e.recipient, e.template, e.category, e.payload, e.secret, e.attempts`;
+    returning e.id, e.account_id, e.user_id, e.to_address, e.recipient, e.template, e.category, e.payload, e.secret, e.attempts, e.locale`;
 
   const finish = (id: string, status: "sent" | "failed" | "cancelled" | "suppressed", fields: { providerId?: string | null; error?: string | null; attempts?: number } = {}) => root`
     update email_log set status = ${status}, provider_id = ${fields.providerId ?? null}, error = ${fields.error ?? null},
@@ -246,7 +257,7 @@ export async function processEmailQueue(deps: QueueDeps, limit: number = emailCo
     }
     const attempts = row.attempts + 1;
     try {
-      const rendered = render(deps.settings, row, recipient.timeZone);
+      const rendered = render(deps.settings, row, recipient);
       const { id } = await deps.transport.send(outgoing(row.id, recipient.address, rendered, row));
       await finish(row.id, "sent", { providerId: id, attempts });
       report.sent++;
@@ -275,13 +286,13 @@ export async function sendEmailNow(deps: Omit<QueueDeps, "root"> & { root: Db },
   if (!template) throw new Error(`unknown email template ${input.template}`);
   const now = deps.now?.() ?? new Date();
   const [row] = await root<{ id: string }[]>`
-    insert into email_log (account_id, user_id, to_address, recipient, template, category, dedup_key, payload, priority, status, attempts, send_after, updated_at)
+    insert into email_log (account_id, user_id, to_address, recipient, template, category, dedup_key, payload, priority, status, attempts, send_after, updated_at, locale)
     values (${input.accountId}, ${input.userId ?? null}, ${input.to?.trim().toLowerCase() ?? null}, ${recipientOf(input)}, ${template.id}, ${template.category},
-            ${input.key}, ${root.json(input.vars as never)}, 0, 'sending', 1, ${now}, ${now})
+            ${input.key}, ${root.json(input.vars as never)}, 0, 'sending', 1, ${now}, ${now}, ${emailLocale(input.locale)})
     on conflict (template, dedup_key, recipient) do nothing
     returning id`;
   if (!row) return "duplicate";
-  const recipient = await resolveRecipient(root, { accountId: input.accountId, userId: input.userId ?? null, toAddress: input.to ?? null });
+  const recipient = await resolveRecipient(root, { accountId: input.accountId, userId: input.userId ?? null, toAddress: input.to ?? null, locale: input.locale });
   if (!recipient) {
     await root`update email_log set status = 'cancelled', error = 'recipient gone', updated_at = ${now} where id = ${row.id}`;
     return "suppressed";
@@ -291,7 +302,7 @@ export async function sendEmailNow(deps: Omit<QueueDeps, "root"> & { root: Db },
     return "suppressed";
   }
   try {
-    const rendered = render(deps.settings, { template: template.id, category: template.category, accountId: input.accountId, userId: input.userId ?? null, payload: input.vars, secret: input.secret ?? null }, recipient.timeZone);
+    const rendered = render(deps.settings, { template: template.id, category: template.category, accountId: input.accountId, userId: input.userId ?? null, payload: input.vars, secret: input.secret ?? null }, recipient);
     const { id } = await deps.transport.send(outgoing(row.id, recipient.address, rendered, { template: template.id, category: template.category }));
     await root`update email_log set status = 'sent', provider_id = ${id}, sent_at = ${now}, updated_at = ${now} where id = ${row.id}`;
     return "sent";

@@ -287,7 +287,7 @@ export function registerEmailRoutes(app: Hono<Env>, deps: EmailRoutesDeps): void
     const user = sessionUser(c);
     const body = await parseJsonBody(c, preferencesBody);
     const change = Object.fromEntries(Object.entries(body.categories).filter(([id]) => id in CATEGORIES)) as Partial<Record<CategoryId, boolean>>;
-    await setEmailPreferences(root, { accountId: c.var.accountId, userId: user.id, change, source: "settings" });
+    await setEmailPreferences(root, { accountId: c.var.accountId, userId: user.id, change, source: "settings", locale: user.locale });
     return c.json(await preferencesView(user.id, c.var.accountId, user.email));
   });
 
@@ -362,11 +362,11 @@ export function registerEmailRoutes(app: Hono<Env>, deps: EmailRoutesDeps): void
       returning id`;
     const base = deps.baseUrl();
     await emails.enqueue(root, {
-      template: "email_change_old", key: request!.id, accountId: c.var.accountId, to: user.email,
+      template: "email_change_old", key: request!.id, accountId: c.var.accountId, to: user.email, locale: user.locale,
       vars: { newEmailMasked: maskEmail(email) }, secret: { blockUrl: new URL(`/email/change/block?token=${block}`, base).toString() },
     });
     await emails.sendNow({
-      template: "email_change_new", key: request!.id, accountId: c.var.accountId, to: email, vars: {},
+      template: "email_change_new", key: request!.id, accountId: c.var.accountId, to: email, locale: user.locale, vars: {},
       secret: { url: new URL(`/email/change/confirm?token=${confirm}`, base).toString() },
     });
     return c.json({ ok: true, pending: maskEmail(email) });

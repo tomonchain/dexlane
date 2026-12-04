@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, MailCheck } from "lucide-react";
-import { fr as EMAIL_TEXTS } from "@dexlane/email/texts";
+import { TEXTS as EMAIL_TEXTS } from "@dexlane/email/texts";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { PasswordInput } from "@/components/password-input";
@@ -11,13 +11,14 @@ import { Field, Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/misc";
 import { EDITION } from "@/config/edition";
 import { clearCache } from "@/lib/cache";
+import { getLocale, t } from "@/lib/i18n";
 import { AUTH } from "./content";
 import { AuthLayout } from "./layout";
 
 /*
  * Formulaires d'inscription et de mot de passe. Ils parlent aux routes /auth/* du serveur web, qui
- * relaient à l'API ; les pages qui les portent restent statiques (le lien reçu par e-mail est lu dans l'adresse, côté
- * navigateur).
+ * relaient à l'API ; le lien reçu par e-mail est lu dans l'adresse, côté navigateur. Leurs textes (content.ts) sont
+ * écrits en français et traduits à l'affichage par t(), comme dans l'application (#217).
  */
 
 class AuthError extends Error {
@@ -37,7 +38,7 @@ async function post(path: string, body: Record<string, unknown>): Promise<void> 
 
 const message = (e: unknown): string => {
   const code = e instanceof AuthError ? e.code : "";
-  return AUTH.errors[code as keyof typeof AUTH.errors] ?? AUTH.errors.DEFAULT;
+  return t(AUTH.errors[code as keyof typeof AUTH.errors] ?? AUTH.errors.DEFAULT);
 };
 
 /** Entre dans le compte : les données gardées sur l'appareil pour un autre compte sont oubliées. */
@@ -60,7 +61,7 @@ function enter(next = "") {
 /** Un écran de compte : la moitié droite d'AuthLayout, avec son titre et son chapeau. */
 function Card({ title, lead, children }: { title: string; lead?: ReactNode; children: ReactNode }) {
   return (
-    <AuthLayout tagline={EDITION.tagline}>
+    <AuthLayout tagline={t(EDITION.tagline)}>
       <div className="grid gap-7">
         <header className="grid gap-2.5">
           <h1 className="text-[2rem] leading-[1.06] font-[450] tracking-[-0.035em] text-balance sm:text-[2.25rem]">{title}</h1>
@@ -104,7 +105,8 @@ export function SignupForm() {
       // Le forfait choisi sur /tarifs et le code du flyer (/colis) accompagnent l'inscription.
       const [plan, signupCode] = [param("plan"), param("code")];
       await post("sign-up/email", {
-        name: email.trim().split("@")[0], email: email.trim(), password, callbackURL: verifyCallback(),
+        // La langue de l'écran devient celle du compte : l'e-mail de confirmation part déjà dans cette langue.
+        name: email.trim().split("@")[0], email: email.trim(), password, callbackURL: verifyCallback(), locale: getLocale(),
         ...(plan ? { plan } : {}), ...(signupCode ? { signupCode } : {}),
         ...(EDITION.marketingEmails ? { marketingConsent: marketing } : {}),
       });
@@ -118,18 +120,18 @@ export function SignupForm() {
 
   if (sent) {
     return (
-      <Card title={AUTH.signup.sentTitle}>
+      <Card title={t(AUTH.signup.sentTitle)}>
         <div className={NOTICE} data-testid="signup-sent">
           <MailCheck className="size-8" aria-hidden />
-          <p className="text-[15px] leading-relaxed">{AUTH.signup.sentText.replace("{email}", email.trim())}</p>
+          <p className="text-[15px] leading-relaxed">{t(AUTH.signup.sentText, { email: email.trim() })}</p>
           {resent
-            ? <p className="text-sm text-muted-foreground" role="status">{AUTH.signup.resent}</p>
+            ? <p className="text-sm text-muted-foreground" role="status">{t(AUTH.signup.resent)}</p>
             : (
               <Button
                 variant="outline"
                 onClick={() => void post("send-verification-email", { email: email.trim(), callbackURL: verifyCallback() }).catch(() => undefined).finally(() => setResent(true))}
               >
-                {AUTH.signup.resend}
+                {t(AUTH.signup.resend)}
               </Button>
             )}
         </div>
@@ -138,30 +140,30 @@ export function SignupForm() {
   }
 
   return (
-    <Card title={AUTH.signup.title} lead={AUTH.signup.lead}>
+    <Card title={t(AUTH.signup.title)} lead={t(AUTH.signup.lead)}>
       <form onSubmit={submit} className={FORM}>
-        <Field label={AUTH.email}>
+        <Field label={t(AUTH.email)}>
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" required autoFocus />
         </Field>
-        <Field label={AUTH.password} hint={AUTH.passwordHint}>
+        <Field label={t(AUTH.password)} hint={t(AUTH.passwordHint)}>
           <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={10} required />
         </Field>
         {EDITION.marketingEmails && (
           <label className="flex items-start gap-2.5 text-sm leading-relaxed text-muted-foreground" data-testid="marketing-consent">
             <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} className="mt-1 size-4 shrink-0 accent-[var(--brand)]" />
-            <span>{EMAIL_TEXTS.marketingConsent}</span>
+            <span>{EMAIL_TEXTS[getLocale()].marketingConsent}</span>
           </label>
         )}
         {error && <Alert variant="destructive">{error}</Alert>}
-        <Submit busy={busy}>{AUTH.signup.submit}</Submit>
+        <Submit busy={busy}>{t(AUTH.signup.submit)}</Submit>
         {EDITION.legal && (
           <p className="text-[13px] leading-relaxed text-muted-foreground">
-            {AUTH.signup.terms[0]} <Link href={EDITION.legal.terms} className={LINK}>{AUTH.signup.terms[1]}</Link> {AUTH.signup.terms[2]}{" "}
-            <Link href={EDITION.legal.privacy} className={LINK}>{AUTH.signup.terms[3]}</Link>.
+            {t(AUTH.signup.terms.accept)} <Link href={EDITION.legal.terms} className={LINK}>{t(AUTH.signup.terms.terms)}</Link> {t(AUTH.signup.terms.and)}{" "}
+            <Link href={EDITION.legal.privacy} className={LINK}>{t(AUTH.signup.terms.privacy)}</Link>.
           </p>
         )}
       </form>
-      <p className="text-sm text-muted-foreground">{AUTH.signup.haveAccount} <Link href="/login" className={LINK}>{AUTH.login}</Link></p>
+      <p className="text-sm text-muted-foreground">{t(AUTH.signup.haveAccount)} <Link href="/login" className={LINK}>{t(AUTH.login)}</Link></p>
     </Card>
   );
 }
@@ -172,12 +174,12 @@ export function SignupForm() {
  */
 export function InviteOnly() {
   return (
-    <Card title={AUTH.invite.title} lead={AUTH.invite.lead}>
+    <Card title={t(AUTH.invite.title)} lead={t(AUTH.invite.lead)}>
       <div className={NOTICE} data-testid="invite-only">
         <MailCheck className="size-8" aria-hidden />
-        <p className="text-[15px] leading-relaxed">{AUTH.invite.text}</p>
+        <p className="text-[15px] leading-relaxed">{t(AUTH.invite.text)}</p>
       </div>
-      <p className="text-sm text-muted-foreground">{AUTH.invite.haveAccount} <Link href="/login" className={LINK}>{AUTH.login}</Link></p>
+      <p className="text-sm text-muted-foreground">{t(AUTH.invite.haveAccount)} <Link href="/login" className={LINK}>{t(AUTH.login)}</Link></p>
     </Card>
   );
 }
@@ -189,22 +191,22 @@ export function InviteOnly() {
 export function VerifyEmail() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    if (param("error")) setError(AUTH.errors.LINK_EXPIRED);
+    if (param("error")) setError(t(AUTH.errors.LINK_EXPIRED));
     // Arrivé par une invitation : retour sur l'invitation, pour rejoindre l'équipe.
     else enter(nextPath());
   }, []);
 
   return (
-    <Card title={error ? AUTH.verify.failedTitle : AUTH.verify.title}>
+    <Card title={error ? t(AUTH.verify.failedTitle) : t(AUTH.verify.title)}>
       {error ? (
         <div className={FORM}>
           <Alert variant="destructive">{error}</Alert>
           <p className="text-sm text-muted-foreground">
-            <Link href="/signup" className={LINK}>{AUTH.verify.again}</Link> · <Link href="/login" className={LINK}>{AUTH.login}</Link>
+            <Link href="/signup" className={LINK}>{t(AUTH.verify.again)}</Link> · <Link href="/login" className={LINK}>{t(AUTH.login)}</Link>
           </p>
         </div>
       ) : (
-        <p className="flex items-center gap-3 text-muted-foreground" role="status"><Spinner /> {AUTH.verify.pending}</p>
+        <p className="flex items-center gap-3 text-muted-foreground" role="status"><Spinner /> {t(AUTH.verify.pending)}</p>
       )}
     </Card>
   );
@@ -232,22 +234,22 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <Card title={AUTH.forgot.title} lead={sent ? undefined : AUTH.forgot.lead}>
+    <Card title={t(AUTH.forgot.title)} lead={sent ? undefined : t(AUTH.forgot.lead)}>
       {sent ? (
         <div className={NOTICE} data-testid="forgot-sent">
           <MailCheck className="size-8" aria-hidden />
-          <p className="text-[15px] leading-relaxed">{AUTH.forgot.sent}</p>
+          <p className="text-[15px] leading-relaxed">{t(AUTH.forgot.sent)}</p>
         </div>
       ) : (
         <form onSubmit={submit} className={FORM}>
-          <Field label={AUTH.email}>
+          <Field label={t(AUTH.email)}>
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" required autoFocus />
           </Field>
           {error && <Alert variant="destructive">{error}</Alert>}
-          <Submit busy={busy}>{AUTH.forgot.submit}</Submit>
+          <Submit busy={busy}>{t(AUTH.forgot.submit)}</Submit>
         </form>
       )}
-      <p className="text-sm text-muted-foreground"><Link href="/login" className={LINK}>{AUTH.backToLogin}</Link></p>
+      <p className="text-sm text-muted-foreground"><Link href="/login" className={LINK}>{t(AUTH.backToLogin)}</Link></p>
     </Card>
   );
 }
@@ -274,15 +276,15 @@ export function ResetPasswordForm() {
   }
 
   return (
-    <Card title={AUTH.reset.title} lead={AUTH.reset.lead}>
+    <Card title={t(AUTH.reset.title)} lead={t(AUTH.reset.lead)}>
       <form onSubmit={submit} className={FORM}>
-        <Field label={AUTH.reset.newPassword} hint={AUTH.passwordHint}>
+        <Field label={t(AUTH.reset.newPassword)} hint={t(AUTH.passwordHint)}>
           <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={10} required autoFocus />
         </Field>
         {error && <Alert variant="destructive">{error}</Alert>}
-        <Submit busy={busy}>{AUTH.reset.submit}</Submit>
+        <Submit busy={busy}>{t(AUTH.reset.submit)}</Submit>
       </form>
-      <p className="text-sm text-muted-foreground"><Link href="/forgot-password" className={LINK}>{AUTH.reset.again}</Link></p>
+      <p className="text-sm text-muted-foreground"><Link href="/forgot-password" className={LINK}>{t(AUTH.reset.again)}</Link></p>
     </Card>
   );
 }

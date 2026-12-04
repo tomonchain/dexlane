@@ -1,10 +1,17 @@
 import { CATEGORIES, type CategoryId } from "./categories";
+import { en } from "./i18n/en";
 import { fr, type Messages } from "./i18n/fr";
 import { renderHtml, renderText, type Body, type Frame } from "./layout";
 import { safeTimeZone } from "./time";
 
-export type Locale = "fr";
-const MESSAGES: Record<Locale, Messages> = { fr };
+/** Langues des e-mails ; le français est la langue d'origine, et celle d'un destinataire dont la langue n'est pas connue. */
+export type Locale = "fr" | "en";
+export const EMAIL_LOCALES: Locale[] = ["fr", "en"];
+const MESSAGES: Record<Locale, Messages> = { fr, en };
+/** La langue d'un e-mail d'après une valeur enregistrée ; inconnue ou absente : null. */
+export const emailLocale = (value: unknown): Locale | null => (EMAIL_LOCALES.includes(value as Locale) ? (value as Locale) : null);
+/** Textes d'une langue. */
+export const messages = (locale: Locale | null | undefined): Messages => MESSAGES[locale ?? "fr"];
 
 /** Remplace les `{variables}` d'un texte. Une variable absente reste visible, pour qu'un oubli se voie au test. */
 export function fill(text: string, vars: Record<string, string | number> = {}): string {
@@ -14,17 +21,20 @@ export function fill(text: string, vars: Record<string, string | number> = {}): 
 /** Ce qu'un modèle reçoit pour se mettre en forme : les textes de la langue, et de quoi écrire dates, montants, liens. */
 export interface Helpers {
   m: Messages;
+  locale: Locale;
   fill: typeof fill;
-  /** « 30 novembre 2026 », dans le fuseau du destinataire. */
+  /** « 30 novembre 2026 » (« 30 November 2026 »), dans le fuseau du destinataire. */
   date: (iso: string | Date) => string;
-  /** « 14 h 05 ». */
+  /** « 14 h 05 » (« 14:05 »). */
   time: (iso: string | Date) => string;
   /** « novembre 2026 » (AAAA-MM ou date). */
   month: (period: string) => string;
-  /** « 10,00 € ». */
+  /** « 10,00 € » (« €10.00 »). */
   money: (cents: number, currency?: string) => string;
-  /** « 1 234 ». */
+  /** « 1 234 » (« 1,234 »). */
   number: (n: number) => string;
+  /** Une durée en minutes : « 45 min », « 2 h 05 ». */
+  duration: (minutes: number) => string;
   /** Adresse absolue d'un chemin de l'application. */
   url: (path: string) => string;
 }
@@ -71,22 +81,37 @@ export interface RenderedEmail {
 
 export function helpers(ctx: RenderContext): Helpers {
   const timeZone = safeTimeZone(ctx.timeZone);
-  const m = MESSAGES[ctx.locale ?? "fr"];
+  const locale = ctx.locale ?? "fr";
+  const m = MESSAGES[locale];
+  // L'anglais s'écrit à la britannique : « 30 November 2026 » et « 14:05 » se lisent sans ambiguïté partout.
+  const intl = locale === "en" ? "en-GB" : "fr-FR";
   const asDate = (v: string | Date) => (v instanceof Date ? v : new Date(v));
   const base = ctx.baseUrl.replace(/\/+$/, "");
+  // L'espace fine insécable des nombres français devient une espace insécable, que tous les lecteurs d'e-mails affichent.
+  const plain = (text: string) => text.replace(/\u202f/g, "\u00a0");
   return {
     m,
+    locale,
     fill,
-    // « 1er décembre 2026 » : l'ordinal du premier jour du mois, comme on l'écrit en français.
-    date: (v) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone }).format(asDate(v)).replace(/^1 /, "1er "),
-    time: (v) => {
-      const p = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).formatToParts(asDate(v));
-      const get = (t: string) => p.find((x) => x.type === t)?.value ?? "00";
-      return `${Number(get("hour"))} h ${get("minute")}`;
+    date: (v) => {
+      const text = new Intl.DateTimeFormat(intl, { day: "numeric", month: "long", year: "numeric", timeZone }).format(asDate(v));
+      // « 1er décembre 2026 » : l'ordinal du premier jour du mois, comme on l'écrit en français.
+      return locale === "fr" ? text.replace(/^1 /, "1er ") : text;
     },
-    month: (period) => new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${period.slice(0, 7)}-01T12:00:00Z`)),
-    money: (cents, currency = "EUR") => new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(cents / 100).replace(/ /g, " "),
-    number: (n) => new Intl.NumberFormat("fr-FR").format(n).replace(/ /g, " "),
+    time: (v) => {
+      const p = new Intl.DateTimeFormat(intl, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).formatToParts(asDate(v));
+      const get = (t: string) => p.find((x) => x.type === t)?.value ?? "00";
+      return locale === "fr" ? `${Number(get("hour"))} h ${get("minute")}` : `${get("hour")}:${get("minute")}`;
+    },
+    month: (period) => new Intl.DateTimeFormat(intl, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${period.slice(0, 7)}-01T12:00:00Z`)),
+    money: (cents, currency = "EUR") => plain(new Intl.NumberFormat(intl, { style: "currency", currency }).format(cents / 100)),
+    number: (n) => plain(new Intl.NumberFormat(intl).format(n)),
+    duration: (minutes) => {
+      const hours = Math.floor(minutes / 60);
+      if (hours === 0) return `${minutes} min`;
+      const rest = String(minutes % 60).padStart(2, "0");
+      return locale === "fr" ? `${hours} h ${rest}` : `${hours} h ${rest} min`;
+    },
     url: (path) => (/^https?:\/\//.test(path) ? path : `${base}${path.startsWith("/") ? "" : "/"}${path}`),
   };
 }
@@ -112,7 +137,7 @@ export function renderTemplate<V extends object>(template: EmailTemplate<V>, var
     headers["List-Unsubscribe"] = `<${ctx.oneClickUrl ?? ctx.unsubscribeUrl}>`;
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
   }
-  const frame: Frame = { signature, footer, publisher: ctx.publisher?.trim() || null, brand: h.m.common.brand, buttonFallback: h.m.common.buttonFallback, lang: ctx.locale ?? "fr" };
+  const frame: Frame = { signature, footer, publisher: ctx.publisher?.trim() || null, brand: h.m.common.brand, buttonFallback: h.m.common.buttonFallback, lang: h.locale };
   return { subject, html: renderHtml(subject, body, frame), text: renderText(subject, body, frame), headers };
 }
 

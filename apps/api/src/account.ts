@@ -98,6 +98,8 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
       /** Photo de profil de l'utilisateur (#189) : son adresse dans l'API, ou null. */
       avatar: user ? (avatars.get(user.id) ?? null) : null,
       role: user?.role ?? "user",
+      /** Langue de l'utilisateur (#217) ; null tant qu'aucun appareil ne l'a renseignée. */
+      locale: user?.locale ?? null,
       /** Forfait choisi sur le site avant l'inscription (proposé au changement de forfait). */
       requestedPlan: user?.plan ?? null,
       isOwner: !user || members[0]?.id === user.id || members.length === 0,
@@ -122,6 +124,20 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
 
   /** L'utilisateur de la session, son compte, son forfait et le quota du mois. */
   app.get("/api/account", async (c) => c.json(await summary(c)));
+
+  /**
+   * Langue de l'utilisateur (#217). `locale` la choisit (Compte, écran de connexion). `device` est la langue de
+   * l'appareil qui ouvre l'application : elle n'est gardée que si l'utilisateur n'en a pas encore, et la réponse donne
+   * celle qui vaut, pour que l'appareil s'y range (la langue suit la personne d'un appareil à l'autre).
+   */
+  app.put("/api/account/locale", async (c) => {
+    const user = c.var.user;
+    if (!user) throw new HttpError(403, "FORBIDDEN", "this action needs a signed-in user");
+    const body = await parseJsonBody(c, s.localeBody);
+    const locale = body.locale ?? user.locale ?? body.device ?? null;
+    if (locale && locale !== user.locale) await root`update auth_users set locale = ${locale}, "updatedAt" = now() where id = ${user.id}`;
+    return c.json({ locale });
+  });
 
   /** Le lien de gestion de l'abonnement (factures, moyen de paiement, résiliation), quand l'édition en gère un. */
   app.post("/api/account/billing/portal", async (c) => {
@@ -165,7 +181,7 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
       values (${email}, ${hashToken(token)}, ${user.email}, now() + make_interval(days => ${INVITATION_DAYS}))
       returning id`;
     const url = new URL(`/join?token=${token}`, deps.baseUrl()).toString();
-    await deps.emails.sendNow({ template: "team_invitation", key: invitation!.id, accountId: c.var.accountId, to: email, vars: { inviter: user.email }, secret: { url } });
+    await deps.emails.sendNow({ template: "team_invitation", key: invitation!.id, accountId: c.var.accountId, to: email, locale: c.var.user?.locale, vars: { inviter: user.email }, secret: { url } });
     await sql`insert into audit_events (actor, action, entity, entity_id, after) values (${user.email}, 'member_invited', 'account', current_account_id()::text, ${sql.json({ email })})`;
     return c.json({ id: invitation!.id, email }, 201);
   });

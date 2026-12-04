@@ -1,9 +1,9 @@
 import type { Db } from "@dexlane/db";
 import { CATEGORIES, OPTIONAL_CATEGORIES, categoryAvailable, type CategoryId } from "./categories";
-import { fr } from "./i18n/fr";
+import { messages, type Locale } from "./template";
 
-/** Le texte exact de la case de consentement, gardé avec chaque accord. */
-export const MARKETING_CONSENT_TEXT = fr.marketingConsent;
+/** Le texte exact de la case de consentement, gardé avec chaque accord : celui de la langue dans laquelle elle a été lue. */
+export const marketingConsentText = (locale?: Locale | null) => messages(locale).marketingConsent;
 
 export type ConsentSource = "signup" | "settings" | "unsubscribe" | "complaint";
 
@@ -51,7 +51,7 @@ export async function categoryEnabled(sql: Db, userId: string, category: Categor
  */
 export async function setEmailPreferences(
   sql: Db,
-  input: { accountId: string; userId: string; change: Partial<Record<CategoryId, boolean>>; source: ConsentSource },
+  input: { accountId: string; userId: string; change: Partial<Record<CategoryId, boolean>>; source: ConsentSource; locale?: Locale | null },
 ): Promise<EmailPreferences> {
   const current = await getEmailPreferences(sql, input.userId, input.accountId);
   const patch: Record<string, boolean> = {};
@@ -62,7 +62,7 @@ export async function setEmailPreferences(
       if (current.categories[id] !== value) {
         await sql`
           insert into email_consents (account_id, user_id, category, granted, text, source)
-          values (${input.accountId}, ${input.userId}, ${id}, ${value}, ${MARKETING_CONSENT_TEXT}, ${input.source})`;
+          values (${input.accountId}, ${input.userId}, ${id}, ${value}, ${marketingConsentText(input.locale)}, ${input.source})`;
       }
       continue;
     }
