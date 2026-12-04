@@ -10,6 +10,8 @@ export interface ScanSession {
   language: string;
   /** État appliqué d'office à chaque carte de la session ; vide : à choisir carte par carte. */
   condition?: CardCondition | "";
+  /** Le verso est demandé pour chaque carte photographiée : la validation le rappelle tant qu'il manque (#215). */
+  askBack?: boolean;
 }
 export const SCAN_SESSION_KEY = "dexlane.scan.session";
 
