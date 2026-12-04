@@ -2093,6 +2093,17 @@ test("langue : l'interface passe en anglais depuis le compte, montants et dates 
   await page.route("**/api/stock?*", failing);
   await page.reload();
   await expect(page.getByRole("alert").filter({ hasText: "The currency of an account can no longer change once it has prices, costs or sales." })).toBeVisible();
+  // Un refus d'eBay : le texte est celui de l'interface, qui cite les mots d'eBay et son numéro d'erreur.
+  await page.unroute("**/api/stock?*", failing);
+  const refused = async (route: import("@playwright/test").Route) => route.fulfill({
+    status: 422, contentType: "application/json",
+    body: JSON.stringify({ error: { code: "EBAY_REJECTED", message: "eBay (mise en ligne de l'offre) : The shipping service is not valid. (erreur 25002)", details: { detail: "The shipping service is not valid.", codes: ["25002"] } } }),
+  });
+  await page.route("**/api/stock?*", refused);
+  await page.reload();
+  await expect(page.getByRole("alert").filter({ hasText: "eBay refused the request: The shipping service is not valid. (error 25002)" })).toBeVisible();
+  await page.unroute("**/api/stock?*", refused);
+  await page.route("**/api/stock?*", failing);
 
   await page.goto("/account");
   await page.unroute("**/api/stock?*", failing);

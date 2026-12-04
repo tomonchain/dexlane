@@ -7,7 +7,7 @@ import type {
 } from "./types";
 import { clearCache } from "./cache";
 import { errorText } from "./errors";
-import { t } from "./i18n";
+import { getLocale, t } from "./i18n";
 
 export class ApiError extends Error {
   constructor(
@@ -56,12 +56,18 @@ async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", p
   const data = (await res.json().catch(() => null)) as { error?: { code: string; message: string; details?: unknown } } | null;
   if (!res.ok) {
     const e = data?.error;
-    // Le texte vient de la table des codes (`lib/errors.ts`), dans la langue de l'utilisateur ; le message de l'API ne
-    // s'affiche que pour un code qu'elle laisse à ses mots (l'explication d'eBay) ou que l'interface ne connaît pas.
-    throw new ApiError(res.status, e?.code ?? "HTTP_ERROR", errorText(e?.code, e?.details) ?? e?.message ?? t("Erreur {status}", { status: res.status }), e?.details);
+    // Le texte vient de la table des codes (`lib/errors.ts`), dans la langue de l'utilisateur.
+    throw new ApiError(res.status, e?.code ?? "HTTP_ERROR", errorText(e?.code, e?.details) ?? unknownError(res.status, e?.message), e?.details);
   }
   return data as T;
 }
+
+/**
+ * Un code que la table ne connaît pas (interface et API de versions différentes) : les mots de l'API, écrits en
+ * français, ne s'affichent qu'à qui lit le français ; ailleurs, un texte général (#224).
+ */
+const unknownError = (status: number, message: string | undefined): string =>
+  (getLocale() === "fr" && message) || t("Erreur {status}", { status });
 
 /** Routes de session du serveur web (/auth), hors relais d'API. */
 async function send<T>(url: string, method: "GET" | "POST", body?: unknown): Promise<T> {
@@ -75,7 +81,8 @@ async function send<T>(url: string, method: "GET" | "POST", body?: unknown): Pro
   const data = (await res.json().catch(() => null)) as { error?: { code: string; message: string; details?: unknown }; code?: string; message?: string } | null;
   if (!res.ok) {
     const code = data?.error?.code ?? data?.code ?? (res.status === 429 ? "TOO_MANY_ATTEMPTS" : "HTTP_ERROR");
-    throw new ApiError(res.status, code, errorText(code, data?.error?.details) ?? data?.error?.message ?? data?.message ?? t("Erreur {status}", { status: res.status }), data?.error?.details);
+    // Les mots de BetterAuth sont en anglais : un code inconnu de la table garde le texte général.
+    throw new ApiError(res.status, code, errorText(code, data?.error?.details) ?? unknownError(res.status, data?.error?.message), data?.error?.details);
   }
   return data as T;
 }

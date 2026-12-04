@@ -1020,6 +1020,7 @@ describe("pricing", () => {
     expect((await call("PUT", "/api/pricing/settings", { body: { ...settings, strategy: "YOLO" } })).status).toBe(400);
     const invalid = await call("PUT", "/api/pricing/settings", { body: { ...settings, lotBelowCents: 1 } });
     expect([invalid.status, invalid.json.error.code]).toEqual([422, "INVALID_PRICING_SETTINGS"]);
+    expect(typeof invalid.json.error.details.reason).toBe("string");
     expect((await call("PUT", "/api/pricing/settings", { body: { basis: "LISTED_TREND" } })).status).toBe(400);
     expect((await call("POST", "/api/pricing/recompute", { key: null })).json).toEqual({ repriced: 0 });
   });
@@ -2474,7 +2475,9 @@ describe("plans", () => {
     expect((await as(id, "DELETE", `/api/lots/${lot.json.offerId}`)).status).toBe(200);
     expect((await as(id, "GET", "/api/stock")).json.items).toHaveLength(3);
     expect((await as(id, "GET", "/api/lots")).json.lots[0].status).toBe("DISSOLVED");
-    expect((await as(id, "DELETE", `/api/lots/${lot.json.offerId}`)).status).toBe(409);
+    // Un refus à plusieurs causes dit laquelle, pour que l'interface l'écrive dans la langue de l'utilisateur (#224).
+    const closed = await as(id, "DELETE", `/api/lots/${lot.json.offerId}`);
+    expect([closed.status, closed.json.error]).toEqual([409, { code: "INVALID_STATE", message: "ce lot est déjà vendu ou défait", details: { reason: "LOT_CLOSED" } }]);
 
     // Un lot vendu suit le circuit habituel des ventes, sous son titre.
     const again = await as(id, "POST", "/api/lots", { title: "Lot commun", priceCents: 800, items: offers.slice(0, 2).map((offerId) => ({ offerId, qty: 1 })) });
@@ -2482,6 +2485,7 @@ describe("plans", () => {
     expect(sale.status).toBe(201);
     expect(sale.json).toMatchObject({ cardNames: ["Lot commun"], lines: [{ card: { name: "Lot commun", lot: true }, allocations: [{ qty: 1 }] }] });
     expect((await as(id, "GET", "/api/lots")).json.lots.find((l: { offerId: string }) => l.offerId === again.json.offerId).status).toBe("RESERVED");
+    expect((await as(id, "DELETE", `/api/lots/${again.json.offerId}`)).json.error).toMatchObject({ code: "INVALID_STATE", details: { reason: "LOT_IN_ORDER" } });
   });
 
   it("records a graded card's grader, grade and certificate, and puts the grade in its title", async () => {

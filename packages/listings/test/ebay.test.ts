@@ -136,7 +136,8 @@ describe("account connection", () => {
     await sql`update channel_accounts set refresh_expires_at = now() - interval '1 day'`;
     await expect(client.accessToken()).rejects.toMatchObject({ code: "EBAY_NOT_CONNECTED" });
     answer = { status: 400, json: { error: "unauthorized_client", error_description: "blocked" } };
-    await expect(client.accessToken()).rejects.toMatchObject({ code: "EBAY_REJECTED" });
+    // Les mots d'eBay voyagent à part (`detail`) : l'interface les cite dans son propre texte (#224).
+    await expect(client.accessToken()).rejects.toMatchObject({ code: "EBAY_REJECTED", details: { reason: "AUTHORIZATION", detail: "blocked", connectionLost: true } });
     expect(lost).toEqual(["revoked", "expired", "refused"]);
     // eBay en panne n'est pas une connexion perdue.
     answer = { status: 503, json: {} };
@@ -248,6 +249,7 @@ describe("publishing", () => {
     const o = await offer();
     await expect(publishListing(sql, live, { offerId: o.id, channel: "ebay", actor: ACTOR })).rejects.toMatchObject({
       code: "EBAY_REJECTED", message: "eBay (mise en ligne de l'offre) : The shipping service is not valid. (erreur 25002)",
+      details: { detail: "The shipping service is not valid.", codes: ["25002"] },
     });
   });
 });
@@ -478,7 +480,7 @@ describe("eBay sites outside the euro zone (#221)", () => {
     expect(ebayPolicyNames("EBAY_DE").fulfillment).toBe("Dexlane – Versand");
 
     const input = { shippingServiceCode: "UK_RoyalMailSecondClassStandard", shippingCostCents: 120, handlingDays: 1, postalCode: "D02 X285", city: "Dublin" };
-    await expect(createEbayDefaults(sql, client, { ...input, returnDays: 14 }, ACTOR)).rejects.toMatchObject({ code: "INVALID_EBAY_SETTINGS", details: { returnDays: [30, 60] } });
+    await expect(createEbayDefaults(sql, client, { ...input, returnDays: 14 }, ACTOR)).rejects.toMatchObject({ code: "INVALID_EBAY_SETTINGS", details: { reason: "RETURN_DAYS", returnDays: [30, 60] } });
     expect(find("POST", /_policy$/)).toHaveLength(0);
 
     await createEbayDefaults(sql, client, { ...input, returnDays: 30 }, ACTOR);
@@ -636,6 +638,7 @@ describe("review request (#201)", () => {
     const orderId = await deliveredOrder(SOLD.orderId);
     await expect(sendReviewRequest(sql, live, { orderId, subject: "Avis", message: "Merci !", actor: ACTOR })).rejects.toMatchObject({
       code: "EBAY_REJECTED", message: "eBay : Vous ne pouvez plus contacter ce membre au sujet de cet objet 'vendu'. (erreur 21919)",
+      details: { detail: "Vous ne pouvez plus contacter ce membre au sujet de cet objet 'vendu'.", codes: ["21919"] },
     });
     expect(await requestedAt(orderId)).toBeNull();
   });

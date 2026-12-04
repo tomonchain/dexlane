@@ -231,7 +231,7 @@ export function pickAllocation(
     }
     if (alloc.status === "PICKED" && alloc.stockItemId === scanned.id) return alloc; // rescan idempotent
     if (alloc.status !== "RESERVED") {
-      throw new DomainError("INVALID_STATE", `cannot pick an allocation in status ${alloc.status}`);
+      throw new DomainError("INVALID_STATE", `cannot pick an allocation in status ${alloc.status}`, { reason: "ALLOCATION_STATUS", status: alloc.status });
     }
 
     let stockItemId = alloc.stockItemId;

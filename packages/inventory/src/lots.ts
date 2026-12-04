@@ -72,7 +72,7 @@ export function createLot(sql: Db, input: CreateLotInput): Promise<LotSummary> {
     const offers = await tx<{ id: string; variantId: string; condition: CardCondition; kind: string; targetPriceCents: number | null }[]>`
       select id, variant_id, condition, kind, target_price_cents from offers where id in ${tx([...wanted.keys()])} for update`;
     if (offers.length !== wanted.size) throw new DomainError("OFFER_NOT_FOUND", "une des cartes du lot n'existe pas");
-    if (offers.some((o) => o.kind === "LOT")) throw new DomainError("INVALID_STATE", "un lot ne peut pas contenir un autre lot");
+    if (offers.some((o) => o.kind === "LOT")) throw new DomainError("INVALID_STATE", "un lot ne peut pas contenir un autre lot", { reason: "NESTED_LOT" });
 
     const correlationId = randomUUID();
     const taken: { item: StockItemRow; qty: number }[] = [];
@@ -138,8 +138,8 @@ export function dissolveLot(sql: Db, lotOfferId: string, actor: string): Promise
     const [lot] = await tx<{ id: string; kind: string; status: string }[]>`select id, kind, status from offers where id = ${lotOfferId} for update`;
     if (!lot || lot.kind !== "LOT") throw new DomainError("LOT_NOT_FOUND", "ce lot n'existe pas");
     const [position] = await tx<StockItemRow[]>`select * from stock_items where offer_id = ${lot.id} for update`;
-    if (!position || position.onHand === 0) throw new DomainError("INVALID_STATE", "ce lot est déjà vendu ou défait");
-    if (availableOf(position) < 1) throw new DomainError("INVALID_STATE", "ce lot est dans une commande en cours : annule-la d'abord");
+    if (!position || position.onHand === 0) throw new DomainError("INVALID_STATE", "ce lot est déjà vendu ou défait", { reason: "LOT_CLOSED" });
+    if (availableOf(position) < 1) throw new DomainError("INVALID_STATE", "ce lot est dans une commande en cours : annule-la d'abord", { reason: "LOT_IN_ORDER" });
 
     const correlationId = randomUUID();
     await applyDelta(tx, { stockItemId: position.id, type: "LOT_UNPACK", bucket: "on_hand", qtyDelta: -1, correlationId, actor });

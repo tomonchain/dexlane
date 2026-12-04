@@ -212,7 +212,8 @@ export class EbayBrowse {
       const body = (await res.json().catch(() => null)) as (T & { errors?: EbayErrorDetail[] }) | null;
       if (res.ok && body) return body;
       if (res.status >= 500 || res.status === 429) throw new DomainError("EBAY_UNAVAILABLE", `eBay ne répond pas (HTTP ${res.status}) : réessayez plus tard`);
-      throw new DomainError("EBAY_REJECTED", `eBay : ${describeErrors(body?.errors ?? []) || `HTTP ${res.status}`}`);
+      const detail = describeErrors(body?.errors ?? []) || `HTTP ${res.status}`;
+      throw new DomainError("EBAY_REJECTED", `eBay : ${detail}`, { detail });
     }
   }
 

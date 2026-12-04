@@ -6,6 +6,7 @@ import { t } from "./i18n";
  * texte de cette table, dans la langue de l'utilisateur. Un écran qui en sait plus sur ce qu'on faisait garde son
  * propre texte (`scanErrorMessage`, `salesMessage`, `catalogMessage`).
  *
+ * Un code à plusieurs causes les distingue par `details.reason` ; sans motif connu, il garde un texte général.
  * Chaque code que l'API émet doit figurer ici : `pnpm --filter @dexlane/web test` le vérifie (`scripts/errors-check.ts`).
  */
 
@@ -14,13 +15,12 @@ const text = (value: unknown): string | null => (typeof value === "string" && va
 
 const PLAN_NAMES: Record<string, string> = { decouverte: "Découverte", solo: "Solo", pro: "Pro", boutique: "Boutique" };
 
-/**
- * Codes dont le message de l'API porte encore ce qu'il faut lire, sans que le code suffise à le redire : l'explication
- * d'eBay, ou lequel des réglages est refusé. Ils s'affichent tels que l'API les écrit, en attendant un motif par cas.
- */
-export const API_WORDED = new Set(["EBAY_REJECTED", "INVALID_EBAY_SETTINGS", "INVALID_LISTING_SETTINGS", "INVALID_PRICING_SETTINGS", "INVALID_STATE"]);
-
 const TEXTS: Record<string, (d: Details) => string> = {
+  API_ERROR: () => t("Le serveur a répondu de façon inattendue. Réessaie dans un instant."),
+  API_UNREACHABLE: () => t("Le serveur dexlane ne répond pas. Vérifie qu'il est démarré."),
+  CROSS_ORIGIN: () => t("Demande refusée : elle ne vient pas de cette application."),
+  INVALID_SETUP_TOKEN: () => t("Jeton d'installation refusé."),
+  TOO_LARGE: () => t("Envoi trop volumineux."),
   ACQUISITION_LOT_NOT_FOUND: () => t("Ce lot d'acquisition n'existe plus."),
   ADJUST_BELOW_COMMITTED: () => t("Le compte est plus bas que les exemplaires réservés, en contrôle ou en quarantaine."),
   AGENT_TOKEN_NOT_FOUND: () => t("Ce jeton n'existe plus."),
@@ -180,13 +180,77 @@ const TEXTS: Record<string, (d: Details) => string> = {
   INVITATION_OTHER_EMAIL: (d) => (text(d.email)
     ? t("Cette invitation est pour {email} : connecte-toi avec cette adresse.", { email: text(d.email)! })
     : t("Cette invitation est pour une autre adresse : connecte-toi avec elle.")),
+  INVALID_STATE: (d) => {
+    switch (d.reason) {
+      case "NESTED_LOT": return t("Un lot ne peut pas contenir un autre lot.");
+      case "LOT_CLOSED": return t("Ce lot est déjà vendu ou défait.");
+      case "LOT_IN_ORDER": return t("Ce lot est dans une commande en cours : annule-la d'abord.");
+      default: return t("Cette action n'est plus possible dans l'état actuel.");
+    }
+  },
+  INVALID_EBAY_SETTINGS: (d) => {
+    switch (d.reason) {
+      case "SITE": return t("Site eBay inconnu.");
+      case "CATEGORY": return t("Numéro de catégorie invalide.");
+      case "SHIPPING_SERVICE": return t("Choisis un service d'envoi.");
+      case "SHIPPING_COST": return t("Frais de port invalides.");
+      case "HANDLING_DAYS": return t("Le délai de préparation doit être compris entre 1 et 10 jours.");
+      case "LOCATION": return t("Indique le code postal et la ville d'expédition.");
+      case "RETURN_DAYS": return t("Ce site eBay n'accepte pas ce délai de retour. Délais acceptés, en jours : {days}.", { days: Array.isArray(d.returnDays) ? d.returnDays.join(", ") : "?" });
+      default: return t("Réglages eBay invalides.");
+    }
+  },
+  INVALID_LISTING_SETTINGS: (d) => {
+    switch (d.reason) {
+      case "TITLE_EMPTY": return t("Le modèle de titre est vide.");
+      case "DESCRIPTION_EMPTY": return t("Le modèle de description est vide.");
+      case "TEMPLATE_TOO_LONG": return t("Le modèle est trop long.");
+      case "PHOTO_SIZE": return t("La taille des photos doit être comprise entre 800 et 2400 pixels.");
+      case "MARGIN": return t("La marge doit être comprise entre 0 et 30 %.");
+      case "TRIM": return t("Le rognage doit être compris entre 0 et 8 %.");
+      case "CAPTION_TOO_LONG": return t("Le texte des photos est limité à 60 caractères.");
+      case "BACKGROUND_COLOR": return t("Couleur de fond invalide.");
+      case "BACKGROUND_MISSING": return t("L'image de fond n'existe plus : choisis-en une autre.");
+      case "LOGO_MISSING": return t("Le logo n'existe plus : choisis-en un autre.");
+      case "PROMO_MISSING": return t("L'image de fin d'annonce n'existe plus : choisis-en une autre.");
+      default: return t("Réglages d'annonce invalides.");
+    }
+  },
+  INVALID_PRICING_SETTINGS: (d) => {
+    switch (d.reason) {
+      case "NOT_INTEGERS": return t("Toutes les valeurs doivent être des nombres entiers positifs.");
+      case "STRATEGY": return t("Stratégie de prix inconnue.");
+      case "SELLER_STATUS": return t("Statut de vendeur inconnu.");
+      case "FEES": return t("Frais trop élevés : 50 % au plus.");
+      case "THRESHOLDS": return t("Les seuils doivent se suivre : vrac ≤ lot ≤ unité ≤ premium.");
+      case "LIMITS": return t("Cote d'au moins 1 jour, plancher de 100 % au plus, écart d'au moins 1 %.");
+      case "CONDITION_PERCENT": return t("Les parts par état doivent être comprises entre 1 et 200 %.");
+      case "ROUND_STEP": return t("Le pas d'arrondi doit être d'au moins 1.");
+      default: return t("Règles de prix invalides.");
+    }
+  },
+  EBAY_REJECTED: (d) => {
+    // `detail` : l'explication d'eBay, dans la langue de son site, citée telle quelle ; `codes` : ses numéros d'erreur.
+    const detail = text(d.detail);
+    switch (d.reason) {
+      case "NO_REFRESH_TOKEN": return t("eBay n'a pas fourni de quoi garder le compte connecté : recommence la connexion.");
+      case "ORDER_INCOMPLETE": return t("eBay : la commande ne donne pas l'acheteur ou l'annonce vendue.");
+      case "QUANTITY": return t("eBay a refusé la quantité.");
+      case "AUTHORIZATION": return detail ? t("eBay refuse l'autorisation : {detail}", { detail }) : t("eBay refuse l'autorisation.");
+      default: {
+        if (!detail) return t("eBay a refusé la demande.");
+        const codes = Array.isArray(d.codes) ? d.codes.join(", ") : "";
+        return codes ? t("eBay a refusé la demande : {detail} (erreur {codes})", { detail, codes }) : t("eBay a refusé la demande : {detail}", { detail });
+      }
+    }
+  },
   REVIEW_MESSAGE_TOO_LONG: (d) => (text(d.max) ? t("Le message dépasse {max} caractères.", { max: text(d.max)! }) : t("Le message est trop long.")),
 };
 
-/** Les codes que l'interface sait dire : ceux de la table, et ceux qu'elle laisse aux mots de l'API. */
-export const KNOWN_ERROR_CODES: ReadonlySet<string> = new Set([...Object.keys(TEXTS), ...API_WORDED]);
+/** Les codes que l'interface sait dire. */
+export const KNOWN_ERROR_CODES: ReadonlySet<string> = new Set(Object.keys(TEXTS));
 
-/** Le texte d'une erreur de l'API dans la langue de l'utilisateur ; null pour un code inconnu ou laissé aux mots de l'API. */
+/** Le texte d'une erreur de l'API dans la langue de l'utilisateur ; null pour un code que la table ne connaît pas. */
 export function errorText(code: string | undefined, details?: unknown): string | null {
   const entry = code ? TEXTS[code] : undefined;
   return entry ? entry(details && typeof details === "object" ? (details as Details) : {}) : null;
