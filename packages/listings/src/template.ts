@@ -348,17 +348,21 @@ export function suggestTitle(subject: ListingSubject): string {
 const HEX = /^#[0-9a-f]{6}$/i;
 
 /** Message d'erreur (en français, montré tel quel) ou null si les réglages sont valides. */
-export function validateListingSettings(s: ListingSettings): string | null {
-  if (!s.titleTemplate.trim()) return "Le modèle de titre est vide.";
-  if (!s.descriptionTemplate.trim()) return "Le modèle de description est vide.";
-  if (s.titleTemplate.length > 300 || s.descriptionTemplate.length > 4000) return "Le modèle est trop long.";
+/** Ce qui ne va pas dans des réglages : `reason` pour l'interface, qui le redit dans la langue de l'utilisateur (#224) ; `message` pour les journaux. */
+export interface SettingsProblem { reason: string; message: string }
+
+export function listingSettingsProblem(s: ListingSettings): SettingsProblem | null {
+  if (!s.titleTemplate.trim()) return { reason: "TITLE_EMPTY", message: "Le modèle de titre est vide." };
+  if (!s.descriptionTemplate.trim()) return { reason: "DESCRIPTION_EMPTY", message: "Le modèle de description est vide." };
+  if (s.titleTemplate.length > 300 || s.descriptionTemplate.length > 4000) return { reason: "TEMPLATE_TOO_LONG", message: "Le modèle est trop long." };
   const p = s.photo;
-  if (!Number.isInteger(p.size) || p.size < 800 || p.size > 2400) return "La taille des photos doit être comprise entre 800 et 2400 pixels.";
-  if (p.marginPercent < 0 || p.marginPercent > 30) return "La marge doit être comprise entre 0 et 30 %.";
-  if (p.trimPercent < 0 || p.trimPercent > 8) return "Le rognage doit être compris entre 0 et 8 %.";
-  if (p.caption.length > 60) return "Le texte des photos est limité à 60 caractères.";
+  if (!Number.isInteger(p.size) || p.size < 800 || p.size > 2400) return { reason: "PHOTO_SIZE", message: "La taille des photos doit être comprise entre 800 et 2400 pixels." };
+  if (p.marginPercent < 0 || p.marginPercent > 30) return { reason: "MARGIN", message: "La marge doit être comprise entre 0 et 30 %." };
+  if (p.trimPercent < 0 || p.trimPercent > 8) return { reason: "TRIM", message: "Le rognage doit être compris entre 0 et 8 %." };
+  if (p.caption.length > 60) return { reason: "CAPTION_TOO_LONG", message: "Le texte des photos est limité à 60 caractères." };
   const b = p.background;
   const colors = b.type === "color" ? [b.color] : b.type === "gradient" ? [b.from, b.to] : [];
-  if (colors.some((c) => !HEX.test(c))) return "Couleur de fond invalide.";
+  if (colors.some((c) => !HEX.test(c))) return { reason: "BACKGROUND_COLOR", message: "Couleur de fond invalide." };
   return null;
 }
+export const validateListingSettings = (s: ListingSettings): string | null => listingSettingsProblem(s)?.message ?? null;

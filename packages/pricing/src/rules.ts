@@ -454,20 +454,22 @@ function onlyDriftIfManual(input: PricingInput, reasons: PriceReason[]): PriceRe
   return input.current.priceSource === "MANUAL" ? reasons.filter((r) => r === "DRIFT" || r === "BELOW_COST") : reasons;
 }
 
-export function validateSettings(s: PricingSettings): string | null {
+/** Ce qui ne va pas dans des règles de prix : `reason` pour l'interface (#224), `message` pour les journaux. */
+export function settingsProblem(s: PricingSettings): { reason: string; message: string } | null {
   const ints = [
     s.feeBasisPoints, s.feePerSaleCents, s.feePerListingCents, s.maxAgeDays, s.bulkBelowCents, s.lotBelowCents, s.singleFromCents, s.premiumFromCents, s.floorPercent, s.minMarginCents,
     s.driftPercent, s.roundFromCents, s.roundStepCents, ...Object.values(s.conditionPercent),
   ];
-  if (!ints.every((n) => Number.isInteger(n) && n >= 0)) return "all values must be non-negative integers";
-  if (!STRATEGIES.includes(s.strategy)) return "unknown pricing strategy";
-  if (!SELLER_STATUSES.includes(s.sellerStatus)) return "unknown seller status";
-  if (s.feeBasisPoints > 5000 || s.feePerSaleCents > 10_000 || s.feePerListingCents > 10_000) return "fees: at most 50 % and 100 € per sale or listing";
+  if (!ints.every((n) => Number.isInteger(n) && n >= 0)) return { reason: "NOT_INTEGERS", message: "all values must be non-negative integers" };
+  if (!STRATEGIES.includes(s.strategy)) return { reason: "STRATEGY", message: "unknown pricing strategy" };
+  if (!SELLER_STATUSES.includes(s.sellerStatus)) return { reason: "SELLER_STATUS", message: "unknown seller status" };
+  if (s.feeBasisPoints > 5000 || s.feePerSaleCents > 10_000 || s.feePerListingCents > 10_000) return { reason: "FEES", message: "fees: at most 50 % and 100 € per sale or listing" };
   if (!(s.bulkBelowCents <= s.lotBelowCents && s.lotBelowCents <= s.singleFromCents && s.singleFromCents <= s.premiumFromCents)) {
-    return "thresholds must be increasing: bulk ≤ lot ≤ single ≤ premium";
+    return { reason: "THRESHOLDS", message: "thresholds must be increasing: bulk ≤ lot ≤ single ≤ premium" };
   }
-  if (s.maxAgeDays < 1 || s.floorPercent > 100 || s.driftPercent < 1) return "maxAgeDays ≥ 1, floorPercent ≤ 100, driftPercent ≥ 1";
-  if (Object.values(s.conditionPercent).some((p) => p < 1 || p > 200)) return "condition percentages must be between 1 and 200";
-  if (s.roundStepCents < 1) return "roundStepCents must be at least 1";
+  if (s.maxAgeDays < 1 || s.floorPercent > 100 || s.driftPercent < 1) return { reason: "LIMITS", message: "maxAgeDays ≥ 1, floorPercent ≤ 100, driftPercent ≥ 1" };
+  if (Object.values(s.conditionPercent).some((p) => p < 1 || p > 200)) return { reason: "CONDITION_PERCENT", message: "condition percentages must be between 1 and 200" };
+  if (s.roundStepCents < 1) return { reason: "ROUND_STEP", message: "roundStepCents must be at least 1" };
   return null;
 }
+export const validateSettings = (s: PricingSettings): string | null => settingsProblem(s)?.message ?? null;

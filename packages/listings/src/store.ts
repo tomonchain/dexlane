@@ -5,7 +5,7 @@ import { DomainError, conditionScaleOf, type ConditionScale } from "@dexlane/sha
 import type { ChannelId } from "./channel-ids";
 import { EBAY_MARKETPLACES, getEbaySettings } from "./ebay/setup";
 import {
-  DEFAULT_LISTING_SETTINGS, buildListingText, defaultTemplates, isDefaultTemplate, listingLanguageOf, lotWords, validateListingSettings, variablesOf,
+  DEFAULT_LISTING_SETTINGS, buildListingText, defaultTemplates, isDefaultTemplate, listingLanguageOf, listingSettingsProblem, lotWords, variablesOf,
   type ListingLanguage, type ListingSettings, type ListingSubject, type ListingText,
 } from "./template";
 
@@ -33,20 +33,20 @@ export async function getListingSettings(sql: Db): Promise<ListingSettings> {
 }
 
 export async function saveListingSettings(sql: Db, settings: ListingSettings, actor: string): Promise<ListingSettings> {
-  const problem = validateListingSettings(settings);
-  if (problem) throw new DomainError("INVALID_LISTING_SETTINGS", problem);
+  const problem = listingSettingsProblem(settings);
+  if (problem) throw new DomainError("INVALID_LISTING_SETTINGS", problem.message, { reason: problem.reason });
   return withTx(sql, async (tx) => {
     if (settings.photo.background.type === "image") {
       const [background] = await tx`select 1 from photos where id = ${settings.photo.background.photoId} and kind = 'BACKGROUND'`;
-      if (!background) throw new DomainError("INVALID_LISTING_SETTINGS", "L'image de fond n'existe plus : choisissez-en une autre.");
+      if (!background) throw new DomainError("INVALID_LISTING_SETTINGS", "L'image de fond n'existe plus : choisissez-en une autre.", { reason: "BACKGROUND_MISSING" });
     }
     if (settings.photo.logoPhotoId) {
       const [logo] = await tx`select 1 from photos where id = ${settings.photo.logoPhotoId} and kind = 'LOGO'`;
-      if (!logo) throw new DomainError("INVALID_LISTING_SETTINGS", "Le logo n'existe plus : choisissez-en un autre.");
+      if (!logo) throw new DomainError("INVALID_LISTING_SETTINGS", "Le logo n'existe plus : choisissez-en un autre.", { reason: "LOGO_MISSING" });
     }
     if (settings.promoPhotoId) {
       const [promo] = await tx`select 1 from photos where id = ${settings.promoPhotoId} and kind = 'PROMO'`;
-      if (!promo) throw new DomainError("INVALID_LISTING_SETTINGS", "L'image de fin d'annonce n'existe plus : choisissez-en une autre.");
+      if (!promo) throw new DomainError("INVALID_LISTING_SETTINGS", "L'image de fin d'annonce n'existe plus : choisissez-en une autre.", { reason: "PROMO_MISSING" });
     }
     const before = await getListingSettings(tx);
     // La langue et l'échelle des états se déduisent du site, et un modèle proposé suit la langue : rien de cela ne s'enregistre.

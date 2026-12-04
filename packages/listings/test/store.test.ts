@@ -24,14 +24,14 @@ describe("listing settings", () => {
     await saveListingSettings(sql, next, ACTOR);
     expect(await getListingSettings(sql)).toEqual({ ...next, language: "fr", conditionScale: "EU" });
     expect(await sql`select actor from audit_events where action = 'listing_settings_changed'`).toHaveLength(1);
-    await expect(saveListingSettings(sql, { ...next, descriptionTemplate: "" }, ACTOR)).rejects.toMatchObject({ code: "INVALID_LISTING_SETTINGS" });
+    await expect(saveListingSettings(sql, { ...next, descriptionTemplate: "" }, ACTOR)).rejects.toMatchObject({ code: "INVALID_LISTING_SETTINGS", details: { reason: "DESCRIPTION_EMPTY" } });
   });
 
   it("only accepts a background image that was uploaded as one", async () => {
     const scan = await recordPhoto(sql, { ...file("scan"), kind: "SCAN_FRONT" });
     const background = await recordPhoto(sql, { ...file("fond"), kind: "BACKGROUND" });
     const withImage = (photoId: string) => ({ ...DEFAULT_LISTING_SETTINGS, photo: { ...DEFAULT_LISTING_SETTINGS.photo, background: { type: "image" as const, photoId } } });
-    await expect(saveListingSettings(sql, withImage(scan.id), ACTOR)).rejects.toMatchObject({ code: "INVALID_LISTING_SETTINGS" });
+    await expect(saveListingSettings(sql, withImage(scan.id), ACTOR)).rejects.toMatchObject({ code: "INVALID_LISTING_SETTINGS", details: { reason: "BACKGROUND_MISSING" } });
     await saveListingSettings(sql, withImage(background.id), ACTOR);
     expect((await getListingSettings(sql)).photo.background).toEqual({ type: "image", photoId: background.id });
   });
@@ -42,7 +42,7 @@ describe("listing settings", () => {
     const background = await recordPhoto(sql, { ...file("fond"), kind: "BACKGROUND" });
     const logo = await recordPhoto(sql, { ...file("logo"), kind: "LOGO" });
     const withLogo = (logoPhotoId: string) => ({ ...DEFAULT_LISTING_SETTINGS, photo: { ...DEFAULT_LISTING_SETTINGS.photo, logoPhotoId, brandPosition: "top-right" as const, poweredBy: false } });
-    await expect(saveListingSettings(sql, withLogo(background.id), ACTOR)).rejects.toMatchObject({ code: "INVALID_LISTING_SETTINGS" });
+    await expect(saveListingSettings(sql, withLogo(background.id), ACTOR)).rejects.toMatchObject({ code: "INVALID_LISTING_SETTINGS", details: { reason: "LOGO_MISSING" } });
     await saveListingSettings(sql, withLogo(logo.id), ACTOR);
     expect((await getListingSettings(sql)).photo).toMatchObject({ logoPhotoId: logo.id, brandPosition: "top-right", poweredBy: false });
   });

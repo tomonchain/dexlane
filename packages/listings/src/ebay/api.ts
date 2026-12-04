@@ -121,7 +121,7 @@ export class EbayClient {
        returning state`;
     if (!pending) throw new DomainError("EBAY_CONSENT_EXPIRED", "cette autorisation eBay a expiré ou a déjà servi : recommencez la connexion");
     const tokens = await this.tokenRequest({ grant_type: "authorization_code", code: input.code, redirect_uri: this.config.ruName });
-    if (!tokens.refresh_token) throw new DomainError("EBAY_REJECTED", "eBay n'a pas fourni de jeton de renouvellement");
+    if (!tokens.refresh_token) throw new DomainError("EBAY_REJECTED", "eBay n'a pas fourni de jeton de renouvellement", { reason: "NO_REFRESH_TOKEN" });
     const username = await this.fetchUsername(tokens.access_token).catch(() => null);
     const [connected] = await this.sql<{ connectedAt: Date }[]>`
       insert into channel_accounts (channel, environment, username, refresh_token, refresh_expires_at, access_token, access_expires_at)
@@ -173,8 +173,10 @@ export class EbayClient {
     if (body?.error === "invalid_grant" && form.grant_type === "refresh_token") {
       throw new DomainError("EBAY_NOT_CONNECTED", "l'autorisation du compte eBay a expiré ou a été retirée : reconnectez le compte", { connectionLost: true });
     }
-    throw new DomainError("EBAY_REJECTED", `eBay refuse l'autorisation : ${body?.error_description ?? body?.error ?? `HTTP ${res.status}`}`,
-      form.grant_type === "refresh_token" ? { connectionLost: true } : undefined);
+    // `detail` : les mots d'eBay, que l'interface cite dans son propre texte (#224).
+    const detail = body?.error_description ?? body?.error ?? `HTTP ${res.status}`;
+    throw new DomainError("EBAY_REJECTED", `eBay refuse l'autorisation : ${detail}`,
+      { reason: "AUTHORIZATION", detail, ...(form.grant_type === "refresh_token" ? { connectionLost: true } : {}) });
   }
 
   /** Jeton d'accès valide du compte vendeur, renouvelé au besoin (et gardé pour les appels suivants). */
@@ -264,8 +266,10 @@ export class EbayClient {
       const where = opts.step ? `eBay (${opts.step})` : "eBay";
       if (res.status >= 500 && errors.length === 0) throw new DomainError("EBAY_UNAVAILABLE", `${where} ne répond pas (HTTP ${res.status}) : réessayez plus tard`);
       const ids = [...new Set(errors.map((e) => e.errorId).filter((id) => id !== undefined))];
-      throw new DomainError("EBAY_REJECTED", `${where} : ${describeErrors(errors) || `HTTP ${res.status}`}${ids.length > 0 ? ` (erreur ${ids.join(", ")})` : ""}`,
-        { status: res.status, errors });
+      // `detail` : les mots d'eBay, et `codes` ses numéros d'erreur, que l'interface cite dans son propre texte (#224).
+      const detail = describeErrors(errors) || `HTTP ${res.status}`;
+      throw new DomainError("EBAY_REJECTED", `${where} : ${detail}${ids.length > 0 ? ` (erreur ${ids.join(", ")})` : ""}`,
+        { status: res.status, errors, detail, codes: ids.map(String) });
     }
   }
 
@@ -300,7 +304,7 @@ export class EbayClient {
       if (res.status >= 500 && shown.length === 0) throw new DomainError("EBAY_UNAVAILABLE", `eBay ne répond pas (HTTP ${res.status}) : réessayez plus tard`);
       const codes = [...new Set(shown.map((e) => e.code).filter(Boolean))];
       const message = [...new Set(shown.map((e) => e.message.trim()))].join(" ; ") || `HTTP ${res.status}`;
-      throw new DomainError("EBAY_REJECTED", `eBay : ${message}${codes.length > 0 ? ` (erreur ${codes.join(", ")})` : ""}`, { status: res.status, codes });
+      throw new DomainError("EBAY_REJECTED", `eBay : ${message}${codes.length > 0 ? ` (erreur ${codes.join(", ")})` : ""}`, { status: res.status, codes, detail: message });
     }
     return xml;
   }

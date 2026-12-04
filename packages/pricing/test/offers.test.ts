@@ -143,8 +143,8 @@ describe("review queue and settings", () => {
     expect(saved.repriced).toBe(1);
     expect(await offer(old)).toMatchObject({ category: "SINGLE", targetPriceCents: 900, reasons: [] });
     expect(await getPricingSettings(sql)).toMatchObject({ maxAgeDays: 30, strategy: "MARGIN" });
-    await expect(savePricingSettings(sql, { ...DEFAULT_SETTINGS, strategy: "YOLO" as never }, ACTOR)).rejects.toMatchObject({ code: "INVALID_PRICING_SETTINGS" });
-    await expect(savePricingSettings(sql, { ...DEFAULT_SETTINGS, lotBelowCents: 10 }, ACTOR)).rejects.toMatchObject({ code: "INVALID_PRICING_SETTINGS" });
+    await expect(savePricingSettings(sql, { ...DEFAULT_SETTINGS, strategy: "YOLO" as never }, ACTOR)).rejects.toMatchObject({ code: "INVALID_PRICING_SETTINGS", details: { reason: "STRATEGY" } });
+    await expect(savePricingSettings(sql, { ...DEFAULT_SETTINGS, lotBelowCents: 10 }, ACTOR)).rejects.toMatchObject({ code: "INVALID_PRICING_SETTINGS", details: { reason: "THRESHOLDS" } });
   });
 
   it("prices from successful sales when the source reports some, and keeps the detail on the offer", async () => {

@@ -3,7 +3,7 @@ import { getShippingCosts, stockSupplyCosts, stockSuppliesFor, suppliesFor, type
 import { DomainError } from "@dexlane/shared";
 import { priceReference, toAccountCurrency, type PriceSourceId, type SourceRate } from "./reference";
 import {
-  BLOCKING_REASONS, CARDMARKET_QUOTES, computePricing, defaultSettings, floorFor, pickReference, salesEstimate, tierOf, validateSettings,
+  BLOCKING_REASONS, CARDMARKET_QUOTES, computePricing, defaultSettings, floorFor, pickReference, salesEstimate, settingsProblem, tierOf,
   type OfferCategory, type PriceReason, type PriceSource, type PricingResult, type PricingSettings, type Quote, type QuoteType, type ReferenceType,
   type SalesEstimate,
 } from "./rules";
@@ -42,8 +42,8 @@ async function pricingContext(sql: Db): Promise<{ settings: PricingSettings; sal
 
 /** Enregistre les règles et recalcule toutes les offres : un seuil modifié s'applique tout de suite, de façon tracée. */
 export async function savePricingSettings(sql: Db, settings: PricingSettings, actor: string): Promise<{ settings: PricingSettings; repriced: number }> {
-  const problem = validateSettings(settings);
-  if (problem) throw new DomainError("INVALID_PRICING_SETTINGS", problem);
+  const problem = settingsProblem(settings);
+  if (problem) throw new DomainError("INVALID_PRICING_SETTINGS", problem.message, { reason: problem.reason });
   return withTx(sql, async (tx) => {
     const before = await getPricingSettings(tx);
     await tx`

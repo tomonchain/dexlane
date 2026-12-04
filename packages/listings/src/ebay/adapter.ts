@@ -188,7 +188,10 @@ export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
         body: { requests: [{ sku: offerSku, shipToLocationAvailability: { quantity }, offers: [{ offerId: offer.offerId, availableQuantity: quantity }] }] },
       });
       const failed = (r?.responses ?? []).filter((x) => x.statusCode >= 300);
-      if (failed.length > 0) throw new DomainError("EBAY_REJECTED", `eBay : ${describeErrors(failed.flatMap((x) => x.errors ?? [])) || "quantité refusée"}`);
+      if (failed.length > 0) {
+        const detail = describeErrors(failed.flatMap((x) => x.errors ?? []));
+        throw new DomainError("EBAY_REJECTED", `eBay : ${detail || "quantité refusée"}`, detail ? { detail } : { reason: "QUANTITY" });
+      }
       // Une annonce tombée à zéro est close par eBay : du stock revenu la remet en ligne (nouveau numéro d'annonce).
       if (quantity > 0 && offer.status !== "PUBLISHED") return publishOffer(offer.offerId, settings);
     },
@@ -265,7 +268,7 @@ export function buyerMessageXml(order: EbayOrder, message: Pick<BuyerMessage, "s
   const buyer = order.buyer?.username?.trim();
   // Une ligne publiée par Dexlane de préférence, sinon la première : les annonces d'une commande ont le même acheteur.
   const line = order.lineItems?.find((l) => l.sku && l.legacyItemId) ?? order.lineItems?.find((l) => l.legacyItemId);
-  if (!buyer || !line?.legacyItemId) throw new DomainError("EBAY_REJECTED", "eBay : la commande ne donne pas l'acheteur ou l'annonce vendue");
+  if (!buyer || !line?.legacyItemId) throw new DomainError("EBAY_REJECTED", "eBay : la commande ne donne pas l'acheteur ou l'annonce vendue", { reason: "ORDER_INCOMPLETE" });
   const body = message.body.trim().slice(0, EBAY_MESSAGE_MAX_LENGTH);
   const subject = message.subject.trim().slice(0, EBAY_SUBJECT_MAX_LENGTH);
   return `<ItemID>${xmlText(line.legacyItemId)}</ItemID><MemberMessage><Body>${xmlText(body)}</Body><EmailCopyToSender>true</EmailCopyToSender>`

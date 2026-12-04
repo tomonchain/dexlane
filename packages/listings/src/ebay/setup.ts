@@ -94,9 +94,9 @@ export async function getEbaySettings(sql: Db): Promise<EbaySettings> {
 
 export async function saveEbaySettings(sql: Db, change: Partial<EbaySettings>, actor: string): Promise<EbaySettings> {
   if (change.marketplaceId !== undefined && !isEbayMarketplace(change.marketplaceId)) {
-    throw new DomainError("INVALID_EBAY_SETTINGS", "site eBay inconnu");
+    throw new DomainError("INVALID_EBAY_SETTINGS", "site eBay inconnu", { reason: "SITE" });
   }
-  if (change.categoryId !== undefined && !/^\d{1,10}$/.test(change.categoryId)) throw new DomainError("INVALID_EBAY_SETTINGS", "numéro de catégorie invalide");
+  if (change.categoryId !== undefined && !/^\d{1,10}$/.test(change.categoryId)) throw new DomainError("INVALID_EBAY_SETTINGS", "numéro de catégorie invalide", { reason: "CATEGORY" });
   const before = await getEbaySettings(sql);
   // Les règles de vente appartiennent à un site : en changer remet le choix à zéro.
   const reset = change.marketplaceId && change.marketplaceId !== before.marketplaceId
@@ -223,17 +223,17 @@ const ALL_CATEGORIES = [{ name: "ALL_EXCLUDING_MOTORS_VEHICLES" }];
  * Ce qui est déjà choisi est gardé ; une règle Dexlane déjà présente sur le compte est réutilisée.
  */
 export async function createEbayDefaults(sql: Db, client: EbayClient, input: EbayDefaultsInput, actor: string): Promise<EbaySettings> {
-  if (!input.shippingServiceCode.trim()) throw new DomainError("INVALID_EBAY_SETTINGS", "choisissez un service d'envoi");
+  if (!input.shippingServiceCode.trim()) throw new DomainError("INVALID_EBAY_SETTINGS", "choisissez un service d'envoi", { reason: "SHIPPING_SERVICE" });
   if (!Number.isInteger(input.shippingCostCents) || input.shippingCostCents < 0 || input.shippingCostCents > 100_00) {
-    throw new DomainError("INVALID_EBAY_SETTINGS", "frais de port invalides");
+    throw new DomainError("INVALID_EBAY_SETTINGS", "frais de port invalides", { reason: "SHIPPING_COST" });
   }
   if (!Number.isInteger(input.handlingDays) || input.handlingDays < 1 || input.handlingDays > 10) {
-    throw new DomainError("INVALID_EBAY_SETTINGS", "le délai de préparation doit être compris entre 1 et 10 jours");
+    throw new DomainError("INVALID_EBAY_SETTINGS", "le délai de préparation doit être compris entre 1 et 10 jours", { reason: "HANDLING_DAYS" });
   }
   const settings = await getEbaySettings(sql);
   const market: EbayMarketplace = EBAY_MARKETPLACES[settings.marketplaceId];
   if (!market.returnDays.includes(input.returnDays)) {
-    throw new DomainError("INVALID_EBAY_SETTINGS", `délai de retour invalide sur ${market.label} : ${market.returnDays.join(", ")} jours`, { returnDays: market.returnDays });
+    throw new DomainError("INVALID_EBAY_SETTINGS", `délai de retour invalide sur ${market.label} : ${market.returnDays.join(", ")} jours`, { reason: "RETURN_DAYS", returnDays: market.returnDays, site: market.label });
   }
   const NAMES = ebayPolicyNames(settings.marketplaceId);
   // Avant #221, les règles portaient leur nom français sur tous les sites : une règle déjà créée ainsi est reprise.
@@ -281,7 +281,7 @@ export async function createEbayDefaults(sql: Db, client: EbayClient, input: Eba
   if (!settings.merchantLocationKey) {
     const postalCode = input.postalCode.trim();
     const city = input.city.trim();
-    if (!postalCode || !city) throw new DomainError("INVALID_EBAY_SETTINGS", "indiquez le code postal et la ville d'expédition");
+    if (!postalCode || !city) throw new DomainError("INVALID_EBAY_SETTINGS", "indiquez le code postal et la ville d'expédition", { reason: "LOCATION" });
     if (!options?.locations.some((l) => l.key === DEXLANE_LOCATION_KEY)) {
       await client.request("POST", `/sell/inventory/v1/location/${DEXLANE_LOCATION_KEY}`, {
         body: {
