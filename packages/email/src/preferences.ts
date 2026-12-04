@@ -3,7 +3,7 @@ import { CATEGORIES, OPTIONAL_CATEGORIES, categoryAvailable, type CategoryId } f
 import { messages, type Locale } from "./template";
 
 /** Le texte exact de la case de consentement, gardé avec chaque accord : celui de la langue dans laquelle elle a été lue. */
-export const marketingConsentText = (locale?: Locale | null) => messages(locale).marketingConsent;
+export const marketingConsentText = (locale?: string | null) => messages(locale).marketingConsent;
 
 export type ConsentSource = "signup" | "settings" | "unsubscribe" | "complaint";
 

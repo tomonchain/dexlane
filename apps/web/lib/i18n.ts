@@ -1,22 +1,25 @@
 import { cache } from "react";
-import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, DEFAULT_TIMEZONE, isCountry, isCurrency, todayIn } from "@dexlane/shared";
+import {
+  DEFAULT_COUNTRY, DEFAULT_CURRENCY, DEFAULT_TIMEZONE, INTERFACE_LOCALES, interfaceLocale, isCountry, isCurrency, preferredLocale, todayIn,
+  type InterfaceLocale,
+} from "@dexlane/shared";
 import { EDITION } from "../config/edition";
-import { EN } from "./i18n/en";
+import { DICTIONARIES, entryOf, pluralOf, type Dictionary, type TranslatedLocale } from "./i18n/dictionaries";
 
 /**
  * Langue de l'interface. Le français est la langue source : chaque texte s'écrit en français dans le code et passe par
- * `t()`, qui le remplace par sa traduction anglaise quand l'anglais est choisi (dictionnaire `lib/i18n/en`).
- * Un texte absent du dictionnaire reste en français ; `pnpm --filter @dexlane/web i18n` liste les manquants.
+ * `t()`, qui le remplace par sa traduction dans la langue choisie (un dictionnaire par langue, `lib/i18n/<langue>`,
+ * chargé à la demande : `loadDictionary`). Un texte absent du dictionnaire reste en français ;
+ * `pnpm --filter @dexlane/web i18n` liste les manquants de chaque langue.
  *
  * La langue vient d'un cookie (choisie dans Compte), à défaut de la langue du navigateur. Le fournisseur
  * `I18nProvider` la pose à chaque rendu, avant les composants qui traduisent : `t()` ne s'appelle donc jamais au
  * chargement d'un module (une constante de module garde ses textes en français, traduits là où ils s'affichent).
+ *
+ * Les langues elles-mêmes sont dans `@dexlane/shared` (`INTERFACE_LOCALES`), que l'API lit aussi (#225).
  */
-export type Locale = "fr" | "en";
-export const LOCALES: { value: Locale; label: string }[] = [
-  { value: "fr", label: "Français" },
-  { value: "en", label: "English" },
-];
+export type Locale = InterfaceLocale;
+export const LOCALES: readonly { value: Locale; label: string }[] = INTERFACE_LOCALES;
 export const LOCALE_COOKIE = "dexlane-locale";
 /** Fuseau horaire du compte, tel que le serveur l'a donné à cet appareil (#218) : l'affichage des dates le suit. */
 export const TIMEZONE_COOKIE = "dexlane-tz";
@@ -64,7 +67,9 @@ export function setRequestLocale(locale: Locale, intl: string = DEFAULT_INTL[loc
  * Formats de nombres, de montants et de dates quand la région n'est pas connue. L'anglais s'écrit alors à la
  * britannique : jour avant le mois, comme partout hors des États-Unis.
  */
-const DEFAULT_INTL: Record<Locale, string> = { fr: "fr-FR", en: "en-GB" };
+const DEFAULT_INTL = Object.fromEntries(INTERFACE_LOCALES.map((l) => [l.value, l.intl])) as Record<Locale, string>;
+/** Région des formats d'une langue quand le navigateur n'en donne pas : `en-GB` pour l'anglais. */
+export const defaultIntl = (locale: Locale): string => DEFAULT_INTL[locale];
 /** Locale des formats de nombres, de montants et de dates. */
 export const intlLocale = () => request().intl ?? currentIntl;
 /**
@@ -86,8 +91,27 @@ export const resolveCountry = (value: string | undefined): string => (isCountry(
 /** La date du jour pour le compte, « 2026-11-18 ». */
 export const accountToday = () => todayIn(timeZone());
 
-/** Traductions des textes propres à l'édition (`EDITION.en`), quand elle en fournit. */
-const editionTexts: Record<string, string> = (EDITION as { en?: Record<string, string> }).en ?? {};
+/** Traductions des textes propres à l'édition, quand elle en fournit : un champ par langue (`EDITION.en`). */
+const editionTexts = (locale: Locale): Record<string, string> => (EDITION as Partial<Record<Locale, Record<string, string>>>)[locale] ?? {};
+
+/** Dictionnaires déjà chargés, et ceux en cours de chargement (une seule demande par langue). */
+const loaded: Partial<Record<TranslatedLocale, Dictionary>> = {};
+const loading: Partial<Record<TranslatedLocale, Promise<void>>> = {};
+const READY = Promise.resolve();
+
+/** Le dictionnaire de cette langue est-il là ? Le français, langue source, n'en a pas. */
+export const hasDictionary = (locale: Locale): boolean => locale === "fr" || loaded[locale] !== undefined;
+
+/**
+ * Charge le dictionnaire d'une langue, une fois. À attendre avant de traduire : `requestLocale()` le fait pour les
+ * composants serveur, `I18nProvider` pour le reste de l'arbre. La promesse est la même à chaque appel pour une langue.
+ */
+export function loadDictionary(locale: Locale): Promise<void> {
+  if (locale === "fr") return READY;
+  return (loading[locale] ??= DICTIONARIES[locale]().then((dictionary) => {
+    loaded[locale] = dictionary;
+  }));
+}
 
 type Vars = Record<string, string | number>;
 const fill = (template: string, vars?: Vars) =>
@@ -95,7 +119,9 @@ const fill = (template: string, vars?: Vars) =>
 
 /** Traduit un texte écrit en français dans une langue donnée (titres de page, hors du rendu). */
 export function translate(locale: Locale, text: string, vars?: Vars): string {
-  return fill(locale === "en" ? (EN[text] ?? editionTexts[text] ?? text) : text, vars);
+  if (locale === "fr") return fill(text, vars);
+  const dictionary = loaded[locale];
+  return fill((dictionary && entryOf(dictionary, text)) ?? editionTexts(locale)[text] ?? text, vars);
 }
 
 /** Traduit un texte écrit en français ; `{nom}` est remplacé par `vars.nom`. */
@@ -105,20 +131,23 @@ export function t(text: string, vars?: Vars): string {
 
 const pluralRules: Partial<Record<Locale, Intl.PluralRules>> = {};
 /**
- * Accord en nombre : `tn(n, "{n} carte", "{n} cartes")`. Le singulier est celui de la langue (`Intl.PluralRules`) :
- * 0 et 1 en français, 1 seulement en anglais ; `{n}` est le nombre mis en forme.
+ * Accord en nombre : `tn(n, "{n} carte", "{n} cartes")`. La catégorie du nombre est celle de la langue
+ * (`Intl.PluralRules`) : le singulier vaut pour 0 et 1 en français, pour 1 seulement en anglais, et le japonais n'en a
+ * pas. Une langue qui a d'autres catégories (`few`, `many`…) donne ses formes sous le texte au pluriel, dans son
+ * dictionnaire. `{n}` est le nombre mis en forme.
  */
 export function tn(n: number, one: string, many: string, vars?: Vars): string {
   const locale = getLocale();
-  const singular = (pluralRules[locale] ??= new Intl.PluralRules(locale)).select(n) === "one";
-  return t(singular ? one : many, { n: n.toLocaleString(intlLocale()), ...vars });
+  const category = (pluralRules[locale] ??= new Intl.PluralRules(locale)).select(n);
+  const filled = { n: n.toLocaleString(intlLocale()), ...vars };
+  const dictionary = locale === "fr" ? undefined : loaded[locale];
+  const accorded = dictionary && pluralOf(dictionary, category, one, many);
+  return accorded === undefined ? t(category === "one" ? one : many, filled) : fill(accorded, filled);
 }
 
-/** Langue d'une requête : le cookie, sinon le français si c'est la langue préférée du navigateur, sinon l'anglais. */
+/** Langue d'une requête : le cookie, sinon la première langue du navigateur que l'interface parle (`preferredLocale`). */
 export function resolveLocale(cookie: string | undefined, acceptLanguage: string | null | undefined): Locale {
-  if (cookie === "fr" || cookie === "en") return cookie;
-  const first = (acceptLanguage ?? "").split(",")[0]?.trim().toLowerCase() ?? "";
-  return first === "" || first.startsWith("fr") ? "fr" : "en";
+  return interfaceLocale(cookie) ?? preferredLocale(acceptLanguage);
 }
 
 /**

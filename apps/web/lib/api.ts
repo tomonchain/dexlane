@@ -7,7 +7,7 @@ import type {
 } from "./types";
 import { clearCache } from "./cache";
 import { errorText } from "./errors";
-import { getLocale, t } from "./i18n";
+import { getLocale, t, type Locale } from "./i18n";
 
 export class ApiError extends Error {
   constructor(
@@ -135,7 +135,7 @@ export const api = {
 
   appSettings: () => request<AppSettings>("GET", "/app-settings"),
   notifications: () => request<{ publicKey: string; devices: number; preferences: AppSettings["notifications"] }>("GET", "/notifications"),
-  subscribePush: (subscription: { endpoint: string; keys: { p256dh: string; auth: string }; locale: "fr" | "en" }) =>
+  subscribePush: (subscription: { endpoint: string; keys: { p256dh: string; auth: string }; locale: Locale }) =>
     request<{ devices: number }>("POST", "/notifications/subscriptions", { json: subscription }),
   unsubscribePush: (endpoint: string) => request<{ devices: number }>("POST", "/notifications/subscriptions/remove", { json: { endpoint } }),
   testPush: () => request<{ sent: number; removed: number; failed: number }>("POST", "/notifications/test"),

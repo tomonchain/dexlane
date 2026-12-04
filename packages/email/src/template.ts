@@ -1,3 +1,4 @@
+import { interfaceLocale } from "@dexlane/shared";
 import { CATEGORIES, type CategoryId } from "./categories";
 import { en } from "./i18n/en";
 import { fr, type Messages } from "./i18n/fr";
@@ -8,10 +9,16 @@ import { safeTimeZone } from "./time";
 export type Locale = "fr" | "en";
 export const EMAIL_LOCALES: Locale[] = ["fr", "en"];
 const MESSAGES: Record<Locale, Messages> = { fr, en };
-/** La langue d'un e-mail d'après une valeur enregistrée ; inconnue ou absente : null. */
-export const emailLocale = (value: unknown): Locale | null => (EMAIL_LOCALES.includes(value as Locale) ? (value as Locale) : null);
+/**
+ * La langue d'un e-mail d'après la langue enregistrée d'un utilisateur ; absente : null. Une langue de l'interface
+ * dont les e-mails n'ont pas encore les textes (#225) les reçoit en anglais.
+ */
+export const emailLocale = (value: unknown): Locale | null => {
+  const known = interfaceLocale(value);
+  return known === null ? null : EMAIL_LOCALES.includes(known as Locale) ? (known as Locale) : "en";
+};
 /** Textes d'une langue. */
-export const messages = (locale: Locale | null | undefined): Messages => MESSAGES[locale ?? "fr"];
+export const messages = (locale: string | null | undefined): Messages => MESSAGES[emailLocale(locale) ?? "fr"];
 
 /** Remplace les `{variables}` d'un texte. Une variable absente reste visible, pour qu'un oubli se voie au test. */
 export function fill(text: string, vars: Record<string, string | number> = {}): string {

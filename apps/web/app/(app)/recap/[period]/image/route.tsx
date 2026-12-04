@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { defaultShareOptions, isShareFormat, shareCardModel, type ShareOptions } from "@dexlane/insights/share";
 import type { RecapData } from "@dexlane/insights";
 import { callApi } from "@/lib/backend";
-import { LOCALE_COOKIE, resolveLocale, setCurrentLocale } from "@/lib/i18n";
+import { LOCALE_COOKIE, loadDictionary, resolveLocale, setCurrentLocale } from "@/lib/i18n";
 import { hasSessionCookie, jsonError } from "@/lib/session";
 import { renderShareImage } from "@/lib/share-image";
 import { shareTexts } from "@/lib/share-texts";
@@ -44,7 +44,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ period: str
   };
   const card = shareCardModel(recap.data, options, { shopName: recap.shopName, showProgression: recap.showProgression, referralLink: recap.referral?.link ?? null });
   // Les textes sont calculés d'un coup, dans la langue de l'utilisateur, avant le rendu.
-  setCurrentLocale(resolveLocale(req.cookies.get(LOCALE_COOKIE)?.value, req.headers.get("accept-language")));
+  const locale = resolveLocale(req.cookies.get(LOCALE_COOKIE)?.value, req.headers.get("accept-language"));
+  await loadDictionary(locale);
+  setCurrentLocale(locale);
   const texts = shareTexts(card);
   const image = await renderShareImage(card, texts);
   return new Response(image.body, {

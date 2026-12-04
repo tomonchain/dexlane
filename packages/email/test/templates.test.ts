@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATEGORIES, CORE_TEMPLATES, en, fr, publishFailuresDigest, quotaReached, renderTemplate, twoFactorChanged, maskEmail } from "../src";
+import { textsFor } from "../src/i18n";
+import { emailLocale, messages } from "../src/template";
 
 const ctx = { baseUrl: "https://dexlane.example", timeZone: "Europe/Paris", unsubscribeUrl: "https://dexlane.example/email/unsubscribe?t=jeton", publisher: "Éditeur SAS, 1 rue de l'Exemple, 75000 Paris" };
 
@@ -155,6 +157,16 @@ describe("e-mails en anglais (#217)", () => {
   it("sans langue connue, l'e-mail part en français", () => {
     expect(renderTemplate(twoFactorChanged, { enabled: true, at: "2026-11-30T13:05:00Z" }, ctx).subject).toBe("Double authentification activée");
     expect(renderTemplate(twoFactorChanged, { enabled: true, at: "2026-11-30T13:05:00Z" }, english).subject).toBe("Two-factor authentication turned on");
+  });
+
+  it("writes in English to a user whose interface language has no e-mail texts yet (#225)", () => {
+    expect([emailLocale("fr"), emailLocale("en")]).toEqual(["fr", "en"]);
+    // Sans langue connue de l'interface, la langue d'origine : le français.
+    expect([emailLocale(null), emailLocale(undefined), emailLocale("xx")]).toEqual([null, null, null]);
+    expect(messages(null)).toBe(fr);
+    expect(messages("en")).toBe(en);
+    expect(textsFor("fr").marketingConsent).toBe(fr.marketingConsent);
+    expect(textsFor("ja").marketingConsent).toBe(en.marketingConsent);
   });
 });
 

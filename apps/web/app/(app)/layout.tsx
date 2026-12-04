@@ -7,7 +7,7 @@ import { Toaster } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { I18nProvider, LocaleSync } from "@/components/i18n-provider";
 import { ThemeProvider } from "@/components/theme-provider";
-import { setRequestLocale } from "@/lib/i18n";
+import { setRequestLocale, translate } from "@/lib/i18n";
 import { requestLocale } from "@/lib/request-locale";
 import { hasSessionCookie } from "@/lib/session";
 import "../globals.css";
@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { locale } = await requestLocale();
   return {
     title: { default: "dexlane", template: "%s · dexlane" },
-    description: locale === "en" ? "Pokémon card stock and trading" : "Stock et négoce de cartes Pokémon",
+    description: translate(locale, "Stock et négoce de cartes Pokémon"),
     robots: { index: false, follow: false },
     appleWebApp: { capable: true, title: "dexlane", statusBarStyle: "default" },
   };

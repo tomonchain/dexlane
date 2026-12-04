@@ -37,7 +37,8 @@ export interface Edition {
   /**
    * Traduction anglaise des textes de ce fichier (phrase du mur de cartes, chapeau de l'inscription, libellés des
    * lignes de réglages), par texte français ; un texte absent reste en français (#217). Ceux d'une installation sont
-   * dans le dictionnaire de l'application (`lib/i18n/en`).
+   * dans le dictionnaire de l'application (`lib/i18n/en`). Une autre langue de l'interface se traduit de la même
+   * façon, par un champ à son nom (#225).
    */
   en?: Record<string, string>;
 }

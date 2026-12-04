@@ -4,7 +4,8 @@ import { admin } from "better-auth/plugins/admin";
 import { Pool } from "pg";
 import { OWNER_ACCOUNT_ID, withTx, type Db } from "@dexlane/db";
 import { HttpError } from "./http";
-import { emailConfig, emailLocale } from "@dexlane/email";
+import { emailConfig } from "@dexlane/email";
+import { interfaceLocale } from "@dexlane/shared";
 import type { Emails } from "./mailer";
 import { initializeAccount } from "./new-account";
 import { publicBaseUrl } from "./public-url";
@@ -127,7 +128,7 @@ export function createAuth(deps: AuthDeps) {
           // Un nouvel utilisateur reçoit son propre compte, vide.
           before: async (user) => {
             // Une langue que l'application ne parle pas n'est pas gardée.
-            const data = { ...user, locale: emailLocale((user as { locale?: unknown }).locale) };
+            const data = { ...user, locale: interfaceLocale((user as { locale?: unknown }).locale) };
             const existing = (user as { accountId?: string | null }).accountId;
             if (existing) return { data };
             const [account] = await sql<{ id: string }[]>`insert into accounts default values returning id`;
@@ -136,7 +137,7 @@ export function createAuth(deps: AuthDeps) {
           },
         },
         update: {
-          before: async (user) => ("locale" in user ? { data: { ...user, locale: emailLocale((user as { locale?: unknown }).locale) } } : { data: user }),
+          before: async (user) => ("locale" in user ? { data: { ...user, locale: interfaceLocale((user as { locale?: unknown }).locale) } } : { data: user }),
         },
       },
     },

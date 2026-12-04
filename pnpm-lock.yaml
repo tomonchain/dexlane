@@ -226,6 +226,9 @@ importers:
       '@dexlane/db':
         specifier: workspace:*
         version: link:../db
+      '@dexlane/shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/insights:
     dependencies:
