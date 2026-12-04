@@ -1,4 +1,5 @@
 import { levelNames } from "@dexlane/insights/config";
+import { formatAmount as formatIn } from "@dexlane/shared";
 import { intlLocale, t, tn } from "./i18n";
 
 /** Mise en forme des statistiques, de la progression et des récaps ; sans appel d'API (utilisable côté serveur). */
@@ -6,8 +7,7 @@ import { intlLocale, t, tn } from "./i18n";
 export interface Amount { currency: string; cents: number }
 
 /** Montant dans sa devise, sans conversion. */
-export const formatAmount = (a: Amount, options: Intl.NumberFormatOptions = {}) =>
-  new Intl.NumberFormat(intlLocale(), { style: "currency", currency: a.currency, ...options }).format(a.cents / 100);
+export const formatAmount = (a: Amount, options: Intl.NumberFormatOptions = {}) => formatIn(a.cents, a.currency, intlLocale(), options);
 
 /** Plusieurs devises : une valeur par devise, la principale d'abord. */
 export const formatAmounts = (amounts: Amount[], options?: Intl.NumberFormatOptions) => amounts.map((a) => formatAmount(a, options)).join(" · ");

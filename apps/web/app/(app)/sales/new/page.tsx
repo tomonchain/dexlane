@@ -12,9 +12,9 @@ import { Field, Input, Textarea } from "@/components/ui/input";
 import { BackLink, EmptyState, PageHeader, Spinner } from "@/components/ui/misc";
 import { Choice, ChoiceGroup } from "@/components/ui/toggle-group";
 import { api, createKeyring } from "@/lib/api";
-import { formatEuros, parseEuros, variantLabel } from "@/lib/format";
+import { formatMoney, inCurrency, parseMoney, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { eurosInput } from "@/lib/pricing";
+import { moneyInput } from "@/lib/pricing";
 import { SHIPPING_LABEL, SHIPPING_MODES, salesMessage } from "@/lib/sales";
 import type { SellableOffer, ShippingMode } from "@/lib/types";
 import { ActionBar } from "@/components/ui/action-bar";
@@ -58,8 +58,8 @@ export default function NewSalePage() {
   const chosen = new Set(lines.map((l) => l.offer.offerId));
   const update = (offerId: string, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.offer.offerId === offerId ? { ...l, ...patch } : l)));
 
-  const priced = lines.map((l) => ({ ...l, cents: parseEuros(l.price) }));
-  const shippingCents = parseEuros(shipping);
+  const priced = lines.map((l) => ({ ...l, cents: parseMoney(l.price) }));
+  const shippingCents = parseMoney(shipping);
   const itemsCents = priced.reduce((sum, l) => sum + (l.cents ?? 0) * l.qty, 0);
   const ready = lines.length > 0 && priced.every((l) => l.cents !== null) && shippingCents !== null;
 
@@ -110,7 +110,7 @@ export default function NewSalePage() {
                         <span className="block truncate text-sm font-medium">{o.card.name}</span>
                         <span className="block truncate text-xs text-muted-foreground">{describe(o)}</span>
                         <span className="tabular block text-xs text-muted-foreground">
-                          {tn(o.availableToSell, "{n} disponible", "{n} disponibles")}{o.targetPriceCents !== null ? ` · ${formatEuros(o.targetPriceCents)}` : ` · ${t("sans prix")}`}
+                          {tn(o.availableToSell, "{n} disponible", "{n} disponibles")}{o.targetPriceCents !== null ? ` · ${formatMoney(o.targetPriceCents)}` : ` · ${t("sans prix")}`}
                         </span>
                       </span>
                       <Button
@@ -118,7 +118,7 @@ export default function NewSalePage() {
                         size="sm"
                         disabled={chosen.has(o.offerId)}
                         aria-label={t("Ajouter {name} {condition}", { name: o.card.name, condition: o.condition })}
-                        onClick={() => setLines((ls) => [...ls, { offer: o, qty: 1, price: o.targetPriceCents !== null ? eurosInput(o.targetPriceCents) : "" }])}
+                        onClick={() => setLines((ls) => [...ls, { offer: o, qty: 1, price: o.targetPriceCents !== null ? moneyInput(o.targetPriceCents) : "" }])}
                       >
                         <Plus /> {chosen.has(o.offerId) ? t("Ajoutée") : t("Ajouter")}
                       </Button>
@@ -151,12 +151,12 @@ export default function NewSalePage() {
                         </div>
                         <div className="flex flex-wrap items-end gap-3">
                           <Stepper value={l.qty} onChange={(qty) => update(l.offer.offerId, { qty })} max={l.offer.availableToSell} label={t("Quantité de {name}", { name: l.offer.card.name })} />
-                          <Field label={t("Prix unitaire (€)")} className="w-32">
+                          <Field label={inCurrency(t("Prix unitaire"))} className="w-32">
                             <Input inputMode="decimal" value={l.price} onChange={(e) => update(l.offer.offerId, { price: e.target.value })} onFocus={(e) => e.target.select()} aria-invalid={l.cents === null} className="tabular" />
                           </Field>
-                          <span className="tabular ml-auto pb-2.5 text-sm font-semibold">{l.cents === null ? "—" : formatEuros(l.cents * l.qty)}</span>
+                          <span className="tabular ml-auto pb-2.5 text-sm font-semibold">{l.cents === null ? "—" : formatMoney(l.cents * l.qty)}</span>
                         </div>
-                        {belowFloor && <p className="text-xs text-warning">{t("Sous le prix plancher de cette offre ({price}).", { price: formatEuros(l.offer.floorPriceCents!) })}</p>}
+                        {belowFloor && <p className="text-xs text-warning">{t("Sous le prix plancher de cette offre ({price}).", { price: formatMoney(l.offer.floorPriceCents!) })}</p>}
                       </li>
                     );
                   })}
@@ -173,7 +173,7 @@ export default function NewSalePage() {
               <ChoiceGroup value={mode} onValueChange={setMode} aria-label={t("Mode de remise")} className="grid grid-cols-2 gap-2">
                 {SHIPPING_MODES.map((m) => <Choice key={m} value={m} className="h-auto min-h-11 px-2 py-2 text-center text-[13px] leading-tight">{t(SHIPPING_LABEL[m])}</Choice>)}
               </ChoiceGroup>
-              <Field label={t("Frais de port facturés (€)")} hint={t("Ajoutés au total encaissé.")}>
+              <Field label={inCurrency(t("Frais de port facturés"))} hint={t("Ajoutés au total encaissé.")}>
                 <Input inputMode="decimal" value={shipping} onChange={(e) => setShipping(e.target.value)} onFocus={(e) => e.target.select()} aria-invalid={shippingCents === null} className="tabular" />
               </Field>
               <Field label={t("Acheteur (facultatif)")}>
@@ -193,16 +193,16 @@ export default function NewSalePage() {
           <Card>
             <CardContent className="grid gap-3">
               <dl className="tabular grid gap-1.5 text-sm">
-                <div className="flex justify-between"><dt className="text-muted-foreground">{t("Cartes")}</dt><dd>{formatEuros(itemsCents)}</dd></div>
-                <div className="flex justify-between"><dt className="text-muted-foreground">{t("Port facturé")}</dt><dd>{formatEuros(shippingCents ?? 0)}</dd></div>
-                <div className="flex justify-between border-t pt-2 text-base font-semibold"><dt>{t("Total encaissé")}</dt><dd data-testid="sale-total">{formatEuros(itemsCents + (shippingCents ?? 0))}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-foreground">{t("Cartes")}</dt><dd>{formatMoney(itemsCents)}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-foreground">{t("Port facturé")}</dt><dd>{formatMoney(shippingCents ?? 0)}</dd></div>
+                <div className="flex justify-between border-t pt-2 text-base font-semibold"><dt>{t("Total encaissé")}</dt><dd data-testid="sale-total">{formatMoney(itemsCents + (shippingCents ?? 0))}</dd></div>
               </dl>
               {error && <Alert variant="destructive">{error}</Alert>}
             </CardContent>
           </Card>
         </div>
       </div>
-      <ActionBar message={lines.length === 0 ? t("Ajoute au moins une carte.") : <span className="tabular">{tn(lines.length, "{n} ligne", "{n} lignes")} · <strong className="font-semibold text-foreground">{formatEuros(itemsCents + (shippingCents ?? 0))}</strong> {t("encaissés")}</span>}>
+      <ActionBar message={lines.length === 0 ? t("Ajoute au moins une carte.") : <span className="tabular">{tn(lines.length, "{n} ligne", "{n} lignes")} · <strong className="font-semibold text-foreground">{formatMoney(itemsCents + (shippingCents ?? 0))}</strong> {t("encaissés")}</span>}>
         <Button type="submit" disabled={busy || !ready}>
           {busy ? <><Spinner className="text-primary-foreground" /> {t("Enregistrement…")}</> : t("Enregistrer la vente")}
         </Button>

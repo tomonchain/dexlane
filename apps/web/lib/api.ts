@@ -2,7 +2,7 @@ import type {
   AcquisitionLot, Activity, CardPage, CatalogHit, Deal, DealList, EbayDeals, TelemetryInfo, InstanceNotice, InstanceSettings, InstanceSecrets, TopCard, WatchedCard, AlertSettings, AppSettings, Candidate, CardCondition, CatalogSet, ChannelId, Dashboard, SalesInsights, PriceMoves, ChannelMode, ChannelState, EbayAccountOptions, EbayConnection, EbayDefaultsInput, EbaySettings, EbayShippingService, ListingState, CatalogSetDetail, InventoryPage, InventorySummary, ListingOffer, ListingSettings,
   Location, Photo, PositionDetail, Received,
   OfferPricing, OrderDetail, PriceHistory, OrderList, OrderStage, PricingSettings, ShippingCosts, ShippingRun, ReceivedBulkLot, ScanResult, SellableOffer, SetSyncReport,
-  AccountSummary, DataExport, EmailPreferences, Grading, SaleLot, StockSuggestions, SupportRequest, TeamView,
+  AccountMarket, AccountSummary, DataExport, EmailPreferences, Grading, SaleLot, StockSuggestions, SupportRequest, TeamView,
   PlanResult, PublishNowResult, ScanBatch, ScanItem, Schedule, ShippingMode, StockDetail, StockFacets, StockPage, StockStatus, StoredPhoto, VariantQuote, SupplyDetail, SupplyInput, SupplyList, ShippingCostsView, CatalogImportStatus, PublicationCalendar, PublicationDay, AgentToken, Carrier, MovementPage, MovementKind, MovementCategory,
 } from "./types";
 import { clearCache } from "./cache";
@@ -347,6 +347,9 @@ export const api = {
   changePassword: (currentPassword: string, newPassword: string) => betterAuth("change-password", { currentPassword, newPassword, revokeOtherSessions: true }),
   /** L'utilisateur de la session : adresse, rôle (admin pour le propriétaire de l'installation), forfait choisi. */
   account: () => request<AccountSummary>("GET", "/account"),
+  /** Pays et devise du compte (#219), par son propriétaire. */
+  market: () => request<AccountMarket>("GET", "/account/market"),
+  saveMarket: (input: { country?: string; currency?: string }) => request<AccountMarket>("PUT", "/account/market", { json: input }),
   /** Photo de profil de l'utilisateur (#189) : image déjà recadrée et réduite (prepareAvatar). */
   setAvatar: (image: Blob) => request<{ avatar: string }>("PUT", "/account/avatar", { blob: image }),
   removeAvatar: () => request<{ avatar: null }>("DELETE", "/account/avatar"),

@@ -256,6 +256,13 @@ export interface PublicationDay {
 
 export type { Entitlements, Feature, PlanRef } from "@dexlane/shared";
 
+/** Pays et devise du compte (#219) ; `currencyLocked` : il a déjà des prix, des coûts ou des ventes, sa devise ne change plus. */
+export interface AccountMarket {
+  country: string;
+  currency: string;
+  currencyLocked: boolean;
+}
+
 export interface AccountSummary {
   accountId: string;
   email: string | null;
@@ -264,6 +271,9 @@ export interface AccountSummary {
   role: string;
   /** Fuseau horaire du compte (#218) : celui de son propriétaire. */
   timezone: string;
+  /** Pays (ISO 3166-1 alpha-2) et devise (ISO 4217) du compte (#219) : ses montants sont dans cette devise. */
+  country: string;
+  currency: string;
   /** Forfait choisi sur le site avant l'inscription. */
   requestedPlan: string | null;
   isOwner: boolean;

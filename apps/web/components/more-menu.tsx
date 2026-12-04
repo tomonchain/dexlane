@@ -7,7 +7,7 @@ import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useCachedState } from "@/lib/cache";
-import { formatEuros } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import type { SalesInsights } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -98,7 +98,7 @@ export function MoreSheet({ open, onClose }: { open: boolean; onClose: () => voi
             <span className="grid min-w-0">
               <span className="text-[15px] font-medium">{t("Ventes et chiffre d'affaires")}</span>
               <span className="tabular truncate text-sm text-muted-foreground">
-                {sales ? t("{amount} sur 30 jours", { amount: formatEuros(sales.totals.revenueCents) }) : t("Ce qui se vend, ce mois-ci")}
+                {sales ? t("{amount} sur 30 jours", { amount: formatMoney(sales.totals.revenueCents) }) : t("Ce qui se vend, ce mois-ci")}
               </span>
             </span>
           </Link>

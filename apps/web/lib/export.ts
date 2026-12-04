@@ -1,5 +1,5 @@
 import { api } from "./api";
-import { variantLabel } from "./format";
+import { moneyInput, variantLabel } from "./format";
 import { t } from "./i18n";
 import type { StockRow, StockStatus } from "./types";
 
@@ -11,7 +11,7 @@ export function exportStockCsv(rows: StockRow[], name = "stock") {
     const text = v === null ? "" : String(v);
     return /[";\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
-  const euros = (c: number | null) => (c === null ? "" : (c / 100).toFixed(2).replace(".", ","));
+  const euros = (c: number | null) => (c === null ? "" : moneyInput(c));
   const lines = [
     ["Référence", "Carte", "Série", "Numéro", "Variante", "État", "Langue", "Quantité", "Emplacements", "Coût moyen", "Prix", "Prix suggéré", "Statut"].map((h) => t(h)),
     ...rows.map((r) => [r.offerSku, r.name, r.setName ?? r.setId, r.localNumber, variantLabel(r), r.condition, r.language.toUpperCase(), r.onHand, r.locations.join(" "),

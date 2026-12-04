@@ -57,7 +57,6 @@ export const INSIGHTS: Record<string, string> = {
   "Confirmer la baisse": "Confirm the price cut",
   "{cards} en une seule annonce. Leurs annonces à l'unité passent à zéro.": "{cards} in a single listing. Their single listings go to zero.",
   "Titre du lot": "Lot title",
-  "Prix du lot, en euros": "Lot price, in euros",
   "Prix actuels additionnés : {total}": "Current prices added up: {total}",
   "Les annonces de {cards} seront terminées sur les canaux ({listings}). Les cartes restent dans ton stock.": "The listings of {cards} will be ended on the channels ({listings}). The cards stay in your stock.",
   "{n} annonce": "{n} listing",

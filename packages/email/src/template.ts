@@ -29,7 +29,7 @@ export interface Helpers {
   time: (iso: string | Date) => string;
   /** « novembre 2026 » (AAAA-MM ou date). */
   month: (period: string) => string;
-  /** « 10,00 € » (« €10.00 »). */
+  /** « 10,00 € » (« €10.00 ») ; `cents` en unités mineures de la devise, l'euro par défaut. */
   money: (cents: number, currency?: string) => string;
   /** « 1 234 » (« 1,234 »). */
   number: (n: number) => string;
@@ -104,7 +104,11 @@ export function helpers(ctx: RenderContext): Helpers {
       return locale === "fr" ? `${Number(get("hour"))} h ${get("minute")}` : `${get("hour")}:${get("minute")}`;
     },
     month: (period) => new Intl.DateTimeFormat(intl, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${period.slice(0, 7)}-01T12:00:00Z`)),
-    money: (cents, currency = "EUR") => plain(new Intl.NumberFormat(intl, { style: "currency", currency }).format(cents / 100)),
+    money: (cents, currency = "EUR") => {
+      // Montant en unités mineures de sa devise : centimes d'euro, yens entiers (#219).
+      const format = new Intl.NumberFormat(intl, { style: "currency", currency });
+      return plain(format.format(cents / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2)));
+    },
     number: (n) => plain(new Intl.NumberFormat(intl).format(n)),
     duration: (minutes) => {
       const hours = Math.floor(minutes / 60);

@@ -10,7 +10,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { BackLink, EmptyState, PageHeader } from "@/components/ui/misc";
 import { SwitchRow } from "@/components/ui/switch";
 import { api } from "@/lib/api";
-import { dateFormat, formatEuros, variantLabel } from "@/lib/format";
+import { dateFormat, formatMoney, variantLabel } from "@/lib/format";
 import { t, timeZone, tn } from "@/lib/i18n";
 import { SHIPPING_LABEL } from "@/lib/sales";
 import type { OrderDetail, Seller, ShippingRun, SlipPaper } from "@/lib/types";
@@ -122,15 +122,15 @@ function Document({ orders, seller, parts }: { orders: OrderDetail[]; seller: Se
                   {order.lines.map((line) => (
                     <tr key={line.id} className="align-top">
                       <td className="py-0.5 pr-2">{line.qty} × {cardLine(line)}</td>
-                      <td className="py-0.5 text-right whitespace-nowrap tabular-nums">{formatEuros(line.qty * line.unitPriceCents)}</td>
+                      <td className="py-0.5 text-right whitespace-nowrap tabular-nums">{formatMoney(line.qty * line.unitPriceCents)}</td>
                     </tr>
                   ))}
                   {order.totals.shippingChargedCents > 0 && (
-                    <tr><td className="py-0.5 pr-2">{t("Frais de port")}</td><td className="py-0.5 text-right whitespace-nowrap tabular-nums">{formatEuros(order.totals.shippingChargedCents)}</td></tr>
+                    <tr><td className="py-0.5 pr-2">{t("Frais de port")}</td><td className="py-0.5 text-right whitespace-nowrap tabular-nums">{formatMoney(order.totals.shippingChargedCents)}</td></tr>
                   )}
                 </tbody>
               </table>
-              <p className="flex justify-between text-[13px] font-bold"><span>{t("Total payé")}</span><span className="tabular-nums">{formatEuros(order.totals.grossCents)}</span></p>
+              <p className="flex justify-between text-[13px] font-bold"><span>{t("Total payé")}</span><span className="tabular-nums">{formatMoney(order.totals.grossCents)}</span></p>
               {seller.legal && <p className="text-[10px] leading-snug whitespace-pre-line">{seller.legal}</p>}
             </Sheet>
           )}

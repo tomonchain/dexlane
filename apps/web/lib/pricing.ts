@@ -75,8 +75,7 @@ export function age(iso: string): string {
   return days === 0 ? t("aujourd'hui") : days === 1 ? t("hier") : t("il y a {days} j", { days });
 }
 
-/** Montant en euros pour un champ de saisie : « 12,50 ». */
-export const eurosInput = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
+export { moneyInput } from "./format";
 
 export const STRATEGY_OPTIONS: { value: "FAST" | "BALANCED" | "MARGIN"; label: string; hint: string }[] = [
   { value: "FAST", label: "Vendre vite", hint: "Au bas des ventes réussies, aligné sur l'annonce la moins chère : la carte part tout de suite." },

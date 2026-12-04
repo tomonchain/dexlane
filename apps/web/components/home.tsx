@@ -4,8 +4,8 @@ import { ArrowRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
-import { dateFormat, formatDateTime, formatEuros, formatNumber, variantLabel } from "@/lib/format";
-import { accountToday, intlLocale, t, tn, timeZone } from "@/lib/i18n";
+import { dateFormat, formatDateTime, formatMoney, formatNumber, formatWholeMoney, isWholeMoney, variantLabel } from "@/lib/format";
+import { accountToday, t, tn, timeZone } from "@/lib/i18n";
 import type { Activity, WatchedCard, OrderList, PriceMoves, ScanBatch, Schedule, StockPage } from "@/lib/types";
 import { AddMenu } from "./add-menu";
 import { CardThumb } from "./card-chooser";
@@ -32,9 +32,8 @@ interface Data {
 const CHANNEL_LABEL: Record<string, string> = { direct: "Vente directe", ebay: "eBay", cardtrader: "CardTrader" };
 const SALE_STATUS: Record<string, string> = { PENDING: "À préparer", PACKED: "Emballée", SHIPPED: "Remise" };
 const shortDay = () => dateFormat({ day: "numeric", month: "short", timeZone: timeZone() });
-const wholeEuros = () => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 /** Graduation en euros : sans centimes quand le montant est rond. */
-const axisEuros = (cents: number) => (cents % 100 === 0 ? wholeEuros().format(cents / 100) : formatEuros(cents));
+const axisEuros = (cents: number) => (isWholeMoney(cents) ? formatWholeMoney(cents) : formatMoney(cents));
 
 /** Un graphique de l'activité : ce qu'il mesure, son total sur la période, puis les colonnes jour par jour. */
 function ChartCard({ label, value, hint, children }: { label: string; value: ReactNode; hint: string; children: ReactNode }) {
@@ -205,11 +204,11 @@ export function Home() {
         <section className="grid gap-2" aria-label={t("Activité sur 30 jours")} data-testid="home-activity">
           <h2 className="px-1 text-xs font-medium text-muted-foreground">{t("Activité sur 30 jours")}</h2>
           <div className="grid gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-2">
-            <ChartCard label={t("Chiffre d'affaires")} value={<span data-testid="home-revenue">{formatEuros(activity.totals.grossCents)}</span>} hint={t("Ventes enregistrées, port facturé compris")}>
+            <ChartCard label={t("Chiffre d'affaires")} value={<span data-testid="home-revenue">{formatMoney(activity.totals.grossCents)}</span>} hint={t("Ventes enregistrées, port facturé compris")}>
               <DailyColumns
-                label={t("Chiffre d'affaires par jour sur 30 jours, {total} au total", { total: formatEuros(activity.totals.grossCents) })}
+                label={t("Chiffre d'affaires par jour sur 30 jours, {total} au total", { total: formatMoney(activity.totals.grossCents) })}
                 format={axisEuros}
-                data={activity.days.map((d) => ({ day: d.day, value: d.grossCents, details: [[t("chiffre d'affaires"), formatEuros(d.grossCents)], [tn(d.orders, "vente", "ventes"), String(d.orders)]] }))}
+                data={activity.days.map((d) => ({ day: d.day, value: d.grossCents, details: [[t("chiffre d'affaires"), formatMoney(d.grossCents)], [tn(d.orders, "vente", "ventes"), String(d.orders)]] }))}
               />
             </ChartCard>
             <ChartCard label={t("Ventes")} value={<span data-testid="home-orders">{formatNumber(activity.totals.orders)}</span>} hint={t("Hors ventes annulées")}>
@@ -217,7 +216,7 @@ export function Home() {
                 wholeNumbers
                 label={t("Nombre de ventes par jour sur 30 jours, {total} au total", { total: activity.totals.orders })}
                 format={(n) => formatNumber(n)}
-                data={activity.days.map((d) => ({ day: d.day, value: d.orders, details: [[tn(d.orders, "vente", "ventes"), String(d.orders)], [t("chiffre d'affaires"), formatEuros(d.grossCents)]] }))}
+                data={activity.days.map((d) => ({ day: d.day, value: d.orders, details: [[tn(d.orders, "vente", "ventes"), String(d.orders)], [t("chiffre d'affaires"), formatMoney(d.grossCents)]] }))}
               />
             </ChartCard>
           </div>
@@ -238,7 +237,7 @@ export function Home() {
                     {[sale.channel === "direct" ? null : CHANNEL_LABEL[sale.channel] ? t(CHANNEL_LABEL[sale.channel]!) : sale.channel, sale.buyerName, formatDateTime(sale.orderedAt), SALE_STATUS[sale.fulfillmentStatus] ? t(SALE_STATUS[sale.fulfillmentStatus]!) : sale.fulfillmentStatus].filter(Boolean).join(" · ")}
                   </span>
                 </span>
-                <span className="tabular text-sm font-semibold">{formatEuros(sale.grossCents)}</span>
+                <span className="tabular text-sm font-semibold">{formatMoney(sale.grossCents)}</span>
               </Link>
             ))}
           </Recent>
@@ -253,7 +252,7 @@ export function Home() {
                   </span>
                 </span>
                 <Badge variant="outline">{CHANNEL_LABEL[listing.channel] ? t(CHANNEL_LABEL[listing.channel]!) : listing.channel}{listing.simulated ? ` · ${t("simulé")}` : ""}</Badge>
-                <span className="tabular text-sm font-semibold">{formatEuros(listing.priceCents)}</span>
+                <span className="tabular text-sm font-semibold">{formatMoney(listing.priceCents)}</span>
               </Link>
             ))}
           </Recent>
@@ -263,9 +262,9 @@ export function Home() {
       <section className="grid gap-2" aria-label={t("En bref")}>
         <h2 className="px-1 text-xs font-medium text-muted-foreground">{t("En bref")}</h2>
         <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3">
-          <Figure label={t("Valeur du stock")} value={<span data-testid="home-value">{formatEuros(stock.totals.valueCents)}</span>} hint={tn(stock.totals.cards, "{n} carte", "{n} cartes")} />
+          <Figure label={t("Valeur du stock")} value={<span data-testid="home-value">{formatMoney(stock.totals.valueCents)}</span>} hint={tn(stock.totals.cards, "{n} carte", "{n} cartes")} />
           <Figure label={t("En ligne")} value={stock.counts.LISTED} hint={tn(schedule.pending, "{n} planifiée", "{n} planifiées")} />
-          <Figure label={t("Marge sur 30 jours")} value={formatEuros(orders.last30Days.marginCents)} hint={t("{sales}, après cartes, port et fournitures", { sales: tn(orders.last30Days.orders, "{n} vente remise", "{n} ventes remises") })} />
+          <Figure label={t("Marge sur 30 jours")} value={formatMoney(orders.last30Days.marginCents)} hint={t("{sales}, après cartes, port et fournitures", { sales: tn(orders.last30Days.orders, "{n} vente remise", "{n} ventes remises") })} />
         </dl>
         <Link href="/stats" className="flex items-center gap-1 justify-self-start px-1 text-[13px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:underline">
           {t("Toutes les statistiques")} <ArrowRight className="size-3.5" aria-hidden />

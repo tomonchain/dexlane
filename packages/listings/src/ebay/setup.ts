@@ -1,5 +1,5 @@
 import type { Db } from "@dexlane/db";
-import { DomainError } from "@dexlane/shared";
+import { DomainError, amountString } from "@dexlane/shared";
 import type { EbayClient } from "./api";
 
 /** Sites eBay en euros (les prix de Dexlane sont en euros). */
@@ -194,7 +194,7 @@ export async function createEbayDefaults(sql: Db, client: EbayClient, input: Eba
   }
   const options = await ebayAccountOptions(client, settings).catch(() => null);
   const named = (list: EbayChoice[] | undefined, name: string) => list?.find((p) => p.name === name)?.id ?? null;
-  const money = (cents: number) => ({ value: (cents / 100).toFixed(2), currency: market.currency });
+  const money = (cents: number) => ({ value: amountString(cents, market.currency), currency: market.currency });
   const change: Partial<EbaySettings> = {};
 
   if (!settings.fulfillmentPolicyId) {

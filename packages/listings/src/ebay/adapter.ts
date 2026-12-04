@@ -1,6 +1,6 @@
-import type { Db } from "@dexlane/db";
+import { accountMarket, type Db } from "@dexlane/db";
 import type { CardCondition, ShippingMode } from "@dexlane/inventory";
-import { DomainError } from "@dexlane/shared";
+import { DEFAULT_CURRENCY, DomainError, amountString, currencyDecimals } from "@dexlane/shared";
 import type { BuyerMessage, ChannelAdapter, ChannelOrder, ChannelOrderUpdate, PublishInput } from "../channels";
 import { describeErrors, type EbayClient, type EbayErrorDetail } from "./api";
 import { buildAspects, categoryAspects, missingAspects } from "./aspects";
@@ -85,8 +85,10 @@ export function descriptionHtml(text: string): string {
   return text.split(/\n{2,}/).map((p) => `<p>${p.split("\n").map(escape).join("<br>")}</p>`).join("");
 }
 
-const money = (cents: number, currency: string) => ({ value: (cents / 100).toFixed(2), currency });
-const cents = (amount: { value?: string } | undefined) => Math.round(Number(amount?.value ?? 0) * 100);
+/** Montants d'eBay : une valeur décimale et sa devise. Les nôtres sont en unités mineures de cette devise (#219). */
+const money = (cents: number, currency: string) => ({ value: amountString(cents, currency), currency });
+const cents = (amount: { value?: string; currency?: string } | undefined) =>
+  Math.round(Number(amount?.value ?? 0) * 10 ** currencyDecimals(amount?.currency ?? DEFAULT_CURRENCY));
 
 export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
   async function ready(): Promise<EbaySettings> {
@@ -128,6 +130,11 @@ export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
     async publish(input: PublishInput) {
       const settings = await ready();
       const market = EBAY_MARKETPLACES[settings.marketplaceId];
+      // Un prix se publie tel quel : un compte en dollars ne vend pas sur un site eBay en euros (#219).
+      const { currency } = await accountMarket(sql);
+      if (currency !== market.currency) {
+        throw new DomainError("CURRENCY_MISMATCH", `${market.label} vend en ${market.currency}, les prix du compte sont en ${currency}`, { expected: market.currency, currency });
+      }
       const sku = encodeURIComponent(input.offerSku);
       const aspectList = await categoryAspects(sql, client, settings.marketplaceId, settings.categoryId);
       const aspects = input.details ? buildAspects(aspectList, input.details, settings.marketplaceId) : {};
@@ -341,5 +348,7 @@ export function toChannelOrder(o: EbayOrder): ChannelOrder | null {
     addressLines,
     shipBy: shipBy ? new Date(shipBy) : undefined,
     countryCode: a?.countryCode ?? null,
+    // La devise payée par l'acheteur : celle du site eBay où la carte est en vente.
+    currency: o.lineItems?.map((l) => l.lineItemCost?.currency).find(Boolean) ?? null,
   };
 }

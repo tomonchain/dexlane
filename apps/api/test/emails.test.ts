@@ -395,7 +395,7 @@ describe("language of the user (#217)", () => {
     expect(subjects().sort()).toEqual(["Confirm your new email address", "Reset your password", "The email address of your account was changed"]);
 
     // La langue se change dans Compte : les e-mails suivants la prennent.
-    expect((await req("PUT", "/api/account/locale", { body: { locale: "fr" }, cookie })).json).toEqual({ locale: "fr", timezone: "Europe/Paris" });
+    expect((await req("PUT", "/api/account/locale", { body: { locale: "fr" }, cookie })).json).toEqual({ locale: "fr", timezone: "Europe/Paris", country: "FR", currency: "EUR" });
     expect((await req("GET", "/api/account", { cookie })).json.locale).toBe("fr");
     mails.length = 0;
     await req("POST", "/api/auth/request-password-reset", { body: { email: "sam@example.com", redirectTo: "/reset-password" } });
@@ -409,10 +409,13 @@ describe("language of the user (#217)", () => {
     await req("POST", "/api/auth/request-password-reset", { body: { email: u.email, redirectTo: "/reset-password" } });
     expect(subjects()).toEqual(["Réinitialise ton mot de passe"]);
 
-    expect((await req("PUT", "/api/account/locale", { body: { device: "en" }, cookie: u.cookie })).json).toEqual({ locale: "en", timezone: "Europe/Paris" });
+    expect((await req("PUT", "/api/account/locale", { body: { device: "en" }, cookie: u.cookie })).json).toEqual({ locale: "en", timezone: "Europe/Paris", country: "FR", currency: "EUR" });
     // Un autre appareil, en français : il se range à la langue du compte.
-    expect((await req("PUT", "/api/account/locale", { body: { device: "fr" }, cookie: u.cookie })).json).toEqual({ locale: "en", timezone: "Europe/Paris" });
+    expect((await req("PUT", "/api/account/locale", { body: { device: "fr" }, cookie: u.cookie })).json).toEqual({ locale: "en", timezone: "Europe/Paris", country: "FR", currency: "EUR" });
     expect((await req("GET", "/api/account", { cookie: u.cookie })).json.locale).toBe("en");
+    // L'appareil apprend aussi le pays et la devise du compte (#219).
+    await sql`update accounts set country = 'US', currency = 'USD' where id = ${u.accountId}`;
+    expect((await req("PUT", "/api/account/locale", { body: { device: "fr" }, cookie: u.cookie })).json).toEqual({ locale: "en", timezone: "Europe/Paris", country: "US", currency: "USD" });
     expect((await req("PUT", "/api/account/locale", { body: { locale: "xx" }, cookie: u.cookie })).status).toBeGreaterThanOrEqual(400);
     expect((await req("PUT", "/api/account/locale", { body: { locale: "fr" } })).status).toBe(403);
   });

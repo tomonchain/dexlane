@@ -60,3 +60,8 @@ export async function setTestTimezone(sql: Db, timezone: string): Promise<void> 
     insert into user_preferences (user_id, timezone) values ('tz-owner', ${timezone})
     on conflict (account_id, user_id) do update set timezone = excluded.timezone`;
 }
+
+/** Règle le pays et la devise du compte d'installation (#219). */
+export async function setTestMarket(sql: Db, country: string, currency: string): Promise<void> {
+  await sql`update accounts set country = ${country}, currency = ${currency} where id = owner_account_id()`;
+}

@@ -7,7 +7,7 @@ export const INTAKE: Record<string, string> = {
   "l'emplacement": "location",
   "un coût valide": "a valid cost",
   "Reste : {list}": "Missing: {list}",
-  "Coût unitaire (€)": "Unit cost (€)",
+  "Coût unitaire": "Unit cost",
   "Lot d'acquisition": "Acquisition lot",
   "Aucun": "None",
   "{n} cartes disponibles": "{n} cards available",
@@ -247,7 +247,7 @@ export const INTAKE: Record<string, string> = {
   "Écarlate et Violet": "Scarlet & Violet",
   "Quantité et coût": "Quantity and cost",
   "Nombre de cartes": "Number of cards",
-  "Coût total du lot (€)": "Total lot cost (€)",
+  "Coût total du lot": "Total lot cost",
   "soit {price} par carte": "i.e. {price} per card",
   "Enregistrer le lot": "Save lot",
 

@@ -98,6 +98,61 @@ const setBeta = (beta: boolean) =>
 
 const count = async (table: string) => (await sql.unsafe<{ n: number }[]>(`select count(*)::int as n from ${table}`))[0]!.n;
 
+describe("country and currency of the account (#219)", () => {
+  const market = (body: Record<string, unknown>) => call("PUT", "/api/account/market", { body });
+
+  it("starts in France and in euros; the country changes freely, another currency opens with early access", async () => {
+    expect((await call("GET", "/api/account")).json).toMatchObject({ country: "FR", currency: "EUR" });
+    expect((await call("GET", "/api/account/market")).json).toEqual({ country: "FR", currency: "EUR", currencyLocked: false });
+    expect((await market({ country: "DE" })).json).toMatchObject({ country: "DE", currency: "EUR" });
+    expect((await market({ country: "XX" })).status).toBe(400);
+    expect((await market({ currency: "XXX" })).status).toBe(400);
+    expect((await market({ currency: "usd" })).status).toBe(400);
+    expect((await market({ country: "US", currency: "USD", extra: 1 })).status).toBe(400);
+
+    const refused = await market({ country: "US", currency: "USD" });
+    expect([refused.status, refused.json.error.code, refused.json.error.details.feature]).toEqual([403, "BETA_ONLY", "currencies"]);
+    expect((await call("GET", "/api/account")).json).toMatchObject({ country: "DE", currency: "EUR" });
+
+    await setBeta(true);
+    expect((await market({ country: "US", currency: "USD" })).json).toMatchObject({ country: "US", currency: "USD" });
+    expect((await call("GET", "/api/account")).json).toMatchObject({ country: "US", currency: "USD" });
+    // Revenir à l'euro ne demande pas l'accès anticipé.
+    await setBeta(false);
+    expect((await market({ currency: "EUR" })).json).toMatchObject({ country: "US", currency: "EUR" });
+  });
+
+  it("keeps the currency once the account has prices, costs or sales, and still lets the country change", async () => {
+    await setBeta(true);
+    const variantId = await fouinarReverse();
+    await call("POST", "/api/locations", { body: { code: "BOX-01" } });
+    const received = (await call("POST", "/api/inventory/receive", { body: { variantId, condition: "NM", quantity: 2, locationCode: "BOX-01", unitCostCents: 0 } })).json;
+    // Une carte en stock sans coût ni prix ne fige rien.
+    await sql`update offers set target_price_cents = null`;
+    expect((await market({ country: "GB", currency: "GBP" })).json).toMatchObject({ country: "GB", currency: "GBP" });
+
+    await sql`update offers set target_price_cents = 1250 where id = ${received.offer.id}`;
+    expect((await call("GET", "/api/account/market")).json).toEqual({ country: "GB", currency: "GBP", currencyLocked: true });
+    const locked = await market({ country: "US", currency: "USD" });
+    expect([locked.status, locked.json.error.code]).toEqual([409, "CURRENCY_LOCKED"]);
+    expect((await call("GET", "/api/account")).json).toMatchObject({ country: "GB", currency: "GBP" });
+    expect((await market({ country: "IE" })).json).toMatchObject({ country: "IE", currency: "GBP" });
+    expect((await market({ country: "IE", currency: "GBP" })).status).toBe(200);
+
+    await sql`update offers set target_price_cents = null`;
+    await sql`update stock_items set unit_cost_cents = 40`;
+    expect((await market({ currency: "EUR" })).json.error.code).toBe("CURRENCY_LOCKED");
+    await sql`update stock_items set unit_cost_cents = 0`;
+    expect((await market({ currency: "USD" })).json).toMatchObject({ country: "IE", currency: "USD" });
+
+    // Une vente se compte dans la devise du compte au moment où elle est faite, puis la fige.
+    const sale = await call("POST", "/api/orders", { body: { lines: [{ offerId: received.offer.id, qty: 1, unitPriceCents: 500 }], shippingMode: "HAND_DELIVERY" } });
+    expect(sale.status).toBe(201);
+    expect((await sql<{ currency: string }[]>`select currency from orders`)[0]!.currency).toBe("USD");
+    expect((await market({ currency: "EUR" })).json.error.code).toBe("CURRENCY_LOCKED");
+  });
+});
+
 describe("phone notifications", () => {
   it("subscribes a device, sends a test, drops vanished devices, and sends the morning digest once per alert", async () => {
     const sent: { endpoint: string; body: string; url: string }[] = [];
@@ -508,7 +563,7 @@ describe("agents (MCP server)", () => {
     const init = await mcp("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
     expect(init.status).toBe(200);
     expect(init.json.result).toMatchObject({ serverInfo: { name: "dexlane" }, capabilities: { tools: {} } });
-    expect(init.json.result.instructions).toContain("euro cents");
+    expect(init.json.result.instructions).toContain("minor unit of that currency");
     const tools = (await mcp("tools/list")).json.result.tools as { name: string; annotations: { readOnlyHint: boolean } }[];
     expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(["get_business_overview", "search_stock", "set_offer_price", "record_direct_sale", "list_supplies", "mark_supply_ordered"]));
     expect(tools.find((t) => t.name === "search_stock")!.annotations.readOnlyHint).toBe(true);
@@ -521,7 +576,7 @@ describe("agents (MCP server)", () => {
 
     const overview = await tool("get_business_overview");
     expect(overview.isError).toBe(false);
-    expect(overview.data).toMatchObject({ supplies: { toReorder: 1, items: [{ name: "Sleeves", status: "LOW", ordered: false }] }, last30Days: { cardsSold: 0 } });
+    expect(overview.data).toMatchObject({ currency: "EUR", country: "FR", supplies: { toReorder: 1, items: [{ name: "Sleeves", status: "LOW", ordered: false }] }, last30Days: { cardsSold: 0 } });
     expect((await tool("search_stock", { query: "fouinar" })).data.items[0]).toMatchObject({ offerId });
 
     // Actions, journalisées au nom de l'agent.
@@ -1796,6 +1851,10 @@ describe("accounts", () => {
     const team = (await req("GET", "/api/team", { cookie: clerk.cookie })).json;
     expect(team.members.map((m: { email: string; isOwner: boolean }) => [m.email, m.isOwner])).toEqual([["gerant@example.com", true], ["vendeur@example.com", false]]);
     expect(team.canManage).toBe(false);
+    // Le pays et la devise du compte sont l'affaire du propriétaire (#219).
+    expect((await req("PUT", "/api/account/market", { body: { country: "BE" }, cookie: clerk.cookie })).json.error.code).toBe("OWNER_ONLY");
+    expect((await req("PUT", "/api/account/market", { body: { country: "BE" }, cookie: owner.cookie })).json).toMatchObject({ country: "BE", currency: "EUR" });
+    expect((await req("GET", "/api/account", { cookie: clerk.cookie })).json).toMatchObject({ country: "BE", currency: "EUR" });
 
     // Retiré : ses sessions sont fermées et il repart sur un compte vide.
     const clerkId = team.members[1].id;

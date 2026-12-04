@@ -20,8 +20,8 @@ import { Choice, ChoiceGroup } from "@/components/ui/toggle-group";
 import { Pagination } from "@/components/ui/tabs";
 import { ApiError, api } from "@/lib/api";
 import { BACKGROUND_PRESETS, backgroundCss, composeListingPhoto, drawListingPhoto, loadBitmap, placeholderCard } from "@/lib/compose";
-import { formatDateTime, formatEuros } from "@/lib/format";
-import { t, tn } from "@/lib/i18n";
+import { formatDateTime, formatMoney } from "@/lib/format";
+import { country, currency, t, tn } from "@/lib/i18n";
 import { prepareImage, prepareLogo } from "@/lib/image";
 import type { ChannelId, ChannelMode, ChannelState, ListingBlocker, ListingOffer, ListingSettings, ListingState, Photo, PhotoStyle } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -116,7 +116,7 @@ export function TemplateEditor({ settings, onSaved }: { settings: ListingSetting
   const titleRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
-  const preview = useMemo(() => buildListingText(SAMPLE, { titleTemplate: title, descriptionTemplate: description }), [title, description]);
+  const preview = useMemo(() => buildListingText({ ...SAMPLE, currency: currency(), country: country() }, { titleTemplate: title, descriptionTemplate: description }), [title, description]);
   const dirty = title !== settings.titleTemplate || description !== settings.descriptionTemplate;
 
   /** Insère la variable à l'endroit du curseur, dans le champ qui avait le focus. */
@@ -164,7 +164,7 @@ export function TemplateEditor({ settings, onSaved }: { settings: ListingSetting
                   key={v.key}
                   type="button"
                   onClick={() => insert(v.key)}
-                  title={t("{label} — ex. {example}", { label: t(v.label), example: v.example })}
+                  title={t("{label} — ex. {example}", { label: t(v.label), example: v.key === "prix" ? buildListingText({ ...SAMPLE, currency: currency(), country: country() }, { titleTemplate: "{prix}", descriptionTemplate: "" }).title : v.example })}
                   className="rounded-md border bg-card px-2 py-1 font-mono text-xs shadow-xs transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/30"
                 >
                   {`{${v.key}}`}

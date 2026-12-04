@@ -16,7 +16,7 @@ import { BackLink, Code, EmptyState, Spinner } from "@/components/ui/misc";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { ApiError, api } from "@/lib/api";
 import { useCardImage } from "@/lib/card-image";
-import { formatDateTime, formatEuros, formatNumber, variantLabel } from "@/lib/format";
+import { formatDateTime, formatMoney, formatNumber, variantLabel } from "@/lib/format";
 import { intlLocale, t, tn } from "@/lib/i18n";
 import { CONFIDENCE_HINT, CONFIDENCE_LABEL } from "@/lib/pricing";
 import type { CardPage } from "@/lib/types";
@@ -83,15 +83,15 @@ function VariantRow({ variant, selected, onChart, onWatch }: { variant: Variant;
             {cardmarket.sales ? (
               <span className="inline-flex items-center gap-1.5" title={t(CONFIDENCE_HINT[cardmarket.sales.confidence])}>
                 <span className={cn("size-1.5 rounded-full", DOT[cardmarket.sales.confidence])} aria-hidden />
-                <span className="font-medium">{cardmarket.ambiguous ? "≈ " : ""}{formatEuros(cardmarket.sales.cents)}</span>
+                <span className="font-medium">{cardmarket.ambiguous ? "≈ " : ""}{formatMoney(cardmarket.sales.cents)}</span>
                 <span className="sr-only">({t(CONFIDENCE_LABEL[cardmarket.sales.confidence])})</span>
               </span>
-            ) : cardmarket.trendCents !== null ? `≈ ${formatEuros(cardmarket.trendCents)}` : "—"}
+            ) : cardmarket.trendCents !== null ? `≈ ${formatMoney(cardmarket.trendCents)}` : "—"}
           </span>
         </span>
         <span className="grid gap-0.5">
           <span className="text-[11px] text-muted-foreground">{t("Annonce dès")}</span>
-          <span className="tabular text-sm">{cardmarket.lowCents !== null ? formatEuros(cardmarket.lowCents) : "—"}</span>
+          <span className="tabular text-sm">{cardmarket.lowCents !== null ? formatMoney(cardmarket.lowCents) : "—"}</span>
         </span>
         <span className="grid gap-0.5">
           <span className="text-[11px] text-muted-foreground">TCGplayer</span>
@@ -139,10 +139,10 @@ function OfferGroup({ offer, copies, variant, onChanged }: { offer: Offer; copie
         <span className="text-sm font-medium">{variant ? variantLabel(variant) : t("Variante")} · {offer.condition}</span>
         <span className="inline-flex items-center gap-1.5 text-[13px]"><span className={cn("size-2 rounded-full", status.dot)} aria-hidden />{t(status.label)}</span>
         {offer.listings.map((l) => (
-          <Badge key={l.id} variant="outline">{CHANNEL[l.channel] ? t(CHANNEL[l.channel]!) : l.channel} · {formatEuros(l.priceCents)}{l.simulated ? ` · ${t("simulé")}` : ""}</Badge>
+          <Badge key={l.id} variant="outline">{CHANNEL[l.channel] ? t(CHANNEL[l.channel]!) : l.channel} · {formatMoney(l.priceCents)}{l.simulated ? ` · ${t("simulé")}` : ""}</Badge>
         ))}
         <span className="tabular ml-auto text-sm">
-          {offer.onHand} × <span className="font-semibold">{price === null ? t("sans prix") : formatEuros(price)}</span>
+          {offer.onHand} × <span className="font-semibold">{price === null ? t("sans prix") : formatMoney(price)}</span>
           {offer.targetPriceCents === null && offer.suggestedPriceCents !== null && <span className="text-xs text-muted-foreground"> {t("suggéré")}</span>}
         </span>
         <Button asChild variant="outline" size="sm"><Link href={`/stock?offer=${offer.offerId}`}>{t("Ouvrir dans le stock")}</Link></Button>
@@ -160,7 +160,7 @@ function OfferGroup({ offer, copies, variant, onChanged }: { offer: Offer; copie
             {copy.lifecycle === "DRAFT" && <Badge variant="outline">{t("Brouillon")}</Badge>}
             {copy.reserved > 0 && <Badge variant="warning">{tn(copy.reserved, "{n} réservée", "{n} réservées")}</Badge>}
             <span className="tabular ml-auto text-xs text-muted-foreground">
-              {copy.onHand > 1 ? `${copy.onHand} × ` : ""}{t("acheté {price} · entré le {date}", { price: formatEuros(copy.unitCostCents), date: formatDateTime(copy.createdAt) })}
+              {copy.onHand > 1 ? `${copy.onHand} × ` : ""}{t("acheté {price} · entré le {date}", { price: formatMoney(copy.unitCostCents), date: formatDateTime(copy.createdAt) })}
             </span>
           </li>
         ))}
@@ -236,9 +236,9 @@ export default function CardDetailPage() {
 
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4" data-testid="card-totals">
             <Figure label={t("Exemplaires en stock")} value={totals.copies} hint={tn(offers.length, "{n} offre", "{n} offres")} />
-            <Figure label={t("Valeur")} value={formatEuros(totals.valueCents)} hint={t("au prix fixé")} />
-            <Figure label={t("Coût d'achat")} value={formatEuros(totals.costCents)} hint={totals.copies > 0 ? t("des exemplaires en stock") : undefined} />
-            <Figure label={t("Vendues")} value={totals.soldCards} hint={totals.soldCards > 0 ? formatEuros(totals.soldCents) : undefined} />
+            <Figure label={t("Valeur")} value={formatMoney(totals.valueCents)} hint={t("au prix fixé")} />
+            <Figure label={t("Coût d'achat")} value={formatMoney(totals.costCents)} hint={totals.copies > 0 ? t("des exemplaires en stock") : undefined} />
+            <Figure label={t("Vendues")} value={totals.soldCards} hint={totals.soldCards > 0 ? formatMoney(totals.soldCents) : undefined} />
           </dl>
 
           <Section title={variants.length > 1 ? t("{n} variantes", { n: formatNumber(variants.length) }) : t("Variante")} testId="card-variants">
@@ -288,7 +288,7 @@ export default function CardDetailPage() {
                         <Code className="text-[13px] font-semibold">{sale.externalId}</Code>
                         <span className="text-[13px] text-muted-foreground">{CHANNEL[sale.channel] ?? sale.channel} · {formatDateTime(sale.orderedAt)} · {STAGE[sale.stage] ? t(STAGE[sale.stage]!) : sale.stage}</span>
                         <span className="text-[13px]">{sale.qty} × {variant ? variantLabel(variant) : ""} · {sale.condition}</span>
-                        <span className="tabular ml-auto font-semibold">{formatEuros(sale.qty * sale.unitPriceCents)}</span>
+                        <span className="tabular ml-auto font-semibold">{formatMoney(sale.qty * sale.unitPriceCents)}</span>
                       </Link>
                     </li>
                   );

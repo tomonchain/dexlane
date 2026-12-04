@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { useTestDb } from "@dexlane/db/testing";
+import { setTestMarket, useTestDb } from "@dexlane/db/testing";
 import { attachPhotos, createLocation, getOrderDetail, receiveCard, recordPhoto } from "@dexlane/inventory";
 import {
   ebayCondition,
@@ -211,6 +211,18 @@ describe("publishing", () => {
     expect(publish[0]!.headers.get("content-language")).toBeNull();
   });
 
+  it("refuses to publish prices in another currency than the one of the eBay site (#219)", async () => {
+    const { client, find } = fakeEbay();
+    await connect(client);
+    await setUp();
+    const live = { ebay: ebayAdapter(sql, client) };
+    await setChannelMode(sql, live, "ebay", "LIVE", ACTOR);
+    const o = await offer();
+    await setTestMarket(sql, "US", "USD");
+    await expect(publishListing(sql, live, { offerId: o.id, channel: "ebay", actor: ACTOR })).rejects.toMatchObject({ code: "CURRENCY_MISMATCH", details: { expected: "EUR", currency: "USD" } });
+    expect(find("POST", "/sell/inventory/v1/offer")).toHaveLength(0);
+  });
+
   it("revises a listing already online instead of publishing it again", async () => {
     const { client, find } = fakeEbay(({ method, url }) =>
       method === "GET" && url.pathname === "/sell/inventory/v1/offer"
@@ -292,11 +304,14 @@ describe("orders", () => {
     expect(toChannelOrder(order())).toEqual({
       externalId: "12-34567-89012", orderedAt: new Date("2026-11-20T10:00:00.000Z"), buyerName: "Camille Martin", buyerUsername: "buyer1", shippingChargedCents: 250,
       shippingMode: "LETTER_TRACKED", lines: [{ externalLineId: "L1", offerSku: "OF-X", qty: 2, unitPriceCents: 1250 }],
-      addressLines: ["3 rue des Lilas", "69003 Lyon"], shipBy: new Date("2026-11-23T23:00:00.000Z"), countryCode: "FR",
+      addressLines: ["3 rue des Lilas", "69003 Lyon"], shipBy: new Date("2026-11-23T23:00:00.000Z"), countryCode: "FR", currency: "EUR",
     });
     expect(toChannelOrder(order({ orderPaymentStatus: "PENDING" }))).toBeNull();
     expect(toChannelOrder(order({ cancelStatus: { cancelState: "CANCELED" } }))).toBeNull();
     expect(toChannelOrder(order({ lineItems: [{ lineItemId: "L1", quantity: 1, lineItemCost: { value: "5.00" } }] }))).toBeNull();
+    // Les montants se lisent dans la devise de la commande (#219) : le yen n'a pas de centimes.
+    const yen = order({ pricingSummary: { deliveryCost: { value: "250", currency: "JPY" } }, lineItems: [{ lineItemId: "L1", sku: "OF-X", quantity: 1, lineItemCost: { value: "1250", currency: "JPY" } }] });
+    expect(toChannelOrder(yen)).toMatchObject({ currency: "JPY", shippingChargedCents: 250, lines: [{ unitPriceCents: 1250 }] });
     const abroad = order({ fulfillmentStartInstructions: [{ shippingStep: { shipTo: { fullName: "Hans", contactAddress: { addressLine1: "Hauptstr. 1", postalCode: "10115", city: "Berlin", countryCode: "DE" } } } }] });
     expect(toChannelOrder(abroad)!.addressLines).toEqual(["Hauptstr. 1", "10115 Berlin", "GERMANY"]);
   });

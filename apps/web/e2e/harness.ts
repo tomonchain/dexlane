@@ -81,9 +81,10 @@ serve(
       if (path === "/__test/mails") return Response.json(mails);
       if (path === "/__test/emails") return app.request("/api/emails/process", { method: "POST", headers: { Authorization: `Bearer ${E2E_TOKEN}` } });
       if (path === "/__test/beta" && req.method === "POST") {
-        const { beta } = (await req.json()) as { beta: boolean };
+        // Sans `accountId`, le compte d'installation.
+        const { beta, accountId } = (await req.json()) as { beta: boolean; accountId?: string };
         await sql`
-          insert into account_progress (account_id, beta) values (owner_account_id(), ${beta})
+          insert into account_progress (account_id, beta) values (coalesce(${accountId ?? null}::uuid, owner_account_id()), ${beta})
           on conflict (account_id) do update set beta = excluded.beta`;
         return Response.json({ beta });
       }

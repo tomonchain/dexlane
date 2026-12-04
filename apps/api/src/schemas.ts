@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isCountry, isCurrency } from "@dexlane/shared";
 import { CARD_CONDITIONS, CARRIERS, SHIPPING_MODES, SUPPLY_USAGES, type LocationRef } from "@dexlane/inventory";
 import { FEE_PRESETS } from "@dexlane/pricing";
 
@@ -421,6 +422,11 @@ export const packBody = z.strictObject({ packs: z.number().int().min(1).max(20).
  */
 export const localeBody = z.object({
   locale: z.enum(["fr", "en"]).optional(), device: z.enum(["fr", "en"]).optional(), deviceTimezone: z.string().max(64).optional(),
+});
+/** Pays (ISO 3166-1 alpha-2) et devise (ISO 4217) du compte. */
+export const marketBody = z.strictObject({
+  country: z.string().refine(isCountry, "unknown country").optional(),
+  currency: z.string().refine(isCurrency, "unsupported currency").optional(),
 });
 export const invitationBody = z.strictObject({ email: z.email().max(254) });
 export const invitationId = z.uuid();

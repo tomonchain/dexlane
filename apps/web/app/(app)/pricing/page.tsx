@@ -15,9 +15,9 @@ import { StrategyPicker } from "@/components/strategy-picker";
 import { Pagination, SegmentedTabs } from "@/components/ui/tabs";
 import { Choice, ChoiceGroup } from "@/components/ui/toggle-group";
 import { ApiError, api } from "@/lib/api";
-import { formatEuros, formatNumber, parseEuros, variantLabel } from "@/lib/format";
+import { formatMoney, formatNumber, inCurrency, parseMoney, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { CATEGORY_LABEL, CATEGORY_VARIANT, DECIDABLE_CATEGORIES, FEE_PRESETS, age, eurosInput, minimumSingleCents, quoteLabel, reasonLabel, roundPrice, tierOf, type Category } from "@/lib/pricing";
+import { CATEGORY_LABEL, CATEGORY_VARIANT, DECIDABLE_CATEGORIES, FEE_PRESETS, age, moneyInput, minimumSingleCents, quoteLabel, reasonLabel, roundPrice, tierOf, type Category } from "@/lib/pricing";
 import { CONDITIONS, type OfferPricing, type PricingSettings } from "@/lib/types";
 import { ListSkeleton } from "@/components/skeletons";
 import { SaveBar } from "@/components/ui/action-bar";
@@ -27,7 +27,7 @@ const PAGE_SIZE = 25;
 type Tab = "REVIEW" | "ALL" | "RULES";
 const message = (e: unknown) =>
   e instanceof ApiError && e.code === "FLOOR_ABOVE_TARGET" ? t("Le plancher ne peut pas dépasser le prix cible.")
-  : e instanceof ApiError && e.code === "INVALID_PRICING_SETTINGS" ? t("Règles incohérentes : les seuils doivent être croissants (vrac ≤ lot ≤ unité ≤ premium) et le pas d'arrondi d'au moins 0,01 €.")
+  : e instanceof ApiError && e.code === "INVALID_PRICING_SETTINGS" ? t("Règles incohérentes : les seuils doivent être croissants (vrac ≤ lot ≤ unité ≤ premium) et le pas d'arrondi d'au moins {montant}.", { montant: formatMoney(1) })
   : (e as Error).message;
 
 export default function PricingPage() {
@@ -84,7 +84,7 @@ export default function PricingPage() {
     setBusy(o.offerId);
     try {
       await api.setOfferPrice(o.offerId, { targetPriceCents: o.suggestedPriceCents, category: tierOf(o.suggestedPriceCents, settings) });
-      toast.success(t("{label} : {value}", { label: o.card.name, value: formatEuros(o.suggestedPriceCents) }));
+      toast.success(t("{label} : {value}", { label: o.card.name, value: formatMoney(o.suggestedPriceCents) }));
       load();
     } catch (e) {
       toast.error(message(e));
@@ -169,22 +169,22 @@ export default function PricingPage() {
                     <dl className="tabular flex gap-5 text-sm">
                       <div className="grid gap-0.5">
                         <dt className="text-[11px] text-muted-foreground">{t("Prix cible")}</dt>
-                        <dd className="font-semibold">{o.targetPriceCents === null ? "—" : formatEuros(o.targetPriceCents)}</dd>
+                        <dd className="font-semibold">{o.targetPriceCents === null ? "—" : formatMoney(o.targetPriceCents)}</dd>
                       </div>
                       <div className="grid gap-0.5">
                         <dt className="text-[11px] text-muted-foreground">{t("Suggéré")}</dt>
                         <dd className={o.suggestedPriceCents !== null && o.suggestedPriceCents !== o.targetPriceCents ? "font-semibold text-primary" : "text-muted-foreground"}>
-                          {o.suggestedPriceCents === null ? "—" : formatEuros(o.suggestedPriceCents)}
+                          {o.suggestedPriceCents === null ? "—" : formatMoney(o.suggestedPriceCents)}
                         </dd>
                       </div>
                       <div className="grid gap-0.5">
                         <dt className="text-[11px] text-muted-foreground">{o.reference ? `${quoteLabel(o.reference.quoteType)} · ${age(o.reference.observedAt)}` : t("Référence")}</dt>
-                        <dd className="text-muted-foreground">{o.reference ? formatEuros(o.reference.amountCents) : "—"}</dd>
+                        <dd className="text-muted-foreground">{o.reference ? formatMoney(o.reference.amountCents) : "—"}</dd>
                       </div>
                     </dl>
                     <div className="flex gap-2">
                       {canAccept && (
-                        <Button size="sm" onClick={() => accept(o)} disabled={busy !== null || !settings} aria-label={t("Accepter {price} pour {name}", { price: formatEuros(o.suggestedPriceCents!), name: o.card.name })}>
+                        <Button size="sm" onClick={() => accept(o)} disabled={busy !== null || !settings} aria-label={t("Accepter {price} pour {name}", { price: formatMoney(o.suggestedPriceCents!), name: o.card.name })}>
                           {busy === o.offerId ? <Spinner className="text-primary-foreground" /> : <Check strokeWidth={2.5} />} {t("Accepter")}
                         </Button>
                       )}
@@ -211,7 +211,7 @@ export default function PricingPage() {
 function PriceModal({ offer, settings, onClose, onSaved }: { offer: OfferPricing; settings: PricingSettings; onClose: () => void; onSaved: () => void }) {
   const saleCost = useSaleCost();
   const start = offer.targetPriceCents ?? offer.suggestedPriceCents;
-  const [target, setTarget] = useState(start === null ? "" : eurosInput(start));
+  const [target, setTarget] = useState(start === null ? "" : moneyInput(start));
   const [floor, setFloor] = useState("");
   const [category, setCategory] = useState<Exclude<Category, "REVIEW">>(
     offer.category !== "REVIEW" ? offer.category : start !== null ? tierOf(start, settings) : "SINGLE",
@@ -219,8 +219,8 @@ function PriceModal({ offer, settings, onClose, onSaved }: { offer: OfferPricing
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const targetCents = parseEuros(target);
-  const floorCents = floor.trim() === "" ? undefined : parseEuros(floor);
+  const targetCents = parseMoney(target);
+  const floorCents = floor.trim() === "" ? undefined : parseMoney(floor);
   const autoFloor = targetCents === null ? null
     : Math.min(targetCents, Math.max(
         roundPrice(Math.round((targetCents * settings.floorPercent) / 100), settings),
@@ -235,7 +235,7 @@ function PriceModal({ offer, settings, onClose, onSaved }: { offer: OfferPricing
     setError(null);
     try {
       await api.setOfferPrice(offer.offerId, { targetPriceCents: targetCents, floorPriceCents: floorCents, category });
-      toast.success(t("{label} : {value}", { label: offer.card.name, value: formatEuros(targetCents) }));
+      toast.success(t("{label} : {value}", { label: offer.card.name, value: formatMoney(targetCents) }));
       onSaved();
     } catch (err) {
       setError(message(err));
@@ -248,9 +248,9 @@ function PriceModal({ offer, settings, onClose, onSaved }: { offer: OfferPricing
       <form className="grid gap-4" onSubmit={submit}>
         <dl className="tabular grid grid-cols-3 gap-px overflow-hidden rounded-lg border bg-border text-sm">
           {[
-            [t("Suggéré"), offer.suggestedPriceCents === null ? "—" : formatEuros(offer.suggestedPriceCents)],
-            [offer.reference ? quoteLabel(offer.reference.quoteType) : t("Référence"), offer.reference ? formatEuros(offer.reference.amountCents) : "—"],
-            [t("Coût moyen"), formatEuros(offer.averageCostCents)],
+            [t("Suggéré"), offer.suggestedPriceCents === null ? "—" : formatMoney(offer.suggestedPriceCents)],
+            [offer.reference ? quoteLabel(offer.reference.quoteType) : t("Référence"), offer.reference ? formatMoney(offer.reference.amountCents) : "—"],
+            [t("Coût moyen"), formatMoney(offer.averageCostCents)],
           ].map(([label, value]) => (
             <div key={label} className="grid gap-0.5 bg-card px-3 py-2">
               <dt className="text-[11px] text-muted-foreground">{label}</dt>
@@ -262,10 +262,10 @@ function PriceModal({ offer, settings, onClose, onSaved }: { offer: OfferPricing
           <Alert variant="warning"><ul className="grid gap-0.5">{offer.reasons.map((r) => <li key={r}>{reasonLabel(r)}</li>)}</ul></Alert>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t("Prix cible (€)")}>
+          <Field label={inCurrency(t("Prix cible"))}>
             <Input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} onFocus={(e) => e.target.select()} aria-invalid={target !== "" && targetCents === null} required autoFocus className="tabular" />
           </Field>
-          <Field label={t("Prix plancher (€)")} hint={autoFloor !== null && floor.trim() === "" ? t("Automatique : {price}", { price: formatEuros(autoFloor) }) : undefined}>
+          <Field label={inCurrency(t("Prix plancher"))} hint={autoFloor !== null && floor.trim() === "" ? t("Automatique : {price}", { price: formatMoney(autoFloor) }) : undefined}>
             <Input inputMode="decimal" value={floor} onChange={(e) => setFloor(e.target.value)} placeholder={t("Automatique")} aria-invalid={floorCents === null} className="tabular" />
           </Field>
         </div>
@@ -297,14 +297,14 @@ const rulesForm = (settings: PricingSettings) => ({
   fees: {
     sellerStatus: settings.sellerStatus,
     // Centièmes de pour cent, saisis comme des euros : 1122 → « 11,22 ».
-    percent: eurosInput(settings.feeBasisPoints), perSale: eurosInput(settings.feePerSaleCents), perListing: eurosInput(settings.feePerListingCents),
+    percent: moneyInput(settings.feeBasisPoints), perSale: moneyInput(settings.feePerSaleCents), perListing: moneyInput(settings.feePerListingCents),
   },
   numbers: { maxAgeDays: String(settings.maxAgeDays), floorPercent: String(settings.floorPercent), driftPercent: String(settings.driftPercent) },
   euros: {
-    bulkBelowCents: eurosInput(settings.bulkBelowCents), lotBelowCents: eurosInput(settings.lotBelowCents),
-    singleFromCents: eurosInput(settings.singleFromCents), premiumFromCents: eurosInput(settings.premiumFromCents),
-    minMarginCents: eurosInput(settings.minMarginCents), roundFromCents: eurosInput(settings.roundFromCents),
-    roundStepCents: eurosInput(settings.roundStepCents),
+    bulkBelowCents: moneyInput(settings.bulkBelowCents), lotBelowCents: moneyInput(settings.lotBelowCents),
+    singleFromCents: moneyInput(settings.singleFromCents), premiumFromCents: moneyInput(settings.premiumFromCents),
+    minMarginCents: moneyInput(settings.minMarginCents), roundFromCents: moneyInput(settings.roundFromCents),
+    roundStepCents: moneyInput(settings.roundStepCents),
   },
   conditions: Object.fromEntries(CONDITIONS.map((c) => [c.code, String(settings.conditionPercent[c.code])])),
 });
@@ -331,9 +331,9 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
   const int = (s: string) => (/^\d{1,5}$/.test(s.trim()) ? Number(s) : null);
   const parsed = {
     numbers: Object.fromEntries(Object.entries(numbers).map(([k, v]) => [k, int(v)])),
-    euros: Object.fromEntries(Object.entries(euros).map(([k, v]) => [k, parseEuros(v)])),
+    euros: Object.fromEntries(Object.entries(euros).map(([k, v]) => [k, parseMoney(v)])),
     conditions: Object.fromEntries(Object.entries(conditions).map(([k, v]) => [k, int(v)])),
-    fees: { feeBasisPoints: parseEuros(fees.percent), feePerSaleCents: parseEuros(fees.perSale), feePerListingCents: parseEuros(fees.perListing) },
+    fees: { feeBasisPoints: parseMoney(fees.percent), feePerSaleCents: parseMoney(fees.perSale), feePerListingCents: parseMoney(fees.perListing) },
   };
   const feesValid = Object.values(parsed.fees).every((v) => v !== null) && parsed.fees.feeBasisPoints! <= 5000;
   const valid = feesValid && [...Object.values(parsed.numbers), ...Object.values(parsed.euros), ...Object.values(parsed.conditions)].every((v) => v !== null);
@@ -344,7 +344,7 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
   } : null;
   const chooseStatus = (sellerStatus: PricingSettings["sellerStatus"]) => {
     const preset = FEE_PRESETS[sellerStatus];
-    setFees({ sellerStatus, percent: eurosInput(preset.feeBasisPoints), perSale: eurosInput(preset.feePerSaleCents), perListing: eurosInput(preset.feePerListingCents) });
+    setFees({ sellerStatus, percent: moneyInput(preset.feeBasisPoints), perSale: moneyInput(preset.feePerSaleCents), perListing: moneyInput(preset.feePerListingCents) });
   };
 
   async function submit(e: FormEvent) {
@@ -404,10 +404,10 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
             <Field label={t("Commission (%)")} hint={t("Sur le prix de vente, TVA comprise.")}>
               <Input inputMode="decimal" value={fees.percent} onChange={(e) => setFees({ ...fees, percent: e.target.value })} aria-invalid={!feesValid && (parsed.fees.feeBasisPoints === null || parsed.fees.feeBasisPoints > 5000)} className="tabular" />
             </Field>
-            <Field label={t("Frais par vente (€)")} hint={t("Par commande, TVA comprise.")}>
+            <Field label={inCurrency(t("Frais par vente"))} hint={t("Par commande, TVA comprise.")}>
               <Input inputMode="decimal" value={fees.perSale} onChange={(e) => setFees({ ...fees, perSale: e.target.value })} aria-invalid={parsed.fees.feePerSaleCents === null} className="tabular" />
             </Field>
-            <Field label={t("Frais par annonce (€)")} hint={t("Frais d'insertion, au-delà des annonces gratuites.")}>
+            <Field label={inCurrency(t("Frais par annonce"))} hint={t("Frais d'insertion, au-delà des annonces gratuites.")}>
               <Input inputMode="decimal" value={fees.perListing} onChange={(e) => setFees({ ...fees, perListing: e.target.value })} aria-invalid={parsed.fees.feePerListingCents === null} className="tabular" />
             </Field>
           </div>
@@ -419,7 +419,7 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
           {draft && saleCost !== null && (
             <p className="text-sm" data-testid="pricing-minimum-single">
               {t("Prix minimum d'une carte vendue seule, sans prix d'achat : {min} (fournitures {supplies} et marge minimale {margin} comprises).", {
-                min: formatEuros(minimumSingleCents(0, saleCost, draft)), supplies: formatEuros(saleCost), margin: formatEuros(draft.minMarginCents),
+                min: formatMoney(minimumSingleCents(0, saleCost, draft)), supplies: formatMoney(saleCost), margin: formatMoney(draft.minMarginCents),
               })}
             </p>
           )}
@@ -454,19 +454,19 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
             <CardDescription>{t("Seuils sur le prix estimé. Entre « lot » et « à l'unité », l'offre part en revue : à toi de trancher.")}</CardDescription>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            {euro("bulkBelowCents", t("Vrac en dessous de (€)"))}
-            {euro("lotBelowCents", t("Lot en dessous de (€)"))}
-            {euro("singleFromCents", t("À l'unité à partir de (€)"))}
-            {euro("premiumFromCents", t("Premium à partir de (€)"))}
+            {euro("bulkBelowCents", inCurrency(t("Vrac en dessous de")))}
+            {euro("lotBelowCents", inCurrency(t("Lot en dessous de")))}
+            {euro("singleFromCents", inCurrency(t("À l'unité à partir de")))}
+            {euro("premiumFromCents", inCurrency(t("Premium à partir de")))}
           </div>
           <div className="grid grid-cols-2 gap-3">
             {number("floorPercent", t("Plancher (% du prix cible)"))}
-            {euro("minMarginCents", t("Marge minimale à l'unité (€)"), t("En plus du coût, des fournitures et des frais d'eBay, pour une vente à l'unité."))}
+            {euro("minMarginCents", inCurrency(t("Marge minimale à l'unité")), t("En plus du coût, des fournitures et des frais d'eBay, pour une vente à l'unité."))}
           </div>
           {number("driftPercent", t("Écart qui renvoie en revue (%)"), t("Entre un prix décidé et la suggestion du moment."))}
           <div className="grid grid-cols-2 gap-3">
-            {euro("roundFromCents", t("Arrondir à partir de (€)"), t("En dessous, les prix restent au centime."))}
-            {euro("roundStepCents", t("Pas d'arrondi (€)"), t("1,00 = à l'euro ; 5,00 = aux 5 euros."))}
+            {euro("roundFromCents", inCurrency(t("Arrondir à partir de")), t("En dessous, les prix restent au centime."))}
+            {euro("roundStepCents", inCurrency(t("Pas d'arrondi")), t("1,00 = à l'euro ; 5,00 = aux 5 euros."))}
           </div>
         </CardContent>
       </Card>

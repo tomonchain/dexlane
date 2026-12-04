@@ -10,9 +10,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
 import { Code, Spinner } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
-import { formatNumber, parseEuros } from "@/lib/format";
+import { toMajor } from "@dexlane/shared";
+import { formatMoney, formatNumber, inCurrency, parseMoney } from "@/lib/format";
 import { formatAmount, insights, type DormantCard, type RepriceLine } from "@/lib/insights";
-import { t, tn } from "@/lib/i18n";
+import { currency, t, tn } from "@/lib/i18n";
 
 const price = (c: Pick<DormantCard, "currency" | "priceCents">) => formatAmount({ currency: c.currency, cents: c.priceCents });
 
@@ -121,7 +122,7 @@ function RepriceModal({ cards, onClose, onDone }: { cards: DormantCard[]; onClos
   const value = Number(percent);
   const valid = Number.isInteger(value) && value >= 1 && value <= 90;
   const ids = cards.map((c) => c.offerId);
-  const currencyOf = (id: string) => cards.find((c) => c.offerId === id)?.currency ?? "EUR";
+  const currencyOf = (id: string) => cards.find((c) => c.offerId === id)?.currency ?? currency();
 
   async function run(step: () => Promise<void>) {
     setBusy(true);
@@ -175,14 +176,14 @@ function LotModal({ cards, onClose, onDone }: { cards: DormantCard[]; onClose: (
   const total = cards.reduce((n, c) => n + c.priceCents * c.available, 0);
   const units = cards.reduce((n, c) => n + c.available, 0);
   const [title, setTitle] = useState(t("Lot de {n} cartes Pokémon", { n: units }));
-  const [priceText, setPriceText] = useState(String(Math.round((total * 0.7) / 100)));
+  const [priceText, setPriceText] = useState(String(Math.round(toMajor(total * 0.7, currency()))));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cents = parseEuros(priceText);
+  const cents = parseMoney(priceText);
   return (
     <Modal title={t("Regrouper en lot")} description={t("{cards} en une seule annonce. Leurs annonces à l'unité passent à zéro.", { cards: tn(units, "{n} carte", "{n} cartes") })} onClose={onClose}>
       <Field label={t("Titre du lot")}><Input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} /></Field>
-      <Field label={t("Prix du lot, en euros")} hint={t("Prix actuels additionnés : {total}", { total: formatAmount({ currency: "EUR", cents: total }) })}>
+      <Field label={inCurrency(t("Prix du lot"))} hint={t("Prix actuels additionnés : {total}", { total: formatMoney(total) })}>
         <Input inputMode="decimal" value={priceText} onChange={(e) => setPriceText(e.target.value)} aria-invalid={cents === null} />
       </Field>
       {error && <Alert variant="destructive">{error}</Alert>}

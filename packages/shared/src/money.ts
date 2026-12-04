@@ -1,20 +1,104 @@
-/** Montants en centimes entiers — jamais de flottants pour l'argent. */
+/**
+ * Montants en unités mineures entières de la devise du compte (#219) — jamais de flottants pour l'argent. Pour l'euro,
+ * le dollar ou la livre ce sont des centimes ; pour une devise sans centimes (yen), l'unité elle-même. Les colonnes et
+ * les champs gardent leur nom en `…Cents`.
+ */
 export type Cents = number;
-
-/** "12.34" | "12,34" | "12" → 1234. Rejette les valeurs ambiguës. */
-export function parseEuros(input: string): Cents {
-  const s = input.trim().replace(",", ".");
-  const m = /^(-)?(\d+)(?:\.(\d{1,2}))?$/.exec(s);
-  if (!m) throw new Error(`invalid amount: ${input}`);
-  const [, sign, units, frac = ""] = m;
-  const cents = Number(units) * 100 + Number(frac.padEnd(2, "0"));
-  return sign ? -cents : cents;
-}
 
 export function assertCents(value: number, name = "amount"): Cents {
   if (!Number.isSafeInteger(value)) throw new Error(`${name} must be an integer number of cents`);
   return value;
 }
 
-const eur = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-export const formatEuros = (cents: Cents): string => eur.format(cents / 100);
+/** Pays et devise d'un compte créé avant qu'ils ne se choisissent, et d'une installation qui n'a rien réglé. */
+export const DEFAULT_COUNTRY = "FR";
+export const DEFAULT_CURRENCY = "EUR";
+
+/** Devises qu'un compte peut choisir (ISO 4217) : celles des places de marché où se vendent des cartes. */
+export const CURRENCIES = [
+  "EUR", "USD", "GBP", "CAD", "AUD", "CHF", "JPY", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "RON", "NZD", "SGD", "HKD", "MXN", "BRL",
+  "KRW", "TWD", "THB", "PHP", "MYR", "IDR", "INR", "ZAR", "ILS", "AED", "TRY",
+] as const;
+export type Currency = (typeof CURRENCIES)[number];
+export const isCurrency = (value: unknown): value is Currency => typeof value === "string" && (CURRENCIES as readonly string[]).includes(value);
+
+/** Pays (ISO 3166-1 alpha-2). Leur nom s'affiche avec `Intl.DisplayNames`. */
+export const COUNTRIES = (
+  "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN " +
+  "CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM " +
+  "HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK " +
+  "ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW " +
+  "SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI " +
+  "VN VU WF WS YE YT ZA ZM ZW"
+).split(" ");
+export const isCountry = (value: unknown): value is string => typeof value === "string" && COUNTRIES.includes(value);
+
+const EURO_COUNTRIES = "AD AT AX BE BL CY DE EE ES FI FR GF GP GR HR IE IT LT LU LV MC ME MF MQ MT NL PM PT RE SI SK SM VA YT BG".split(" ");
+const COUNTRY_CURRENCY: Record<string, Currency> = {
+  ...Object.fromEntries(EURO_COUNTRIES.map((c) => [c, "EUR"])),
+  US: "USD", PR: "USD", GU: "USD", VI: "USD", GB: "GBP", GG: "GBP", JE: "GBP", IM: "GBP", CA: "CAD", AU: "AUD", CH: "CHF", LI: "CHF", JP: "JPY",
+  SE: "SEK", NO: "NOK", DK: "DKK", PL: "PLN", CZ: "CZK", HU: "HUF", RO: "RON", NZ: "NZD", SG: "SGD", HK: "HKD", MX: "MXN", BR: "BRL", KR: "KRW",
+  TW: "TWD", TH: "THB", PH: "PHP", MY: "MYR", ID: "IDR", IN: "INR", ZA: "ZAR", IL: "ILS", AE: "AED", TR: "TRY",
+};
+/** La devise proposée pour un pays : la sienne si un compte peut la choisir, sinon le dollar. */
+export const currencyOf = (country: string): Currency => COUNTRY_CURRENCY[country] ?? "USD";
+
+const decimals = new Map<string, number>();
+/** Nombre de décimales d'une devise : 2 pour l'euro ou le dollar, 0 pour le yen. */
+export function currencyDecimals(currency: string): number {
+  let n = decimals.get(currency);
+  if (n === undefined) {
+    try {
+      n = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+    } catch {
+      n = 2;
+    }
+    decimals.set(currency, n);
+  }
+  return n;
+}
+
+/** Montant en unités mineures → nombre dans l'unité de la devise (1234 → 12,34 € ; 1234 → 1 234 ¥). */
+export const toMajor = (cents: Cents, currency: string): number => cents / 10 ** currencyDecimals(currency);
+
+/** Montant écrit pour une API (« 12.34 », « 1234 » en yens) : point décimal, décimales de la devise. */
+export const amountString = (cents: Cents, currency: string): string => toMajor(cents, currency).toFixed(currencyDecimals(currency));
+
+/**
+ * Montant d'une API ou d'une saisie (« 12.34 », « 12,3 », « 12 ») → unités mineures de la devise ; null si ce n'est pas
+ * un montant positif, ou s'il a plus de décimales que la devise n'en a (« 12,5 » en yens).
+ */
+export function parseAmount(input: string, currency: string): Cents | null {
+  const digits = currencyDecimals(currency);
+  const m = /^(\d{1,9})(?:[.,](\d+))?$/.exec(input.trim());
+  if (!m) return null;
+  const frac = m[2] ?? "";
+  if (frac.length > digits) return null;
+  const cents = Number(m[1]) * 10 ** digits + Number(frac.padEnd(digits, "0") || 0);
+  // Les montants tiennent dans un entier de la base.
+  return cents <= 999_999_999 ? cents : null;
+}
+
+/** Montant mis en forme dans une langue (`fr-FR`, `en-US`) : « 12,50 € », « $12.50 », « ¥1,250 ». */
+export function formatAmount(cents: Cents, currency: string, locale: string, options: Intl.NumberFormatOptions = {}): string {
+  return new Intl.NumberFormat(locale, { style: "currency", currency, ...options }).format(toMajor(cents, currency));
+}
+
+/** Le symbole d'une devise dans une langue : « € », « $ », « £ », « CA$ ». */
+export function currencySymbol(currency: string, locale: string): string {
+  const part = new Intl.NumberFormat(locale, { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency");
+  return part?.value ?? currency;
+}
+
+/**
+ * La langue dans laquelle un pays écrit ses montants (`fr-FR`, `en-US`, `ja-JP`), pour un texte destiné aux acheteurs
+ * de ce pays : le prix d'une annonce. Inconnue, l'anglais international.
+ */
+export function countryLocale(country: string): string {
+  try {
+    const likely = new Intl.Locale(`und-${country}`).maximize();
+    return likely.language && likely.language !== "und" ? `${likely.language}-${country}` : "en-001";
+  } catch {
+    return "en-001";
+  }
+}

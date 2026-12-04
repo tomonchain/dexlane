@@ -116,7 +116,6 @@ export const SUPPLIES: Record<string, string> = {
   "Entrée enregistrée": "Intake recorded",
   "Inventaire : {name}": "Count: {name}",
   "Prix d'achat unitaire": "Unit cost",
-  "Prix d'achat unitaire (€)": "Unit cost (€)",
   "30 derniers jours": "Last 30 days",
   "{n} utilisés": "{n} used",
   "Commande habituelle": "Usual order",

@@ -10,9 +10,9 @@ import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { api } from "@/lib/api";
-import { formatEuros, formatNumber, parseEuros } from "@/lib/format";
+import { formatMoney, formatNumber, inCurrency, parseMoney } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { eurosInput } from "@/lib/pricing";
+import { moneyInput } from "@/lib/pricing";
 import type { AccountSummary, StockDetail, StockRow, StockSuggestions } from "@/lib/types";
 
 /*
@@ -136,7 +136,7 @@ export function SuggestionsPanel({ detail, account, onChanged }: { detail: Stock
       </div>
       {data.price.suggestedCents !== null && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span><span className="text-muted-foreground">{t("Prix :")}</span> <span className="tabular font-medium">{formatEuros(data.price.suggestedCents)}</span>
+          <span><span className="text-muted-foreground">{t("Prix :")}</span> <span className="tabular font-medium">{formatMoney(data.price.suggestedCents)}</span>
             {data.price.sales && <span className="text-muted-foreground"> · {t("d'après les ventes réussies")}</span>}</span>
           {priceDiffers && (
             <button type="button" disabled={busy !== null} className="font-medium underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring/40"
@@ -156,10 +156,10 @@ export function CreateLotModal({ rows, onClose, onCreated }: { rows: StockRow[];
   const cards = rows.reduce((n, r) => n + (qty[r.offerId] ?? 0), 0);
   const value = rows.reduce((n, r) => n + (qty[r.offerId] ?? 0) * (r.targetPriceCents ?? r.suggestedPriceCents ?? 0), 0);
   const [title, setTitle] = useState(() => t("Lot de {n} cartes Pokémon", { n: formatNumber(cards) }));
-  const [price, setPrice] = useState(() => eurosInput(Math.round((value * 0.8) / 50) * 50));
+  const [price, setPrice] = useState(() => moneyInput(Math.round((value * 0.8) / 50) * 50));
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
-  const cents = parseEuros(price);
+  const cents = parseMoney(price);
 
   async function create() {
     if (cents === null) return;
@@ -194,12 +194,12 @@ export function CreateLotModal({ rows, onClose, onCreated }: { rows: StockRow[];
           ))}
         </ul>
         <p className="text-[13px] text-muted-foreground">
-          {tn(cards, "{n} carte", "{n} cartes")} · {t("valeur à l'unité {value}", { value: formatEuros(value) })}
+          {tn(cards, "{n} carte", "{n} cartes")} · {t("valeur à l'unité {value}", { value: formatMoney(value) })}
         </p>
         <Field label={t("Titre de l'annonce")} hint={t("{n} / 80 caractères", { n: formatNumber(title.length) })}>
           <Input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} data-testid="lot-title" />
         </Field>
-        <Field label={t("Prix du lot (€)")}>
+        <Field label={inCurrency(t("Prix du lot"))}>
           <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} aria-invalid={cents === null} className="tabular" data-testid="lot-price" />
         </Field>
         <Field label={t("Texte en tête de description")} hint={t("La liste des cartes suit toujours.")}>

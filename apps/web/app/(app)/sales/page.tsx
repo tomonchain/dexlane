@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Code, EmptyState, PageHeader } from "@/components/ui/misc";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
-import { formatDateTime, formatEuros } from "@/lib/format";
+import { formatDateTime, formatMoney } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { CARRIER_LABEL, DELIVERY_LABEL, DELIVERY_VARIANT, SHIPPING_LABEL } from "@/lib/sales";
 import type { OrderList, OrderStage } from "@/lib/types";
@@ -79,8 +79,8 @@ function Sales() {
       {totals && (
         <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border bg-border shadow-xs">
           <Stat icon={<ShoppingBag />} label={t("Ventes remises (30 j)")} value={String(totals.orders)} hint={t("déposées ou remises en main propre")} />
-          <Stat icon={<CircleDollarSign />} label={t("Encaissé (30 j)")} value={formatEuros(totals.grossCents)} hint={t("frais de port facturés compris")} />
-          <Stat icon={<TrendingUp />} label={t("Marge (30 j)")} value={formatEuros(totals.marginCents)} hint={t("après {cost} de cartes, {postage} d'affranchissement et {supplies} de fournitures", { cost: formatEuros(totals.costCents), postage: formatEuros(totals.postageCents), supplies: formatEuros(totals.suppliesCents) })} />
+          <Stat icon={<CircleDollarSign />} label={t("Encaissé (30 j)")} value={formatMoney(totals.grossCents)} hint={t("frais de port facturés compris")} />
+          <Stat icon={<TrendingUp />} label={t("Marge (30 j)")} value={formatMoney(totals.marginCents)} hint={t("après {cost} de cartes, {postage} d'affranchissement et {supplies} de fournitures", { cost: formatMoney(totals.costCents), postage: formatMoney(totals.postageCents), supplies: formatMoney(totals.suppliesCents) })} />
         </div>
       )}
 
@@ -131,7 +131,7 @@ function Sales() {
                   </span>
                 )}
               </span>
-              <span className="tabular text-sm font-semibold">{formatEuros(o.grossCents)}</span>
+              <span className="tabular text-sm font-semibold">{formatMoney(o.grossCents)}</span>
               <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
             </Link>
           ))}

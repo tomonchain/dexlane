@@ -1,17 +1,41 @@
-import { intlLocale, t, timeZone } from "./i18n";
+import { currencyDecimals, currencySymbol, formatAmount, parseAmount, toMajor } from "@dexlane/shared";
+import { currency, intlLocale, t, timeZone } from "./i18n";
 import type { CandidateVariant, Movement, Position } from "./types";
 
-/** Montant en euros, dans le format de la langue de l'interface (« 12,50 € » ou « €12.50 »). */
-export const formatEuros = (cents: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(cents / 100);
+/**
+ * Montant dans la devise du compte (#219), dans le format de la langue de l'interface : « 12,50 € », « €12.50 »,
+ * « $12.50 », « ¥1,250 ». `cents` est en unités mineures de cette devise (centimes, ou yens entiers).
+ */
+export const formatMoney = (cents: number, options?: Intl.NumberFormatOptions) => formatAmount(cents, currency(), intlLocale(), options);
+/** Montant sans décimales, pour un axe ou un total arrondi : « 12 € », « $1,250 ». */
+export const formatWholeMoney = (cents: number) => formatMoney(cents, { maximumFractionDigits: 0 });
+/** Le montant est-il rond dans la devise du compte (pas de centimes) ? */
+export const isWholeMoney = (cents: number) => cents % 10 ** currencyDecimals(currency()) === 0;
+/** Le symbole de la devise du compte : « € », « $ », « £ ». */
+export const moneySymbol = () => currencySymbol(currency(), intlLocale());
+/** Libellé d'un champ de montant : « Prix unitaire (€) », « Unit price ($) ». */
+export const inCurrency = (label: string) => `${label} (${moneySymbol()})`;
+/** Montant sans décimales quand il est rond : « 10 € », « 10,40 € », « $10 ». */
+export const formatRoundMoney = (cents: number) => formatMoney(cents, { trailingZeroDisplay: "stripIfInteger" } as Intl.NumberFormatOptions);
+/** Libellé d'une fourchette de montants : « Moins de 1 € », « 1 € à 10 € », « 200 € et plus ». */
+export function moneyRange(min: number | undefined, max: number | undefined): string {
+  if (!min) return t("Moins de {max}", { max: formatRoundMoney(max ?? 0) });
+  if (max === undefined) return t("{min} et plus", { min: formatRoundMoney(min) });
+  return t("{min} à {max}", { min: formatRoundMoney(min), max: formatRoundMoney(max) });
+}
+/** Montant à mettre dans un champ de saisie : « 12,50 » en français, « 12.50 » en anglais, « 1250 » en yens. */
+export function moneyInput(cents: number): string {
+  const text = toMajor(cents, currency()).toFixed(currencyDecimals(currency()));
+  return intlLocale().startsWith("fr") ? text.replace(".", ",") : text;
+}
 /** Nombre entier ou décimal, dans le format de la langue de l'interface. */
 export const formatNumber = (n: number, options?: Intl.NumberFormatOptions) => n.toLocaleString(intlLocale(), options);
 
-/** « 12,34 » | « 12.3 » | « 12 » → 1234 ; null si la saisie n'est pas un montant positif valide. */
-export function parseEuros(input: string): number | null {
-  const m = /^(\d{1,7})(?:[.,](\d{1,2}))?$/.exec(input.trim());
-  if (!m) return null;
-  return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
-}
+/**
+ * « 12,34 » | « 12.3 » | « 12 » → 1234 ; null si la saisie n'est pas un montant positif valide dans la devise du
+ * compte (des centimes en yens, par exemple).
+ */
+export const parseMoney = (input: string): number | null => parseAmount(input, currency());
 
 const FINISH: Record<string, string> = { normal: "Normale", holo: "Holo", reverse: "Reverse", unknown: "Finition inconnue" };
 

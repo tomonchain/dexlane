@@ -1,4 +1,4 @@
-import { recordEvent, withTx, type Db } from "@dexlane/db";
+import { accountMarket, recordEvent, withTx, type Db } from "@dexlane/db";
 import { DomainError } from "@dexlane/shared";
 import type { AllocationStatus, CardCondition } from "./internal";
 import { likePrefix } from "./locations";
@@ -96,7 +96,8 @@ export async function createDirectSale(sql: Db, input: DirectSaleInput): Promise
       externalId,
       paymentStatus: "PAID",
       grossCents: input.lines.reduce((sum, l) => sum + l.qty * l.unitPriceCents, 0) + shippingChargedCents,
-      currency: "EUR",
+      // Une vente directe se fait dans la devise du compte (#219).
+      currency: (await accountMarket(tx)).currency,
       orderedAt: new Date(),
       shippingAddress: shippingAddressOf(input.buyerName, input.addressLines),
       lines: input.lines.map((l, i) => ({ externalLineId: String(i + 1), offerSku: skuById.get(l.offerId)!, qty: l.qty, unitPriceCents: l.unitPriceCents })),

@@ -87,8 +87,8 @@ export const CATALOG: Record<string, string> = {
   "Collection personnelle, particulier…": "Personal collection, private seller…",
   "Vendeur / référence": "Seller / reference",
   "Date d'achat": "Purchase date",
-  "Coût total (€)": "Total cost (€)",
-  "Frais de port (€)": "Shipping (€)",
+  "Coût total": "Total cost",
+  "Frais de port": "Shipping",
   "Enregistrer le lot": "Save lot",
   "Lot d'acquisition enregistré": "Acquisition lot saved",
 

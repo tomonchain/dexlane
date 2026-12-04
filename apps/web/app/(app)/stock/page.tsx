@@ -24,9 +24,9 @@ import { Modal } from "@/components/ui/modal";
 import { Pagination, SegmentedTabs } from "@/components/ui/tabs";
 import { ApiError, api } from "@/lib/api";
 import { useCardImage } from "@/lib/card-image";
-import { dayLabel, formatEuros, formatNumber, parseEuros, variantLabel } from "@/lib/format";
+import { dayLabel, formatMoney, formatNumber, inCurrency, moneyRange, moneySymbol, parseMoney, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { CONFIDENCE_LABEL, age, eurosInput, quoteLabel, reasonLabel } from "@/lib/pricing";
+import { CONFIDENCE_LABEL, age, moneyInput, quoteLabel, reasonLabel } from "@/lib/pricing";
 import { CONDITIONS, type AccountSummary, type ChannelState, type ListingBlocker, type StockDetail, type StockFacets, type StockPage, type StockRow, type StockStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { composeMissingVisuals } from "@/lib/visuals";
@@ -86,7 +86,7 @@ function PriceCell({ row, onSaved }: { row: StockRow; onSaved: () => void }) {
     }
   }
   function commit() {
-    const cents = draft === null ? null : parseEuros(draft);
+    const cents = draft === null ? null : parseMoney(draft);
     if (cents === null || cents === row.targetPriceCents) return setDraft(null);
     void save(cents);
   }
@@ -110,25 +110,25 @@ function PriceCell({ row, onSaved }: { row: StockRow; onSaved: () => void }) {
       />
     );
   }
-  const edit = (cents: number | null) => setDraft(cents === null ? "" : eurosInput(cents));
+  const edit = (cents: number | null) => setDraft(cents === null ? "" : moneyInput(cents));
   if (row.targetPriceCents !== null) {
     return (
       <button type="button" onClick={() => edit(row.targetPriceCents)} aria-label={t("Modifier le prix de {name}", { name: row.name })} className="tabular h-7 rounded-md px-2 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/30">
-        {formatEuros(row.targetPriceCents)}
+        {formatMoney(row.targetPriceCents)}
       </button>
     );
   }
   return (
     <span className="inline-flex items-center gap-1">
       <button type="button" onClick={() => edit(row.suggestedPriceCents)} aria-label={t("Fixer le prix de {name}", { name: row.name })} className="tabular h-7 rounded-md px-2 text-sm text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/30">
-        {row.suggestedPriceCents === null ? t("Fixer") : formatEuros(row.suggestedPriceCents)}
+        {row.suggestedPriceCents === null ? t("Fixer") : formatMoney(row.suggestedPriceCents)}
       </button>
       {row.suggestedPriceCents !== null && (
         <button
           type="button"
           disabled={saving}
           onClick={() => save(row.suggestedPriceCents!)}
-          aria-label={t("Accepter {price} pour {name}", { price: formatEuros(row.suggestedPriceCents), name: row.name })}
+          aria-label={t("Accepter {price} pour {name}", { price: formatMoney(row.suggestedPriceCents), name: row.name })}
           title={t("Accepter le prix suggéré")}
           className="flex size-7 items-center justify-center rounded-md border bg-card text-foreground shadow-xs outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/30"
         >
@@ -144,12 +144,12 @@ const FILTERS: Filter[] = ["ALL", "TO_PRICE", "READY", "LISTED", "DRAFT"];
 interface Filters { setId: string; location: string; condition: string; price: string }
 const NO_FILTERS: Filters = { setId: "", location: "", condition: "", price: "" };
 /** Fourchettes de prix : prix fixé, sinon prix suggéré. */
-const PRICE_RANGES: { value: string; label: string; min?: number; max?: number }[] = [
-  { value: "lt1", label: "Moins de 1 €", max: 100 },
-  { value: "1-10", label: "1 à 10 €", min: 100, max: 1000 },
-  { value: "10-50", label: "10 à 50 €", min: 1000, max: 5000 },
-  { value: "50-200", label: "50 à 200 €", min: 5000, max: 20000 },
-  { value: "gte200", label: "200 € et plus", min: 20000 },
+const PRICE_RANGES: { value: string; min?: number; max?: number }[] = [
+  { value: "lt1", max: 100 },
+  { value: "1-10", min: 100, max: 1000 },
+  { value: "10-50", min: 1000, max: 5000 },
+  { value: "50-200", min: 5000, max: 20000 },
+  { value: "gte200", min: 20000 },
 ];
 
 const SORTS: { value: Sort; label: string }[] = [
@@ -181,7 +181,7 @@ function activeFilters(filters: Filters, facets: StockFacets): { key: keyof Filt
   if (filters.condition) out.push({ key: "condition", label: t("État"), value: CONDITIONS.find((c) => c.code === filters.condition)?.label ?? filters.condition });
   if (filters.price) {
     const range = PRICE_RANGES.find((r) => r.value === filters.price);
-    out.push({ key: "price", label: t("Prix"), value: range ? t(range.label) : filters.price });
+    out.push({ key: "price", label: t("Prix"), value: range ? moneyRange(range.min, range.max) : filters.price });
   }
   return out;
 }
@@ -225,7 +225,7 @@ function FiltersPopover({ facets, filters, onChange, onClear, sort, onSort, desk
         </>
       )}
       <FilterSelect label={t("Prix")} value={filters.price} onChange={(v) => onChange("price", v)} all={t("Tous les prix")}
-        options={PRICE_RANGES.map((r) => ({ value: r.value, label: t(r.label) }))} />
+        options={PRICE_RANGES.map((r) => ({ value: r.value, label: moneyRange(r.min, r.max) }))} />
       <div className="flex items-center justify-between gap-2 border-t pt-3">
         <Button variant="ghost" size={desktop ? "sm" : "default"} onClick={onClear} disabled={active === 0}>{t("Effacer")}</Button>
         {close}
@@ -520,7 +520,7 @@ function Stock({ tabs }: { tabs: ReactNode }) {
         title={t("Stock")}
         meta={data && data.counts.ALL > 0 && (
           <span className="tabular" data-testid="stock-totals">
-            {tn(data.totals.cards, "{n} carte", "{n} cartes")} · {formatEuros(data.totals.valueCents)}
+            {tn(data.totals.cards, "{n} carte", "{n} cartes")} · {formatMoney(data.totals.valueCents)}
           </span>
         )}
         actions={<>
@@ -688,7 +688,7 @@ function Stock({ tabs }: { tabs: ReactNode }) {
                       <td className={cn("tabular hidden px-3 text-right text-muted-foreground", selected ? "2xl:table-cell" : "lg:table-cell")} title={row.reference ? (row.sales
                         ? t("Ventes réussies Cardmarket ({confidence}), relevées {age}", { confidence: t(CONFIDENCE_LABEL[row.sales.confidence]), age: age(row.reference.observedAt) })
                         : t("Aucune vente récente : {quote} des annonces Cardmarket, relevée {age}", { quote: quoteLabel(row.reference.quoteType).toLowerCase(), age: age(row.reference.observedAt) })) : undefined}>
-                        {row.reference ? `${row.sales ? "" : "≈ "}${formatEuros(row.reference.amountCents)}` : "—"}
+                        {row.reference ? `${row.sales ? "" : "≈ "}${formatMoney(row.reference.amountCents)}` : "—"}
                       </td>
                       <td className="px-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <PriceCell row={row} onSaved={changed} />
@@ -819,7 +819,7 @@ function Inspector({ offerId, version, channels, account, onChanged, onClose }: 
         setDetail(d);
         setReloading(false);
         // Le champ suit le prix enregistré, sans écraser une saisie en cours sur la même carte.
-        if (loadedFor.current !== `${offerId}:${d.targetPriceCents}`) setPrice(d.targetPriceCents === null ? "" : eurosInput(d.targetPriceCents));
+        if (loadedFor.current !== `${offerId}:${d.targetPriceCents}`) setPrice(d.targetPriceCents === null ? "" : moneyInput(d.targetPriceCents));
         loadedFor.current = `${offerId}:${d.targetPriceCents}`;
       })
       .catch((e: ApiError) => {
@@ -855,7 +855,7 @@ function Inspector({ offerId, version, channels, account, onChanged, onClose }: 
     return error ? <aside className="rounded-lg border bg-card p-4 text-sm text-muted-foreground lg:sticky lg:top-6">{error}</aside> : <InspectorSkeleton />;
   }
   const d = detail;
-  const cents = parseEuros(price);
+  const cents = parseMoney(price);
   const dirty = cents !== null && cents !== d.targetPriceCents;
   const savePrice = (value: number) => run(async () => {
     await api.setOfferPrice(d.offerId, { targetPriceCents: value });
@@ -894,11 +894,11 @@ function Inspector({ offerId, version, channels, account, onChanged, onClose }: 
       <dl className="grid grid-cols-4 gap-3 border-t px-4 py-3">
         <Figure label={t("En stock")}>{d.onHand}</Figure>
         <Figure label={t("Vendable")}>{d.available}</Figure>
-        <Figure label={t("Coût")}>{formatEuros(d.averageCostCents)}</Figure>
+        <Figure label={t("Coût")}>{formatMoney(d.averageCostCents)}</Figure>
         <Figure label={t("Marge")} hint={t("{formula}. L'affranchissement et l'enveloppe se comptent sur la vente, en face du port facturé.", {
-          formula: supplies > 0 ? t("Prix − coût d'achat − fournitures par carte ({price})", { price: formatEuros(supplies) }) : t("Prix − coût d'achat"),
+          formula: supplies > 0 ? t("Prix − coût d'achat − fournitures par carte ({price})", { price: formatMoney(supplies) }) : t("Prix − coût d'achat"),
         })}>
-          <span data-testid="stock-margin">{d.targetPriceCents === null ? "—" : formatEuros(d.targetPriceCents - d.averageCostCents - supplies)}</span>
+          <span data-testid="stock-margin">{d.targetPriceCents === null ? "—" : formatMoney(d.targetPriceCents - d.averageCostCents - supplies)}</span>
         </Figure>
       </dl>
 
@@ -915,12 +915,12 @@ function Inspector({ offerId, version, channels, account, onChanged, onClose }: 
               inputMode="decimal"
               value={price}
               onChange={(e) => setPrice(e.target.value)}
-              placeholder={d.suggestedPriceCents === null ? t("Prix de vente") : eurosInput(d.suggestedPriceCents)}
-              aria-label={t("Prix de vente (€)")}
+              placeholder={d.suggestedPriceCents === null ? t("Prix de vente") : moneyInput(d.suggestedPriceCents)}
+              aria-label={inCurrency(t("Prix de vente"))}
               aria-invalid={price !== "" && cents === null}
               className="tabular h-10 w-full rounded-md border border-input bg-card pr-8 pl-3 text-base font-medium outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/15 aria-invalid:border-destructive"
             />
-            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">€</span>
+            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">{moneySymbol()}</span>
           </span>
           <Button type="submit" disabled={busy || !dirty}>{t("Enregistrer")}</Button>
         </form>
@@ -929,7 +929,7 @@ function Inspector({ offerId, version, channels, account, onChanged, onClose }: 
             <SalesBasis reference={d.reference} sales={d.sales} />
             {d.suggestedPriceCents !== null && d.suggestedPriceCents !== d.targetPriceCents && (
               <p>
-                {t("Suggéré pour cet état :")} <span className="tabular font-medium text-foreground">{formatEuros(d.suggestedPriceCents)}</span>{" "}
+                {t("Suggéré pour cet état :")} <span className="tabular font-medium text-foreground">{formatMoney(d.suggestedPriceCents)}</span>{" "}
                 <button type="button" disabled={busy} onClick={() => savePrice(d.suggestedPriceCents!)} className="font-medium text-foreground underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring/40">
                   {t("Accepter")}
                 </button>
@@ -1002,7 +1002,7 @@ function Inspector({ offerId, version, channels, account, onChanged, onClose }: 
               {listing ? (
                 <>
                   <span className="tabular text-xs text-muted-foreground">
-                    {listing.status === "ACTIVE" ? t("en ligne") : listing.status === "PAUSED" ? t("en pause") : t("erreur")} · {listing.quantitySent} × {formatEuros(listing.priceCents)}
+                    {listing.status === "ACTIVE" ? t("en ligne") : listing.status === "PAUSED" ? t("en pause") : t("erreur")} · {listing.quantitySent} × {formatMoney(listing.priceCents)}
                   </span>
                   <span className="ml-auto flex gap-1">
                     {listing.simulated && listing.status === "ACTIVE" && (

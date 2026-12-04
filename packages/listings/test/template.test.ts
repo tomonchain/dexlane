@@ -25,6 +25,14 @@ describe("listing variables", () => {
     expect(variablesOf({ ...charizard, targetPriceCents: 150 }).prix).toMatch(/^1,50\s€$/);
     expect(variablesOf({ ...charizard, targetPriceCents: null }).prix).toBe("");
   });
+
+  it("writes the price in the currency of the account, the way its country reads it (#219)", () => {
+    expect(variablesOf({ ...charizard, currency: "USD", country: "US" }).prix).toBe("$250");
+    expect(variablesOf({ ...charizard, currency: "USD", country: "US", targetPriceCents: 150 }).prix).toBe("$1.50");
+    expect(variablesOf({ ...charizard, currency: "GBP", country: "GB", targetPriceCents: 1250 }).prix).toBe("£12.50");
+    expect(variablesOf({ ...charizard, currency: "JPY", country: "JP", targetPriceCents: 1250 }).prix).toMatch(/^[¥￥]1,250$/);
+    expect(variablesOf({ ...charizard, currency: "EUR", country: "DE", targetPriceCents: 150 }).prix).toMatch(/^1,50\s€$/);
+  });
 });
 
 describe("rendering a template", () => {

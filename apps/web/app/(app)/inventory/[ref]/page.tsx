@@ -21,7 +21,7 @@ import { BackLink, Code, EmptyState } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { ApiError, api, createKeyring } from "@/lib/api";
 import { t, tn } from "@/lib/i18n";
-import { LIFECYCLE, formatDateTime, formatEuros, movementLabel, positionSubtitle, positionTitle } from "@/lib/format";
+import { LIFECYCLE, formatDateTime, formatMoney, movementLabel, positionSubtitle, positionTitle } from "@/lib/format";
 import { CATEGORY_LABEL, CATEGORY_VARIANT, reasonLabel, type Category } from "@/lib/pricing";
 import type { Movement, PositionDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -180,7 +180,7 @@ export default function PositionPage() {
               <Metric label={t("En stock")} value={p.onHand} testId="on-hand" />
               <Metric label={t("Vendable")} value={sellable} testId="sellable" />
               <Metric label={t("Réservé")} value={p.reserved} muted={p.reserved === 0} />
-              <Metric label={t("Coût unitaire")} value={formatEuros(p.unitCostCents)} />
+              <Metric label={t("Coût unitaire")} value={formatMoney(p.unitCostCents)} />
             </dl>
           </Card>
 
@@ -223,9 +223,9 @@ export default function PositionPage() {
                 <Badge variant={CATEGORY_VARIANT[p.offer.category as Category]}>{CATEGORY_LABEL[p.offer.category as Category] ? t(CATEGORY_LABEL[p.offer.category as Category]) : p.offer.category}</Badge>
               </div>
               <dl className="tabular grid grid-cols-3 gap-3 text-sm">
-                <div className="grid gap-0.5"><dt className="text-xs text-muted-foreground">{t("Prix cible")}</dt><dd className="text-lg font-semibold">{p.offer.targetPriceCents === null ? "—" : formatEuros(p.offer.targetPriceCents)}</dd></div>
-                <div className="grid gap-0.5"><dt className="text-xs text-muted-foreground">{t("Plancher")}</dt><dd className="text-lg font-semibold text-muted-foreground">{p.offer.floorPriceCents === null ? "—" : formatEuros(p.offer.floorPriceCents)}</dd></div>
-                <div className="grid gap-0.5"><dt className="text-xs text-muted-foreground">{t("Suggéré")}</dt><dd className="text-lg font-semibold text-muted-foreground">{p.offer.suggestedPriceCents === null ? "—" : formatEuros(p.offer.suggestedPriceCents)}</dd></div>
+                <div className="grid gap-0.5"><dt className="text-xs text-muted-foreground">{t("Prix cible")}</dt><dd className="text-lg font-semibold">{p.offer.targetPriceCents === null ? "—" : formatMoney(p.offer.targetPriceCents)}</dd></div>
+                <div className="grid gap-0.5"><dt className="text-xs text-muted-foreground">{t("Plancher")}</dt><dd className="text-lg font-semibold text-muted-foreground">{p.offer.floorPriceCents === null ? "—" : formatMoney(p.offer.floorPriceCents)}</dd></div>
+                <div className="grid gap-0.5"><dt className="text-xs text-muted-foreground">{t("Suggéré")}</dt><dd className="text-lg font-semibold text-muted-foreground">{p.offer.suggestedPriceCents === null ? "—" : formatMoney(p.offer.suggestedPriceCents)}</dd></div>
               </dl>
               {p.offer.reference && <SalesBasis reference={p.offer.reference} sales={p.offer.sales} className="text-xs text-muted-foreground" />}
               {p.offer.priceReasons.length > 0 && (

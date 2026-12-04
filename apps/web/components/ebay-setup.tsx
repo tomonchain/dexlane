@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/misc";
 import { ApiError, api } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, inCurrency, parseMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import type { EbayAccountOptions, EbayConnection, EbaySettings, EbayShippingService } from "@/lib/types";
 
@@ -180,8 +180,8 @@ function MissingSetup({ connection, busy, run, onDone }: {
     }
   });
   const create = () => run(async () => {
-    const cents = Math.round(Number(cost.replace(",", ".")) * 100);
-    if (!Number.isFinite(cents) || cents < 0) throw new Error(t("Frais de port invalides."));
+    const cents = parseMoney(cost);
+    if (cents === null) throw new Error(t("Frais de port invalides."));
     onDone(await api.createEbayDefaults({ shippingServiceCode: service || "-", shippingCostCents: cents, handlingDays, returnDays, postalCode, city }));
     setOpen(false);
     toast.success(t("Réglages eBay créés"));
@@ -205,7 +205,7 @@ function MissingSetup({ connection, busy, run, onDone }: {
                 </Select>
               </Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label={t("Frais de port (€)")}><Input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
+                <Field label={inCurrency(t("Frais de port"))}><Input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
                 <Field label={t("Délai d'expédition (jours)")}>
                   <Select value={handlingDays} onChange={(e) => setHandlingDays(Number(e.target.value))}>
                     {[1, 2, 3, 4, 5].map((d) => <option key={d} value={d}>{d}</option>)}

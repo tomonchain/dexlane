@@ -85,7 +85,7 @@ export const SALES: Record<string, string> = {
   "Les cartes ont été remises à l'acheteur : elles sortent du stock.": "The cards were handed to the buyer: they leave the stock.",
   "Le pli a été déposé (poste ou point relais) : les cartes sortent du stock.": "The package was dropped off (post office or pickup point): the cards leave the stock.",
   "Numéro de suivi": "Tracking number",
-  "Affranchissement payé (€)": "Postage paid (€)",
+  "Affranchissement payé": "Postage paid",
   "Déduit de la marge, avec les fournitures.": "Deducted from the margin, along with supplies.",
   "Les réservations sont libérées : les cartes redeviennent disponibles à la vente.": "Reservations are released: the cards become available for sale again.",
   "Motif (obligatoire)": "Reason (required)",
@@ -109,10 +109,10 @@ export const SALES: Record<string, string> = {
   "Ajoute les cartes vendues depuis la recherche ci-dessus.": "Add the cards sold using the search above.",
   "Retirer {name}": "Remove {name}",
   "Quantité de {name}": "Quantity of {name}",
-  "Prix unitaire (€)": "Unit price (€)",
+  "Prix unitaire": "Unit price",
   "Sous le prix plancher de cette offre ({price}).": "Below this offer's floor price ({price}).",
   "Mode de remise": "Delivery method",
-  "Frais de port facturés (€)": "Shipping charged (€)",
+  "Frais de port facturés": "Shipping charged",
   "Ajoutés au total encaissé.": "Added to the total collected.",
   "Acheteur (facultatif)": "Buyer (optional)",
   "Nom ou pseudo": "Name or username",
@@ -170,7 +170,7 @@ export const SALES: Record<string, string> = {
   "Rien de nouveau à imprimer.": "Nothing new to print.",
 
   // Achats : cartes suivies et bonnes affaires
-  "Les cartes à surveiller avant d'acheter, et les bonnes affaires du moment sur les cartes de plus de 10 €.": "Cards to keep an eye on before buying, and current deals on cards over €10.",
+  "Les cartes à surveiller avant d'acheter, et les bonnes affaires du moment sur les cartes de plus de {montant}.": "Cards to keep an eye on before buying, and current deals on cards over {montant}.",
   // Achats en accès anticipé (#185)
   "Les cartes à surveiller avant d'acheter, avec un prix cible, et les bonnes affaires du moment sur les cartes de plus de 10 €.": "Cards to keep an eye on before buying, with a target price, and current deals on cards over €10.",
   "Achats est en test, ouvert en accès anticipé : la page peut encore changer. Dis-nous ce que tu en penses depuis Réglages › Support.": "Buying is in testing, open with early access: the page may still change. Tell us what you think from Settings › Support.",
@@ -224,10 +224,10 @@ export const SALES: Record<string, string> = {
   "Dracaufeu, mew 151, fouinar ténèbres…": "Charizard, mew 151, dark furret…",
   "Rechercher une carte": "Search for a card",
   "Les plus demandées en ce moment": "Most in demand right now",
-  "Cartes de plus de 10 € de tes séries importées, vendues hier sur Cardmarket et dont le prix de vente monte le plus cette semaine : la demande dépasse l'offre.": "Cards over €10 from your imported sets, sold yesterday on Cardmarket, whose selling price is rising the most this week: demand exceeds supply.",
+  "Cartes de plus de {montant} de tes séries importées, vendues hier sur Cardmarket et dont le prix de vente monte le plus cette semaine : la demande dépasse l'offre.": "Cards over {montant} from your imported sets, sold yesterday on Cardmarket, whose selling price is rising the most this week: demand exceeds supply.",
   "Cardmarket ne publie pas le nombre de recherches ; c'est l'indice le plus proche.": "Cardmarket doesn't publish search counts; this is the closest indicator.",
   "Chargement des cartes demandées": "Loading cards in demand",
-  "Aucune carte de plus de 10 € en hausse dans tes séries importées. Importe d'autres séries dans le catalogue, ou actualise les prix.": "No cards over €10 are rising in your imported sets. Import more sets into the catalog, or refresh prices.",
+  "Aucune carte de plus de {montant} en hausse dans tes séries importées. Importe d'autres séries dans le catalogue, ou actualise les prix.": "No cards over {montant} are rising in your imported sets. Import more sets into the catalog, or refresh prices.",
   "Recherche": "Search",
   "Aucune carte ne correspond. Seules les séries importées dans le catalogue sont cherchées.": "No cards match. Only sets imported into the catalog are searched.",
   "Résultats": "Results",
@@ -255,7 +255,7 @@ export const SALES: Record<string, string> = {
   "L'annonce la moins chère de Cardmarket mélange les états et les langues : vérifie l'annonce avant d'acheter.": "Cardmarket's lowest listing mixes conditions and languages: check the listing before buying.",
   "Recherche des bonnes affaires": "Searching for deals",
   "Aucune bonne affaire pour ces critères": "No deals for these filters",
-  "Aucune carte de cette valeur n'a été relevée récemment. Importe des séries dans le catalogue, puis actualise les prix : les cartes de plus de 10 € sont relevées chaque jour.": "No card of this value has been price-checked recently. Import sets into the catalog, then refresh prices: cards over €10 are checked daily.",
+  "Aucune carte de cette valeur n'a été relevée récemment. Importe des séries dans le catalogue, puis actualise les prix : les cartes de plus de {montant} sont relevées chaque jour.": "No card of this value has been price-checked recently. Import sets into the catalog, then refresh prices: cards over {montant} are checked daily.",
   "Baisse la valeur ou la décote minimale, ou reviens après le prochain relevé quotidien.": "Lower the minimum value or discount, or come back after the next daily price check.",
 
   // Livraison et avis

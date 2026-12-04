@@ -1,12 +1,13 @@
 "use client";
 
 import { STRATEGY_OPTIONS } from "@/lib/pricing";
+import { formatRoundMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import type { PricingSettings } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** Carte d'exemple : annonce la moins chère 8 €, ventes récentes 9 €, plus haut soutenu 10,40 €. */
-const EXAMPLE: Record<PricingSettings["strategy"], string> = { FAST: "8,10 €", BALANCED: "9,70 €", MARGIN: "10 €" };
+/** Carte d'exemple : annonce la moins chère 8 €, ventes récentes 9 €, plus haut soutenu 10,40 € (dans la devise du compte). */
+const EXAMPLE: Record<PricingSettings["strategy"], number> = { FAST: 810, BALANCED: 970, MARGIN: 1000 };
 
 /** Choix de l'arbitrage entre vitesse de vente et marge, avec ce que chaque option donne sur une même carte. */
 export function StrategyPicker({ value, onChange }: { value: PricingSettings["strategy"]; onChange: (value: PricingSettings["strategy"]) => void }) {
@@ -29,7 +30,7 @@ export function StrategyPicker({ value, onChange }: { value: PricingSettings["st
             >
               <span className="flex items-baseline justify-between gap-2">
                 <span className="text-sm font-semibold">{t(option.label)}</span>
-                <span className="tabular text-sm text-muted-foreground">{t(EXAMPLE[option.value])}</span>
+                <span className="tabular text-sm text-muted-foreground">{formatRoundMoney(EXAMPLE[option.value])}</span>
               </span>
               <span className="text-[13px] leading-snug text-muted-foreground">{t(option.hint)}</span>
             </button>
@@ -37,7 +38,7 @@ export function StrategyPicker({ value, onChange }: { value: PricingSettings["st
         })}
       </div>
       <p className="text-xs text-muted-foreground">
-        {t("Exemple pour une carte dont l'annonce la moins chère est à 8 €, les ventes récentes à 9 € et le plus haut prix soutenu à 10,40 €.")}{" "}
+        {t("Exemple pour une carte dont l'annonce la moins chère est à {low}, les ventes récentes à {sold} et le plus haut prix soutenu à {high}.", { low: formatRoundMoney(800), sold: formatRoundMoney(900), high: formatRoundMoney(1040) })}{" "}
         {t("Dans tous les cas, le prix ne descend jamais sous ton prix d'achat.")}
       </p>
     </div>
