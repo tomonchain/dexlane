@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CandidateList, CardThumb, ManualSearch } from "@/components/card-chooser";
+import { CropEditor } from "@/components/crop-editor";
 import { LocationField } from "@/components/location-picker";
 import { PriceEstimate } from "@/components/price-estimate";
 import { Stepper } from "@/components/stepper";
@@ -21,7 +22,7 @@ import { api, createKeyring } from "@/lib/api";
 import { formatEuros, parseEuros, reviewReason, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { CATEGORY_LABEL, CATEGORY_VARIANT, reasonLabel } from "@/lib/pricing";
-import { preloadOpenCv, scanCardPhoto, type CropOutcome } from "@/lib/card-scan";
+import { preloadOpenCv, scanCardPhoto, type CropOutcome, type Quad } from "@/lib/card-scan";
 import { prepareImage } from "@/lib/image";
 import { DEFAULT_SCAN_SESSION, LANGUAGES, SCAN_SESSION_KEY, scanErrorMessage, submitErrorMessage, type ScanSession } from "@/lib/scan";
 import { useStored } from "@/lib/storage";
@@ -96,6 +97,13 @@ function Scanner() {
   const [crop, setCrop] = useState<CropOutcome | "pending" | null>(null);
   const cropped = crop === "cropped";
   const cropping = crop === "pending";
+  /** Photo d'origine et coins repérés : de quoi reprendre le cadrage à la main. */
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [corners, setCorners] = useState<Quad | null>(null);
+  /** Cadrage refait à la main : « manual » sur la photo (`data-crop-source`), et la photo redéposée remplace celle du scan. */
+  const [manualPhotoId, setManualPhotoId] = useState<string | null>(null);
+  const [manualCrop, setManualCrop] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
   const [scan, setScan] = useState<ScanResult | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
@@ -189,6 +197,11 @@ function Scanner() {
     setUnique(false);
     setDraft(false);
     setError(null);
+    setPhotoFile(null);
+    setCorners(null);
+    setManualPhotoId(null);
+    setManualCrop(false);
+    setAdjusting(false);
     keyring.current.reset();
   }
 
@@ -210,6 +223,8 @@ function Scanner() {
     const scanned = await scanCardPhoto(file);
     if (scanned.cropped) setPhotoUrl(URL.createObjectURL(scanned.blob));
     setCrop(scanned.outcome);
+    setPhotoFile(file);
+    setCorners(scanned.corners);
     try {
       const result = await api.scan(await prepareImage(scanned.blob), session.language);
       setScan(result);
@@ -222,6 +237,25 @@ function Scanner() {
       setManual(true);
     }
     setPhase("form");
+  }
+
+  /**
+   * Cadrage refait à la main : la carte recadrée remplace la photo affichée et celle qui sera rattachée à la position.
+   * La lecture déjà faite est gardée : elle ne dépend pas du cadrage.
+   */
+  async function onAdjusted(blob: Blob, adjusted: Quad) {
+    const previous = manualPhotoId ?? scan?.photo?.id ?? null;
+    // Sans stockage de photos, il n'y a rien à remplacer côté serveur : seule l'image affichée change.
+    const stored = scan && !scan.photo && !manualPhotoId ? null : await api.uploadPhoto(await prepareImage(blob), "SCAN_FRONT").catch(() => null);
+    if (stored) {
+      setManualPhotoId(stored.id);
+      if (previous) void api.deletePhoto(previous).catch(() => undefined);
+    }
+    setPhotoUrl(URL.createObjectURL(blob));
+    setCorners(adjusted);
+    setCrop("cropped");
+    setManualCrop(true);
+    setAdjusting(false);
   }
 
   function startManual() {
@@ -261,7 +295,7 @@ function Scanner() {
       locationCode: session.locationCode,
       unique: unique || undefined,
       draft: draft || undefined,
-      photoIds: scan?.photo ? [scan.photo.id] : undefined,
+      photoIds: manualPhotoId ? [manualPhotoId] : scan?.photo ? [scan.photo.id] : undefined,
     };
     // La clé d'idempotence est figée maintenant : un nouvel essai renvoie la même entrée, jamais une deuxième.
     const send = bulkId
@@ -533,6 +567,8 @@ function Scanner() {
   const reading = scan?.reading;
   const read = reading ? [reading.name, reading.collector_number, reading.set_code, scan?.language.toUpperCase()].filter(Boolean).join(" · ") : "";
   const conditionLabel = CONDITIONS.find((c) => c.code === condition)?.label;
+  // Le cadrage se reprend à la main dès que la photo d'origine est lisible, que la carte ait été repérée ou non.
+  const canAdjust = !!photoFile && crop !== "unreadable" && crop !== "too-small" && crop !== "pending";
 
   return (
     <div className="grid gap-5 pb-24 lg:pb-0">
@@ -545,29 +581,46 @@ function Scanner() {
         )}
       />
       {bulkBanner}
+      {adjusting && photoFile && (
+        <CropEditor file={photoFile} corners={corners} title={t("Ajuster le cadrage")} onApply={onAdjusted} onClose={() => setAdjusting(false)} />
+      )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_23rem]">
         <div className="grid gap-5">
           <Step n={1} title={t("Carte")} done={!!card} id="etape-carte" attention={attention === "etape-carte"}>
             {(photoUrl || reading) && (
               <div className="flex items-start gap-3 rounded-lg bg-muted/50 p-2.5">
-                {photoUrl && <img className="aspect-[63/88] w-16 shrink-0 rounded-md object-cover ring-1 ring-border" src={photoUrl} alt={t("Photo prise")} data-crop={crop ?? undefined} />}
-                {reading && (
-                  <div className="grid gap-1 py-0.5">
-                    <Eyebrow>{t("Lu sur la photo")}</Eyebrow>
-                    <p className="text-sm font-medium">{read || t("rien de lisible")}</p>
-                    {cropped && (
-                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground" data-testid="photo-cropped">
-                        <Crop className="size-3.5" aria-hidden /> {t("Carte recadrée automatiquement")}
-                      </span>
-                    )}
-                  </div>
+                {photoUrl && (
+                  <img
+                    className="aspect-[63/88] w-16 shrink-0 rounded-md object-cover ring-1 ring-border"
+                    src={photoUrl}
+                    alt={t("Photo prise")}
+                    data-crop={crop ?? undefined}
+                    data-crop-source={cropped ? (manualCrop ? "manual" : "auto") : undefined}
+                  />
                 )}
-                {cropped && !reading && (
-                  <span className="inline-flex items-center gap-1 py-0.5 text-xs text-muted-foreground" data-testid="photo-cropped">
-                    <Crop className="size-3.5" aria-hidden /> {t("Carte recadrée automatiquement")}
-                  </span>
-                )}
+                <div className="grid min-w-0 gap-1 py-0.5">
+                  {reading && (
+                    <>
+                      <Eyebrow>{t("Lu sur la photo")}</Eyebrow>
+                      <p className="text-sm font-medium">{read || t("rien de lisible")}</p>
+                    </>
+                  )}
+                  {cropped ? (
+                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground" data-testid="photo-cropped">
+                      <Crop className="size-3.5" aria-hidden /> {manualCrop ? t("Carte recadrée à la main") : t("Carte recadrée automatiquement")}
+                    </span>
+                  ) : canAdjust && (
+                    <span className="text-xs text-muted-foreground" data-testid="photo-not-cropped">
+                      {t("Photo gardée telle quelle : recadre la carte à la main.")}
+                    </span>
+                  )}
+                  {canAdjust && (
+                    <Button variant="link" size="sm" onClick={() => setAdjusting(true)} className="h-auto justify-self-start p-0" data-testid="adjust-crop">
+                      {t("Ajuster le cadrage")}
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
             {scanError && <Alert variant="destructive">{scanError}</Alert>}
