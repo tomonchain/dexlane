@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { useTestDb } from "@dexlane/db/testing";
-import { importNextSets, syncSet, syncSetList } from "../src";
+import { importNextSets, refreshTrackedPrices, syncSet, syncSetList, type TcgdexClient } from "../src";
 import { card, fakeClient } from "./fixtures";
 
 const sql = useTestDb("catalog");
@@ -131,5 +131,29 @@ describe("syncSet", () => {
     const stats = await syncSet(sql, client, "fr", "swsh3");
     expect(stats.cards).toBe(1);
     expect(stats.errors).toEqual([{ cardId: "swsh3-999", message: "card not found in this language" }]);
+  });
+});
+
+describe("refreshTrackedPrices", () => {
+  it("counts the quotes of every card read at the same time, whichever finishes last (#240)", async () => {
+    const client: TcgdexClient = fakeClient([card("swsh3-136"), card("base1-4")]);
+    await syncSet(sql, client, "fr", "swsh3");
+    await syncSet(sql, client, "fr", "base1");
+    // Les cotes de Fouinar sont à relever, sauf sa tendance, qui la garde parmi les cartes suivies ; Dracaufeu est à jour.
+    const missing = await sql`
+      delete from price_snapshots p using card_variants v, catalog_cards c
+       where v.id = p.variant_id and c.id = v.catalog_card_id and c.name = 'Fouinar' and p.quote_type <> 'LISTED_TREND'
+      returning p.id`;
+    expect(missing.length).toBeGreaterThan(0);
+    const before = await count("price_snapshots");
+
+    // Dracaufeu, qui n'apporte aucune cote, finit en dernier : sa fiche est retenue jusqu'à ce que Fouinar soit enregistrée.
+    const { run } = await sql.begin(async (tx) => {
+      await tx`select 1 from catalog_cards where name = 'Dracaufeu' for update`;
+      const run = refreshTrackedPrices(sql, client, { bigFromCents: 1 });
+      while ((await count("price_snapshots")) < before + missing.length) await new Promise((resolve) => setTimeout(resolve, 10));
+      return { run };
+    });
+    expect(await run).toEqual({ cards: 2, pricesInserted: missing.length, errors: 0, remaining: 0 });
   });
 });

@@ -63,6 +63,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
   restent visibles au lieu d'être rognés. Le repérage de la carte tient compte des coins arrondis, d'un doigt posé sur
   un coin et des fonds colorés, pour une carte vraiment à plat (#214).
 
+### Corrigé
+- Relevé des cotes : le nombre de cotes enregistrées était parfois trop bas, voire nul, quand plusieurs cartes
+  étaient relevées en même temps ; les prix suggérés n'étaient alors recalculés qu'au relevé suivant (#240).
+
 ## [0.13.0] — 2026-12-01
 
 La demande d'avis part à l'acheteur par la messagerie eBay. Une vente remboursée n'a plus d'action de suivi, et
