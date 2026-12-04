@@ -337,7 +337,10 @@ export async function refreshTrackedPrices(
       try {
         const detail = await client.getCard(card.language, card.tcgdexId);
         if (!detail) throw new Error("card not found");
-        stats.pricesInserted += (await upsertCard(sql, mapTcgdexCard(detail, card.language))).pricesInserted;
+        // Le total se lit après l'attente : plusieurs cartes sont relevées à la fois, et la dernière à finir
+        // écraserait sinon ce que les autres ont compté (#240).
+        const { pricesInserted } = await upsertCard(sql, mapTcgdexCard(detail, card.language));
+        stats.pricesInserted += pricesInserted;
         stats.cards++;
       } catch {
         stats.errors++;
