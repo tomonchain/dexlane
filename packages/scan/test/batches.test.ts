@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { syncSet } from "@dexlane/catalog";
-import { setTestTimezone, useTestDb } from "@dexlane/db/testing";
+import { setTestMarket, setTestTimezone, useTestDb } from "@dexlane/db/testing";
 import { createLocation, recordPhoto } from "@dexlane/inventory";
 import { card, fakeClient } from "../../catalog/test/fixtures";
-import { addItem, createBatch, getBatch, identifyCard, listBatches, listItems, planCards, receiveBatch, receiveReady, setItemBack, updateBatch, updateItem, type CardRecognizer } from "../src";
+import { addItem, createBatch, defaultBatchName, getBatch, identifyCard, listBatches, listItems, planCards, receiveBatch, receiveReady, setItemBack, updateBatch, updateItem, type CardRecognizer } from "../src";
 
 const sql = useTestDb("scan");
 const ACTOR = "test";
@@ -69,6 +69,25 @@ describe("a scan batch", () => {
     await setTestTimezone(sql, far);
     expect((await createBatch(sql, { location: { code: "BOITE-07" } })).name).toContain(`Lot du ${dayIn(far)}`);
     expect((await createBatch(sql, { location: { code: "BOITE-07" }, name: "Classeur bleu" })).name).toBe("Classeur bleu");
+  });
+
+  it("is named in the language of the person who creates it, the way the account's country writes dates (#248)", async () => {
+    await createLocation(sql, { code: "BOITE-07" });
+    await setTestTimezone(sql, "UTC");
+    const at = new Date("2026-12-04T16:02:00Z");
+    const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, " ");
+    const name = async (locale: Parameters<typeof defaultBatchName>[1]) => plain(await defaultBatchName(sql, locale, at));
+    // Compte français : chaque langue à sa manière, sur 24 heures.
+    expect(await name(null)).toBe("Lot du 4 déc. 2026, 16:02");
+    expect(await name("fr")).toBe("Lot du 4 déc. 2026, 16:02");
+    expect(await name("en")).toBe("Batch of 4 Dec 2026, 16:02");
+    expect(await name("de")).toBe("Stapel vom 04.12.2026, 16:02");
+    expect(await name("ja")).toBe("2026/12/04 16:02 のバッチ");
+    // Compte américain : l'anglais s'y écrit à l'américaine.
+    await setTestMarket(sql, "US", "USD");
+    expect(await name("en")).toBe("Batch of Dec 4, 2026, 4:02 PM");
+    expect(await name("fr")).toBe("Lot du 4 déc. 2026, 16:02");
+    expect(plain((await createBatch(sql, { location: { code: "BOITE-07" }, locale: "en" })).name)).toMatch(/^Batch of [A-Z][a-z]{2} \d/);
   });
 
   it("is received in scan order once every card is decided, with photos attached", async () => {
