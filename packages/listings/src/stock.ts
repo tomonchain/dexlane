@@ -1,7 +1,7 @@
 import type { Db } from "@dexlane/db";
 import { listPhotos, type CardCondition, type PhotoRow } from "@dexlane/inventory";
 import { DomainError } from "@dexlane/shared";
-import { getListingSettings, listingBlockers, listingsOf, type ListingBlocker, type ListingState } from "./store";
+import { getListingSettings, listingBlockers, listingLanguage, listingsOf, type ListingBlocker, type ListingState } from "./store";
 import { buildListingText, suggestTitle, type ListingText } from "./template";
 
 /**
@@ -230,7 +230,7 @@ export async function stockSuggestions(sql: Db, offerId: string): Promise<StockS
   return {
     title: {
       current: detail.text.title,
-      suggested: suggestTitle({ ...detail, serieName: set?.serieName ?? null, officialCount: set?.officialCount ?? null }),
+      suggested: suggestTitle({ ...detail, serieName: set?.serieName ?? null, officialCount: set?.officialCount ?? null, textLanguage: await listingLanguage(sql) }),
       custom: detail.titleOverride !== null,
     },
     price: {

@@ -107,6 +107,17 @@ function RecomposeAll({ disabled }: { disabled: boolean }) {
   );
 }
 
+/** Nom d'une langue d'annonce, dans la langue de l'interface. */
+function listingLanguageName(language: NonNullable<ListingSettings["language"]>): string {
+  switch (language) {
+    case "fr": return t("français");
+    case "en": return t("anglais");
+    case "de": return t("allemand");
+    case "it": return t("italien");
+    case "es": return t("espagnol");
+  }
+}
+
 export function TemplateEditor({ settings, onSaved }: { settings: ListingSettings; onSaved: (s: ListingSettings) => void }) {
   const [title, setTitle] = useState(settings.titleTemplate);
   const [description, setDescription] = useState(settings.descriptionTemplate);
@@ -116,7 +127,16 @@ export function TemplateEditor({ settings, onSaved }: { settings: ListingSetting
   const titleRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
-  const preview = useMemo(() => buildListingText({ ...SAMPLE, currency: currency(), country: country() }, { titleTemplate: title, descriptionTemplate: description }), [title, description]);
+  // Des réglages relus du serveur (le site de vente a changé depuis) remplacent ce qui n'a pas été modifié ici.
+  const shown = useRef(settings);
+  useEffect(() => {
+    const before = shown.current;
+    shown.current = settings;
+    setTitle((v) => (v === before.titleTemplate ? settings.titleTemplate : v));
+    setDescription((v) => (v === before.descriptionTemplate ? settings.descriptionTemplate : v));
+  }, [settings]);
+
+  const preview = useMemo(() => buildListingText({ ...SAMPLE, currency: currency(), country: country() }, { titleTemplate: title, descriptionTemplate: description, language: settings.language }), [title, description, settings.language]);
   const dirty = title !== settings.titleTemplate || description !== settings.descriptionTemplate;
 
   /** Insère la variable à l'endroit du curseur, dans le champ qui avait le focus. */
@@ -150,6 +170,9 @@ export function TemplateEditor({ settings, onSaved }: { settings: ListingSetting
     <div className="grid items-start gap-5 lg:grid-cols-2">
       <Card>
         <CardContent className="grid gap-4">
+          <p className="text-sm text-muted-foreground" data-testid="listing-language">
+            {t("Tes annonces s'écrivent dans la langue de ton site de vente : {langue}. Le modèle proposé et les mots des variables (langue, finition) la suivent ; un modèle que tu modifies reste tel que tu l'écris.", { langue: listingLanguageName(settings.language ?? "fr") })}
+          </p>
           <Field label={t("Modèle de titre")} hint={t("{max} caractères au plus une fois rempli : au-delà, le titre est coupé au dernier mot.", { max: TITLE_MAX })}>
             <Input ref={titleRef} value={title} onChange={(e) => setTitle(e.target.value)} onFocus={() => (focused.current = "title")} spellCheck={false} />
           </Field>

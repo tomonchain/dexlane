@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_LISTING_SETTINGS, buildListingText, renderTemplate, truncateTitle, unknownVariables, validateListingSettings, variablesOf,
+  DEFAULT_LISTING_SETTINGS, LISTING_LANGUAGES, buildListingText, defaultTemplates, isDefaultTemplate, listingLanguageOf, lotWords, renderTemplate, truncateTitle, unknownVariables, validateListingSettings, variablesOf,
   type ListingSubject,
 } from "../src";
 
@@ -85,5 +85,55 @@ describe("validating listing settings", () => {
     expect(validateListingSettings({ ...d, photo: { ...d.photo, size: 200 } })).toMatch(/taille/);
     expect(validateListingSettings({ ...d, photo: { ...d.photo, background: { type: "color", color: "red" } } })).toMatch(/Couleur/);
     expect(validateListingSettings({ ...d, photo: { ...d.photo, background: { type: "image", photoId: "x" } } })).toBeNull();
+  });
+});
+
+describe("listing words by language (#223)", () => {
+  it("reads the language of a listing from the language of the sales site", () => {
+    expect(["fr-FR", "en-US", "en-GB", "de-DE", "it-IT", "es-ES"].map(listingLanguageOf)).toEqual(["fr", "en", "en", "de", "it", "es"]);
+    // Une langue sans textes (néerlandais, polonais) : l'anglais.
+    expect([listingLanguageOf("nl-NL"), listingLanguageOf(null), listingLanguageOf("")]).toEqual(["en", "en", "en"]);
+  });
+
+  it("has a template in each language, with the same variables, and French as before", () => {
+    expect(defaultTemplates("fr")).toEqual({ titleTemplate: DEFAULT_LISTING_SETTINGS.titleTemplate, descriptionTemplate: DEFAULT_LISTING_SETTINGS.descriptionTemplate });
+    expect(DEFAULT_LISTING_SETTINGS.titleTemplate).toBe("{nom} {numero} {serie} {variante} {langue} {etat} Carte Pokémon");
+    expect(DEFAULT_LISTING_SETTINGS.descriptionTemplate).toContain("État : {etat_nom} ({etat})");
+    const variables = (text: string) => [...text.matchAll(/\{([a-z_]+)\}/g)].map((m) => m[1]).join(",");
+    for (const language of LISTING_LANGUAGES) {
+      const templates = defaultTemplates(language);
+      expect(variables(templates.titleTemplate)).toBe(variables(DEFAULT_LISTING_SETTINGS.titleTemplate));
+      expect(variables(templates.descriptionTemplate)).toBe(variables(DEFAULT_LISTING_SETTINGS.descriptionTemplate));
+      expect(unknownVariables(templates.titleTemplate + templates.descriptionTemplate)).toEqual([]);
+      expect(isDefaultTemplate("titleTemplate", templates.titleTemplate)).toBe(true);
+      expect(isDefaultTemplate("descriptionTemplate", templates.descriptionTemplate)).toBe(true);
+    }
+    expect(new Set(LISTING_LANGUAGES.map((l) => defaultTemplates(l).descriptionTemplate)).size).toBe(LISTING_LANGUAGES.length);
+    expect(isDefaultTemplate("titleTemplate", "{nom} {etat}")).toBe(false);
+  });
+
+  it("writes the words of the variables in the language of the listing", () => {
+    const stamped = { ...charizard, stamp: "Staff", language: "ja" };
+    expect(variablesOf({ ...stamped, textLanguage: "en" })).toMatchObject({ variante: "Holo 1st Edition Staff stamp", langue: "JA", langue_nom: "Japanese", etat_nom: "Near Mint" });
+    expect(variablesOf({ ...stamped, textLanguage: "de" })).toMatchObject({ variante: "Holo 1. Edition Stempel Staff", langue_nom: "Japanisch" });
+    expect(variablesOf({ ...stamped, textLanguage: "it" })).toMatchObject({ variante: "Holo 1ª Edizione timbro Staff", langue_nom: "Giapponese" });
+    expect(variablesOf({ ...stamped, textLanguage: "es" })).toMatchObject({ variante: "Holo 1ª Edición sello Staff", langue_nom: "Japonés" });
+    expect(variablesOf(stamped)).toMatchObject({ variante: "Holo Édition 1 tampon Staff", langue_nom: "Japonais" });
+    expect(variablesOf({ ...charizard, finish: "reverse", edition: "", textLanguage: "en" }).variante).toBe("Reverse Holo");
+    expect(variablesOf({ ...charizard, language: "zh-tw", textLanguage: "en" }).langue_nom).toBe("Chinese");
+  });
+
+  it("builds a whole listing in English from the settings of an English site", () => {
+    const text = buildListingText(charizard, { ...defaultTemplates("en"), language: "en" });
+    expect(text.title).toBe("Dracaufeu 4/102 Set de Base Holo 1st Edition FR NM Pokémon Card");
+    expect(text.description.split("\n")).toEqual([
+      "Dracaufeu — Set de Base (4/102)", "", "Variant: Holo 1st Edition", "Rarity: Rare", "Language: French", "Condition: Near Mint (NM)", "",
+      "Authentic card, kept in a sleeve. Shipped with care in rigid protection.", "Reference: OF-BASE1-004-FR-H1-NM",
+    ]);
+    const graded = buildListingText({ ...charizard, grader: "PSA", grade: "10", certNumber: "12345678" }, { ...defaultTemplates("en"), language: "en" });
+    expect(graded.title).toContain("PSA 10");
+    expect(graded.description).toContain("Condition: Graded PSA 10, certificate no. 12345678");
+    expect(lotWords("en", 3)).toEqual({ heading: "Lot of 3 Pokémon cards:", reference: "Reference:" });
+    expect(lotWords("fr", 3)).toEqual({ heading: "Lot de 3 cartes Pokémon :", reference: "Référence :" });
   });
 });

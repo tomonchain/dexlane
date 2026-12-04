@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isCountry, isCurrency } from "@dexlane/shared";
 import { CARD_CONDITIONS, CARRIERS, SHIPPING_MODES, SUPPLY_USAGES, type LocationRef } from "@dexlane/inventory";
-import { EBAY_MARKETPLACE_IDS, type EbayMarketplaceId } from "@dexlane/listings";
+import { EBAY_MARKETPLACE_IDS, LISTING_LANGUAGES, type EbayMarketplaceId } from "@dexlane/listings";
 import { FEE_PRESETS } from "@dexlane/pricing";
 
 const cents = z.number().int().min(0).max(2_000_000_000);
@@ -202,6 +202,8 @@ export const photoId = z.uuid();
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 export const listingSettingsBody = z.strictObject({
+  // Renvoyée avec les réglages, déduite du site de vente : acceptée pour qu'ils se renvoient tels quels, jamais enregistrée (#223).
+  language: z.enum(LISTING_LANGUAGES).optional(),
   titleTemplate: z.string().max(300),
   descriptionTemplate: z.string().max(4000),
   photo: z.strictObject({

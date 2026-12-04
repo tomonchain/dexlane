@@ -40,21 +40,111 @@ export interface ListingSettings {
   promoPhotoId: string | null;
   /** Le visuel d'annonce (carte sur le fond choisi) est composé d'office dès qu'une photo arrive. */
   autoCompose: boolean;
+  /**
+   * Langue des textes, celle du site de vente du compte (#223). En lecture seule : elle se déduit du site, ne s'enregistre
+   * pas, et un modèle resté celui proposé la suit.
+   */
+  language?: ListingLanguage;
 }
 
+/**
+ * Langue des textes d'une annonce (#223) : celle du site où le compte vend (eBay.fr en français, eBay.com en anglais…),
+ * pas celle de l'interface du vendeur. Elle décide du modèle par défaut et des mots que les variables écrivent
+ * (langue de la carte, finition, gradation) ; les noms des variables, eux, ne changent pas.
+ */
+export const LISTING_LANGUAGES = ["fr", "en", "de", "it", "es"] as const;
+export type ListingLanguage = (typeof LISTING_LANGUAGES)[number];
+/** « en-US », « de-DE » → la langue d'annonce ; l'anglais pour une langue sans textes. */
+export const listingLanguageOf = (tag: string | null | undefined): ListingLanguage =>
+  LISTING_LANGUAGES.find((l) => l === tag?.slice(0, 2).toLowerCase()) ?? "en";
+
+interface ListingWords {
+  title: string;
+  /** Libellés des lignes de la description : variante, rareté, langue, état, puis la phrase de fin et la référence. */
+  variant: string; rarity: string; language: string; condition: string; closing: string; reference: string;
+  languages: Record<string, string>;
+  finishes: Record<string, string>;
+  firstEdition: string;
+  stamp: (stamp: string) => string;
+  graded: (grade: string, cert: string | null | undefined) => string;
+  lot: (count: number) => string;
+}
+
+const WORDS: Record<ListingLanguage, ListingWords> = {
+  fr: {
+    title: "Carte Pokémon", variant: "Variante :", rarity: "Rareté :", language: "Langue :", condition: "État :",
+    closing: "Carte authentique, conservée sous pochette. Envoi soigné sous protection rigide.", reference: "Référence :",
+    languages: { fr: "Français", en: "Anglais", de: "Allemand", it: "Italien", es: "Espagnol", pt: "Portugais", ja: "Japonais", ko: "Coréen", zh: "Chinois" },
+    finishes: { normal: "Normale", holo: "Holo", reverse: "Reverse" },
+    firstEdition: "Édition 1", stamp: (stamp) => `tampon ${stamp}`,
+    graded: (grade, cert) => `Gradée ${grade}${cert ? `, certificat n° ${cert}` : ""}`,
+    lot: (count) => `Lot de ${count} cartes Pokémon :`,
+  },
+  en: {
+    title: "Pokémon Card", variant: "Variant:", rarity: "Rarity:", language: "Language:", condition: "Condition:",
+    closing: "Authentic card, kept in a sleeve. Shipped with care in rigid protection.", reference: "Reference:",
+    languages: { fr: "French", en: "English", de: "German", it: "Italian", es: "Spanish", pt: "Portuguese", ja: "Japanese", ko: "Korean", zh: "Chinese" },
+    finishes: { normal: "Normal", holo: "Holo", reverse: "Reverse Holo" },
+    firstEdition: "1st Edition", stamp: (stamp) => `${stamp} stamp`,
+    graded: (grade, cert) => `Graded ${grade}${cert ? `, certificate no. ${cert}` : ""}`,
+    lot: (count) => `Lot of ${count} Pokémon cards:`,
+  },
+  de: {
+    title: "Pokémon Karte", variant: "Variante:", rarity: "Seltenheit:", language: "Sprache:", condition: "Zustand:",
+    closing: "Originalkarte, in einer Schutzhülle aufbewahrt. Sorgfältiger Versand mit festem Schutz.", reference: "Referenz:",
+    languages: { fr: "Französisch", en: "Englisch", de: "Deutsch", it: "Italienisch", es: "Spanisch", pt: "Portugiesisch", ja: "Japanisch", ko: "Koreanisch", zh: "Chinesisch" },
+    finishes: { normal: "Normal", holo: "Holo", reverse: "Reverse Holo" },
+    firstEdition: "1. Edition", stamp: (stamp) => `Stempel ${stamp}`,
+    graded: (grade, cert) => `Gegradet ${grade}${cert ? `, Zertifikat Nr. ${cert}` : ""}`,
+    lot: (count) => `Lot mit ${count} Pokémon-Karten:`,
+  },
+  it: {
+    title: "Carta Pokémon", variant: "Variante:", rarity: "Rarità:", language: "Lingua:", condition: "Condizione:",
+    closing: "Carta autentica, conservata in bustina protettiva. Spedizione accurata con protezione rigida.", reference: "Riferimento:",
+    languages: { fr: "Francese", en: "Inglese", de: "Tedesco", it: "Italiano", es: "Spagnolo", pt: "Portoghese", ja: "Giapponese", ko: "Coreano", zh: "Cinese" },
+    finishes: { normal: "Normale", holo: "Holo", reverse: "Reverse Holo" },
+    firstEdition: "1ª Edizione", stamp: (stamp) => `timbro ${stamp}`,
+    graded: (grade, cert) => `Gradata ${grade}${cert ? `, certificato n. ${cert}` : ""}`,
+    lot: (count) => `Lotto di ${count} carte Pokémon:`,
+  },
+  es: {
+    title: "Carta Pokémon", variant: "Variante:", rarity: "Rareza:", language: "Idioma:", condition: "Estado:",
+    closing: "Carta auténtica, conservada en funda. Envío cuidadoso con protección rígida.", reference: "Referencia:",
+    languages: { fr: "Francés", en: "Inglés", de: "Alemán", it: "Italiano", es: "Español", pt: "Portugués", ja: "Japonés", ko: "Coreano", zh: "Chino" },
+    finishes: { normal: "Normal", holo: "Holo", reverse: "Reverse Holo" },
+    firstEdition: "1ª Edición", stamp: (stamp) => `sello ${stamp}`,
+    graded: (grade, cert) => `Gradeada ${grade}${cert ? `, certificado n.º ${cert}` : ""}`,
+    lot: (count) => `Lote de ${count} cartas Pokémon:`,
+  },
+};
+
+/** Modèles de titre et de description proposés dans une langue. */
+export function defaultTemplates(language: ListingLanguage): Pick<ListingSettings, "titleTemplate" | "descriptionTemplate"> {
+  const w = WORDS[language];
+  return {
+    titleTemplate: `{nom} {numero} {serie} {variante} {langue} {etat} ${w.title}`,
+    descriptionTemplate: [
+      "{nom} — {serie} ({numero})",
+      "",
+      `${w.variant} {variante}`,
+      `${w.rarity} {rarete}`,
+      `${w.language} {langue_nom}`,
+      `${w.condition} {etat_nom} ({etat})`,
+      "",
+      w.closing,
+      `${w.reference} {sku}`,
+    ].join("\n"),
+  };
+}
+/** Un modèle resté celui proposé dans une langue, quelle qu'elle soit : il suit la langue du site, il n'a pas été écrit par le vendeur. */
+export const isDefaultTemplate = (kind: "titleTemplate" | "descriptionTemplate", template: string): boolean =>
+  LISTING_LANGUAGES.some((l) => defaultTemplates(l)[kind] === template);
+
+/** En-tête de la description d'un lot (« Lot de 3 cartes Pokémon : ») et libellé de sa référence, dans la langue de l'annonce. */
+export const lotWords = (language: ListingLanguage, count: number) => ({ heading: WORDS[language].lot(count), reference: WORDS[language].reference });
+
 export const DEFAULT_LISTING_SETTINGS: ListingSettings = {
-  titleTemplate: "{nom} {numero} {serie} {variante} {langue} {etat} Carte Pokémon",
-  descriptionTemplate: [
-    "{nom} — {serie} ({numero})",
-    "",
-    "Variante : {variante}",
-    "Rareté : {rarete}",
-    "Langue : {langue_nom}",
-    "État : {etat_nom} ({etat})",
-    "",
-    "Carte authentique, conservée sous pochette. Envoi soigné sous protection rigide.",
-    "Référence : {sku}",
-  ].join("\n"),
+  ...defaultTemplates("fr"),
   photo: {
     background: { type: "gradient", from: "#1e293b", to: "#0f172a", angle: 135 },
     size: 1600, marginPercent: 9, trimPercent: 0, roundCorners: true, shadow: true, caption: "",
@@ -85,10 +175,6 @@ export type VariableKey = (typeof VARIABLES)[number]["key"];
 const CONDITION_NAMES: Record<CardCondition, string> = {
   MT: "Mint", NM: "Near Mint", EX: "Excellent", GD: "Good", LP: "Light Played", PL: "Played", PO: "Poor",
 };
-const LANGUAGE_NAMES: Record<string, string> = {
-  fr: "Français", en: "Anglais", de: "Allemand", it: "Italien", es: "Espagnol", pt: "Portugais", ja: "Japonais",
-};
-const FINISH_NAMES: Record<string, string> = { normal: "Normale", holo: "Holo", reverse: "Reverse" };
 
 /** Ce qu'on sait d'une offre pour rédiger son annonce. */
 export interface ListingSubject {
@@ -110,6 +196,8 @@ export interface ListingSubject {
   /** Devise et pays du compte (#219) : le prix s'écrit dans cette devise, comme on l'écrit dans ce pays. Sans eux : euros, France. */
   currency?: string;
   country?: string;
+  /** Langue des textes de l'annonce (#223) : celle du site de vente. Sans elle : le français. */
+  textLanguage?: ListingLanguage;
   /** Carte gradée : société de gradation et note (« PSA », « 10 »). */
   grader?: string | null;
   grade?: string | null;
@@ -119,12 +207,13 @@ export interface ListingSubject {
 /** « PSA 10 » pour une carte gradée, vide sinon. */
 export const gradingLabel = (s: Pick<ListingSubject, "grader" | "grade">) => (s.grader ? [s.grader, s.grade].filter(Boolean).join(" ") : "");
 
-export function variantName(v: Pick<ListingSubject, "finish" | "edition" | "subtype" | "stamp">): string {
+export function variantName(v: Pick<ListingSubject, "finish" | "edition" | "subtype" | "stamp" | "textLanguage">): string {
+  const w = WORDS[v.textLanguage ?? "fr"];
   return [
-    FINISH_NAMES[v.finish] ?? (v.finish === "unknown" ? "" : v.finish),
-    v.edition === "1st" ? "Édition 1" : v.edition,
+    w.finishes[v.finish] ?? (v.finish === "unknown" ? "" : v.finish),
+    v.edition === "1st" ? w.firstEdition : v.edition,
     v.subtype,
-    v.stamp && `tampon ${v.stamp}`,
+    v.stamp && w.stamp(v.stamp),
   ].filter(Boolean).join(" ");
 }
 
@@ -146,7 +235,7 @@ export function variablesOf(s: ListingSubject): Record<VariableKey, string> {
     variante: variantName(s),
     rarete: s.rarity ?? "",
     langue: s.language.toUpperCase(),
-    langue_nom: LANGUAGE_NAMES[s.language] ?? s.language.toUpperCase(),
+    langue_nom: WORDS[s.textLanguage ?? "fr"].languages[s.language.slice(0, 2)] ?? s.language.toUpperCase(),
     etat: s.condition,
     etat_nom: CONDITION_NAMES[s.condition],
     prix: priceText(s),
@@ -200,10 +289,12 @@ export interface ListingText {
 
 export function buildListingText(
   subject: ListingSubject,
-  settings: Pick<ListingSettings, "titleTemplate" | "descriptionTemplate">,
+  settings: Pick<ListingSettings, "titleTemplate" | "descriptionTemplate" | "language">,
   /** Titre choisi pour cette offre (suggestion appliquée, titre d'un lot) : il remplace le modèle. */
   titleOverride?: string | null,
 ): ListingText {
+  // Les mots des variables suivent la langue des réglages, sauf si l'offre dit la sienne.
+  subject = { ...subject, textLanguage: subject.textLanguage ?? settings.language };
   const values = variablesOf(subject);
   const titleValues = { ...values };
   // Une carte gradée s'annonce par sa note (« PSA 10 ») : là où le modèle ne la place pas, elle prend la place de l'état,
@@ -211,7 +302,7 @@ export function buildListingText(
   if (values.gradation) {
     if (!settings.titleTemplate.includes("{gradation}")) titleValues.etat = titleValues.etat_nom = values.gradation;
     if (!settings.descriptionTemplate.includes("{gradation}")) {
-      values.etat_nom = `Gradée ${values.gradation}${subject.certNumber ? `, certificat n° ${subject.certNumber}` : ""}`;
+      values.etat_nom = WORDS[subject.textLanguage ?? "fr"].graded(values.gradation, subject.certNumber);
     }
   }
   const full = titleOverride?.trim() || renderTemplate(settings.titleTemplate, titleValues).replace(/\s*\n\s*/g, " ");
