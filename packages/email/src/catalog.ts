@@ -1,3 +1,4 @@
+import { colonOf } from "./layout";
 import { defineTemplate, type EmailTemplate, type Helpers } from "./template";
 
 /*
@@ -149,7 +150,7 @@ export const termsOrPriceChange = defineTemplate<{ kind: "terms" | "prices"; cha
     return {
       subject: v.kind === "prices" ? m.subjectPrices : m.subjectTerms,
       body: {
-        preheader: `${m.effective}${h.locale === "fr" ? " : " : ": "}${h.date(v.effectiveDate)}`,
+        preheader: `${m.effective}${colonOf(h.locale)}${h.date(v.effectiveDate)}`,
         details: [{ label: m.changes, value: v.changes }, { label: m.effective, value: h.date(v.effectiveDate) }],
         paragraphs: [m.rightToCancel],
       },

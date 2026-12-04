@@ -2118,7 +2118,7 @@ test("langue : l'interface passe en anglais depuis le compte, montants et dates 
 
   // Les autres langues (#225) : chacune a son dictionnaire, chargé à la demande ; le compte la garde.
   await page.goto("/account");
-  for (const [label, locale, heading, stock] of [["Deutsch", "de", "Konto", "Bestand"], ["Español", "es", "Cuenta", "Stock"], ["Italiano", "it", "Account", "Magazzino"]] as const) {
+  for (const [label, locale, heading, stock] of [["Deutsch", "de", "Konto", "Bestand"], ["Español", "es", "Cuenta", "Stock"], ["Italiano", "it", "Account", "Magazzino"], ["Português", "pt", "Conta", "Estoque"], ["日本語", "ja", "アカウント", "在庫"]] as const) {
     await page.getByTestId("locale-switch").selectOption({ label });
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", locale);

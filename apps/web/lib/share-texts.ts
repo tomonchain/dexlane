@@ -1,8 +1,14 @@
 import type { ShareCard, ShareMetric } from "@dexlane/insights/share";
 import { formatNumber } from "./format";
 import { formatAmount, formatAmounts, formatMinutes, levelLabel, periodName } from "./insights-format";
-import { t, tn } from "./i18n";
+import { t, tn, type Locale } from "./i18n";
 import type { ShareTexts } from "./share-image";
+
+/**
+ * La langue de l'image de partage pour une langue de l'interface. L'image se dessine avec Geist, qui n'a que
+ * l'alphabet latin : en attendant une police qui la couvre (#256), une langue d'une autre écriture y passe en anglais.
+ */
+export const shareImageLocale = (locale: Locale): Locale => (locale === "ja" ? "en" : locale);
 
 /** Les textes de l'image de partage dans la langue en cours (calculés d'un coup, avant le rendu). */
 export function shareTexts(card: ShareCard): ShareTexts {

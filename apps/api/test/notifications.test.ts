@@ -52,5 +52,8 @@ describe("notifications dans la langue de l'appareil (#225)", () => {
     expect(plain(ebayDealsMessage([deal], "de").body)).toBe("Mew-ex: 12,50 £ inkl. Versand, 20 % unter dem Verkaufspreis.");
     expect(testMessage("it").body).toBe("Le notifiche sono attive su questo dispositivo.");
     expect(testMessage("es").body).toBe("Las notificaciones están activadas en este dispositivo.");
+    expect(plain(digestMessage(digest, "pt")!.body)).toBe("2 novas vendas para preparar · Mew-ex está abaixo do seu preço-alvo (€ 1.234,50) · 1 anúncio não pôde ser publicado · 1 carta anunciada · 2 materiais de envio para repor");
+    // Le japonais n'accorde pas en nombre, et écrit l'euro devant le montant.
+    expect(plain(digestMessage(digest, "ja")!.body)).toBe("新しい注文 2 件の準備が必要です · Mew-ex が目標価格を下回りました（€1,234.50） · 1 件を出品できませんでした · 1 枚を出品しました · 梱包資材 2 種類の補充が必要です");
   });
 });
