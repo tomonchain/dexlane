@@ -1,6 +1,7 @@
-import { accountTimezone, withTx, type Db } from "@dexlane/db";
+import { accountMarket, accountTimezone, withTx, type Db } from "@dexlane/db";
 import { getInventorySummary, type InventorySummary } from "@dexlane/inventory";
-import { DomainError } from "@dexlane/shared";
+import { DomainError, defaultAmount } from "@dexlane/shared";
+import { priceReference, toAccountCurrency, type PriceSourceId } from "./reference";
 
 // ───────────────────────── Alertes de prix ─────────────────────────
 
@@ -16,7 +17,9 @@ export const DEFAULT_ALERT_SETTINGS: AlertSettings = { windowDays: 7, percent: 1
 
 export async function getAlertSettings(sql: Db): Promise<AlertSettings> {
   const [row] = await sql<{ settings: Partial<AlertSettings> }[]>`select settings from price_alert_settings`;
-  return { ...DEFAULT_ALERT_SETTINGS, ...row?.settings };
+  // Le seuil de départ (1 €) se lit à l'ordre de grandeur de la devise du compte (#220).
+  const minChangeCents = defaultAmount(DEFAULT_ALERT_SETTINGS.minChangeCents, (await accountMarket(sql)).currency);
+  return { ...DEFAULT_ALERT_SETTINGS, minChangeCents, ...row?.settings };
 }
 
 export async function saveAlertSettings(sql: Db, settings: AlertSettings): Promise<AlertSettings> {
@@ -70,18 +73,24 @@ export interface PriceMoves {
   latestQuoteAt: Date | null;
 }
 
-const QUOTE = "LISTED_TREND";
+/** La cote suivie dans le temps : la tendance des annonces chez Cardmarket, le prix du marché chez TCGplayer (#220). */
+const MOVE_QUOTE: Record<PriceSourceId, string> = { cardmarket: "LISTED_TREND", tcgplayer: "MARKET" };
 
 export function isAlert(move: Pick<PriceMove, "deltaCents" | "deltaPercent">, s: AlertSettings): boolean {
   return Math.abs(move.deltaPercent) >= s.percent && Math.abs(move.deltaCents) >= s.minChangeCents;
 }
 
 /**
- * Variations de cote (tendance Cardmarket) des cartes en stock, triées par enjeu : écart × exemplaires détenus.
- * Les alertes passent devant.
+ * Variations de cote des cartes en stock (tendance Cardmarket ou prix du marché TCGplayer, selon la source du compte,
+ * dans sa devise), triées par enjeu : écart × exemplaires détenus. Les alertes passent devant.
  */
 export async function listPriceMoves(sql: Db, opts: { limit?: number; alertsOnly?: boolean } = {}): Promise<PriceMoves> {
   const settings = await getAlertSettings(sql);
+  const reference = await priceReference(sql);
+  const QUOTE = MOVE_QUOTE[reference.source];
+  const CURRENCY = reference.sourceCurrency;
+  // Convertis au même taux, les deux relevés gardent leur écart en pourcentage ; sans taux connu, rien à comparer.
+  const convert = (cents: number) => toAccountCurrency(cents, reference, reference.currency);
   const rows = await sql<(Omit<PriceMove, "alert" | "series" | "deltaCents" | "deltaPercent"> & { ownedVariants: number; latestQuoteAt: Date | null })[]>`
     with owned as (
       select o.variant_id, sum(s.on_hand)::int as quantity, max(o.target_price_cents) as target_price_cents
@@ -91,12 +100,12 @@ export async function listPriceMoves(sql: Db, opts: { limit?: number; alertsOnly
     ), latest as (
       select distinct on (p.variant_id) p.variant_id, p.amount_cents, p.observed_at
         from price_snapshots p join owned using (variant_id)
-       where p.quote_type = ${QUOTE} and p.condition is null
+       where p.quote_type = ${QUOTE} and p.currency = ${CURRENCY} and p.condition is null
        order by p.variant_id, p.observed_at desc
     ), previous as (
       select distinct on (p.variant_id) p.variant_id, p.amount_cents, p.observed_at
         from price_snapshots p join latest l using (variant_id)
-       where p.quote_type = ${QUOTE} and p.condition is null and p.amount_cents > 0
+       where p.quote_type = ${QUOTE} and p.currency = ${CURRENCY} and p.condition is null and p.amount_cents > 0
          and p.observed_at <= l.observed_at - make_interval(days => ${settings.windowDays})
        order by p.variant_id, p.observed_at desc
     )
@@ -116,20 +125,21 @@ export async function listPriceMoves(sql: Db, opts: { limit?: number; alertsOnly
     : await sql<{ ownedVariants: number; latestQuoteAt: Date | null }[]>`
         select count(distinct o.variant_id)::int as owned_variants,
                (select max(p.observed_at) from price_snapshots p
-                 where p.quote_type = ${QUOTE} and p.variant_id in (select o2.variant_id from offers o2 join stock_items s2 on s2.offer_id = o2.id where s2.on_hand > 0 and s2.lifecycle <> 'ARCHIVED')) as latest_quote_at
+                 where p.quote_type = ${QUOTE} and p.currency = ${CURRENCY} and p.variant_id in (select o2.variant_id from offers o2 join stock_items s2 on s2.offer_id = o2.id where s2.on_hand > 0 and s2.lifecycle <> 'ARCHIVED')) as latest_quote_at
           from stock_items s join offers o on o.id = s.offer_id
          where s.lifecycle <> 'ARCHIVED' and s.on_hand > 0`;
   const [trackedRow] = await sql<{ tracked: number }[]>`
     select count(*)::int as tracked from (
       select p.variant_id from price_snapshots p
-       where p.quote_type = ${QUOTE} and p.condition is null
+       where p.quote_type = ${QUOTE} and p.currency = ${CURRENCY} and p.condition is null
          and p.variant_id in (select o.variant_id from offers o join stock_items s on s.offer_id = o.id where s.on_hand > 0 and s.lifecycle <> 'ARCHIVED')
        group by p.variant_id having count(*) >= 2) t`;
   const tracked = trackedRow?.tracked ?? 0;
 
-  const all = rows.map(({ ownedVariants: _o, latestQuoteAt: _l, ...r }) => {
+  const all = (reference.rate === null ? [] : rows).map(({ ownedVariants: _o, latestQuoteAt: _l, ...raw }) => {
+    const r = { ...raw, latestCents: convert(raw.latestCents), previousCents: convert(raw.previousCents) };
     const deltaCents = r.latestCents - r.previousCents;
-    const deltaPercent = Math.round((deltaCents / r.previousCents) * 1000) / 10;
+    const deltaPercent = r.previousCents > 0 ? Math.round((deltaCents / r.previousCents) * 1000) / 10 : 0;
     return { ...r, deltaCents, deltaPercent, alert: isAlert({ deltaCents, deltaPercent }, settings), series: [] as PriceMove["series"] };
   });
   const impact = (m: PriceMove) => Math.abs(m.deltaCents) * m.quantity;
@@ -139,10 +149,10 @@ export async function listPriceMoves(sql: Db, opts: { limit?: number; alertsOnly
   if (moves.length > 0) {
     const points = await sql<{ variantId: string; at: Date; cents: number }[]>`
       select variant_id, observed_at as at, amount_cents as cents from price_snapshots
-       where quote_type = ${QUOTE} and condition is null and variant_id in ${sql(moves.map((m) => m.variantId))}
+       where quote_type = ${QUOTE} and currency = ${CURRENCY} and condition is null and variant_id in ${sql(moves.map((m) => m.variantId))}
          and observed_at >= now() - interval '90 days'
        order by observed_at`;
-    for (const m of moves) m.series = points.filter((p) => p.variantId === m.variantId).map(({ at, cents }) => ({ at, cents }));
+    for (const m of moves) m.series = points.filter((p) => p.variantId === m.variantId).map(({ at, cents }) => ({ at, cents: convert(cents) }));
   }
   return {
     settings, moves, alerts: all.filter((m) => m.alert).length,
@@ -287,6 +297,7 @@ export interface SalesInsights {
   topCards: { catalogCardId: string; name: string; setName: string; cards: number; revenueCents: number; averageCents: number }[];
 }
 
+/** Tranches de prix des ventes ; bornes en centimes d'euro, mises à l'échelle de la devise du compte (`defaultAmount`). */
 export const PRICE_BANDS: { key: string; label: string; max: number }[] = [
   { key: "lt1", label: "Moins de 1 €", max: 100 },
   { key: "1-5", label: "1 à 5 €", max: 500 },
@@ -425,7 +436,9 @@ export async function salesInsights(sql: Db, opts: { days?: number } = {}): Prom
   const percent = (part: number, whole: number) => (whole === 0 ? 0 : Math.round((part / whole) * 1000) / 10);
   const stockBySet = new Map(stock.map((s) => [s.setId, s.cards]));
 
-  const band = (cents: number) => PRICE_BANDS.find((b) => cents < b.max)!;
+  // Les tranches sont pensées en euros : leurs bornes passent à l'échelle de la devise du compte (#220).
+  const { currency } = await accountMarket(sql);
+  const band = (cents: number) => PRICE_BANDS.find((b) => cents < defaultAmount(b.max, currency))!;
   const delay = (d: number) => DELAYS.find((b) => d < b.max)!;
   const conditions = slices(lines, (l) => [l.condition, CONDITION_LABEL[l.condition] ?? l.condition]);
   const channels = slices(lines, (l) => [l.channel, l.channel]);

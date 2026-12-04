@@ -182,7 +182,7 @@ describe("review queue and settings", () => {
     // L'historique complet remonte au premier relevé, que la période demandée l'atteigne ou non.
     expect(Math.round((Date.now() - month.since!.getTime()) / 86_400_000)).toBe(40);
     expect((await priceHistory(sql, v, 90)).series[0]!.points.map((p) => p.cents)).toEqual([900, 1100, 1200]);
-    expect(await priceHistory(sql, await variant(null), 90)).toEqual({ series: [], since: null });
+    expect(await priceHistory(sql, await variant(null), 90)).toEqual({ series: [], since: null, source: "cardmarket", rateDay: null });
     await expect(priceHistory(sql, "00000000-0000-4000-8000-000000000000", 90)).rejects.toMatchObject({ code: "VARIANT_NOT_FOUND" });
   });
 

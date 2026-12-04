@@ -1,3 +1,4 @@
+import { formatDay } from "./format";
 import { t } from "./i18n";
 import type { PricingSettings } from "./types";
 
@@ -28,8 +29,13 @@ export const reasonLabel = (code: string) => (REASON_LABEL[code] ? t(REASON_LABE
 
 export const QUOTE_LABEL: Record<string, string> = {
   SOLD_ESTIMATE: "Ventes réussies", SOLD_AVG_7D: "7 j", SOLD_AVG_30D: "30 j", SOLD_AVG_1D: "veille",
-  LISTED_TREND: "Tendance", LISTED_LOW: "Prix le plus bas",
+  LISTED_TREND: "Tendance", LISTED_LOW: "Prix le plus bas", MARKET: "Prix du marché",
 };
+/** Le nom de la source des cotes (#220). */
+export const sourceName = (source: string | null | undefined) => (source === "tcgplayer" ? "TCGplayer" : "Cardmarket");
+/** « Cardmarket » ou, pour une cote convertie dans la devise du compte, « Cardmarket, au taux du 3 déc. ». */
+export const sourceNote = (basis: { source?: string | null; rateDay?: string | null }) =>
+  basis.rateDay ? t("{source}, au taux du {date}", { source: sourceName(basis.source), date: formatDay(basis.rateDay) }) : sourceName(basis.source);
 /** Fiabilité d'une estimation d'après les ventes. */
 export const CONFIDENCE_LABEL: Record<"HIGH" | "MEDIUM" | "LOW", string> = {
   HIGH: "fiable", MEDIUM: "prix en mouvement", LOW: "peu de ventes",

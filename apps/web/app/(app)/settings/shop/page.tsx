@@ -7,15 +7,16 @@ import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { BackLink, Loading, Page, PageHeader } from "@/components/ui/misc";
-import { COUNTRIES, CURRENCIES, currencyOf } from "@dexlane/shared";
+import { COUNTRIES, CURRENCIES, currencyOf, defaultPriceSource } from "@dexlane/shared";
 import { Beta, BetaBadge } from "@/components/beta";
 import { syncDevice } from "@/components/i18n-provider";
 import { useAccount } from "@/components/plan";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
+import { formatDay, formatNumber } from "@/lib/format";
 import { intlLocale, t } from "@/lib/i18n";
 import { reviewMessage } from "@/lib/sales";
-import type { AccountMarket, AppSettings } from "@/lib/types";
+import type { AccountMarket, AppSettings, PriceSourceId } from "@/lib/types";
 
 type Form = Pick<AppSettings, "seller" | "slipPaper" | "reviewMessage">;
 const PAPERS: { value: AppSettings["slipPaper"]; label: string }[] = [
@@ -132,6 +133,9 @@ function MarketCard() {
   const [market, setMarket] = useState<AccountMarket | null>(null);
   const [country, setCountry] = useState("");
   const [money, setMoney] = useState("");
+  const [source, setSource] = useState<PriceSourceId>("cardmarket");
+  // La source suit le pays tant qu'elle n'a pas été choisie, ici ou avant.
+  const [sourceChosen, setSourceChosen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -139,6 +143,7 @@ function MarketCard() {
       setMarket(m);
       setCountry(m.country);
       setMoney(m.currency);
+      setSource(m.priceSource);
     }).catch((e: Error) => setError(e.message));
   }, []);
   if (!account || !market) return null;
@@ -146,17 +151,22 @@ function MarketCard() {
   const regions = new Intl.DisplayNames([intlLocale()], { type: "region" });
   const currencies = new Intl.DisplayNames([intlLocale()], { type: "currency" });
   const countries = COUNTRIES.map((code) => ({ code, name: regions.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name, intlLocale()));
-  const changed = country !== market.country || money !== market.currency;
+  const changed = country !== market.country || money !== market.currency || source !== market.priceSource;
 
   async function save() {
     setSaving(true);
     setError(null);
     try {
-      const saved = await api.saveMarket({ country, currency: money });
+      const saved = await api.saveMarket({ country, currency: money, ...(sourceChosen ? { priceSource: source } : {}) });
+      const otherSource = saved.priceSource !== market!.priceSource;
       setMarket(saved);
+      setSource(saved.priceSource);
+      setSourceChosen(false);
       toast.success(t("Pays et devise enregistrés"));
-      // L'appareil reprend le pays et la devise du compte : la page se recharge s'ils ont changé.
+      // L'appareil reprend le pays et la devise du compte : la page se recharge s'ils ont changé, ou si les écrans
+      // doivent nommer une autre source.
       await syncDevice();
+      if (otherSource) window.location.reload();
     } catch (e) {
       if (e instanceof ApiError && e.code === "CURRENCY_LOCKED") {
         // Un prix posé entre-temps : le pays reste à enregistrer seul, la devise revient à celle du compte.
@@ -174,14 +184,16 @@ function MarketCard() {
       <CardContent className="grid gap-4">
         <div className="grid gap-1">
           <CardTitle className="flex items-center gap-2">{t("Pays et devise")} <BetaBadge /></CardTitle>
-          <CardDescription>{t("Tes prix, tes coûts et tes ventes sont dans cette devise. Les cotes de référence restent celles de Cardmarket, en euros : elles ne sont pas encore converties.")}</CardDescription>
+          <CardDescription>{t("Tes prix, tes coûts et tes ventes sont dans cette devise. Les prix suggérés partent des cotes de la source choisie, converties dans ta devise au taux du jour.")}</CardDescription>
         </div>
         <Field label={t("Pays de la boutique")}>
           <Select value={country} disabled={!account.isOwner} data-testid="market-country"
             onChange={(e) => {
               setCountry(e.target.value);
-              // La devise du pays est proposée tant que celle du compte peut encore changer.
+              // La devise du pays est proposée tant que celle du compte peut encore changer, et sa source de cotes
+              // tant qu'aucune n'a été choisie.
               if (!market.currencyLocked) setMoney(currencyOf(e.target.value));
+              if (market.priceSourceByDefault && !sourceChosen) setSource(defaultPriceSource(e.target.value));
             }}>
             {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
           </Select>
@@ -191,6 +203,19 @@ function MarketCard() {
           : t("Elle ne se change plus une fois que le compte a des prix, des coûts ou des ventes.")}>
           <Select value={money} disabled={!account.isOwner || market.currencyLocked} onChange={(e) => setMoney(e.target.value)} data-testid="market-currency">
             {CURRENCIES.map((code) => <option key={code} value={code}>{`${code} · ${currencies.of(code) ?? code}`}</option>)}
+          </Select>
+        </Field>
+        <Field label={t("Cotes de référence")} hint={market.rate === null
+          ? t("Aucun taux de change connu pour l'instant : les prix suggérés attendent le prochain relevé.")
+          : market.rate !== 1 && market.rateDay
+            ? t("Converties au taux du {date} : 1 {from} = {rate} {to} (Banque centrale européenne).", {
+                date: formatDay(market.rateDay), from: market.priceSourceCurrency, rate: formatNumber(market.rate, { maximumSignificantDigits: 5 }), to: market.currency,
+              })
+            : t("Dans la devise du compte : aucune conversion.")}>
+          <Select value={source} disabled={!account.isOwner} data-testid="market-source"
+            onChange={(e) => { setSource(e.target.value as PriceSourceId); setSourceChosen(true); }}>
+            <option value="cardmarket">{t("Cardmarket (euros)")}</option>
+            <option value="tcgplayer">{t("TCGplayer (dollars)")}</option>
           </Select>
         </Field>
         {error && <Alert variant="destructive">{error}</Alert>}

@@ -14,10 +14,13 @@ export function assertCents(value: number, name = "amount"): Cents {
 export const DEFAULT_COUNTRY = "FR";
 export const DEFAULT_CURRENCY = "EUR";
 
-/** Devises qu'un compte peut choisir (ISO 4217) : celles des places de marché où se vendent des cartes. */
+/**
+ * Devises qu'un compte peut choisir (ISO 4217) : celles des places de marché où se vendent des cartes, dont la Banque
+ * centrale européenne publie le taux chaque jour (#220) et dont les montants tiennent dans un entier de la base.
+ */
 export const CURRENCIES = [
   "EUR", "USD", "GBP", "CAD", "AUD", "CHF", "JPY", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "RON", "NZD", "SGD", "HKD", "MXN", "BRL",
-  "KRW", "TWD", "THB", "PHP", "MYR", "IDR", "INR", "ZAR", "ILS", "AED", "TRY",
+  "KRW", "THB", "PHP", "MYR", "INR", "ZAR", "ILS", "TRY",
 ] as const;
 export type Currency = (typeof CURRENCIES)[number];
 export const isCurrency = (value: unknown): value is Currency => typeof value === "string" && (CURRENCIES as readonly string[]).includes(value);
@@ -38,10 +41,15 @@ const COUNTRY_CURRENCY: Record<string, Currency> = {
   ...Object.fromEntries(EURO_COUNTRIES.map((c) => [c, "EUR"])),
   US: "USD", PR: "USD", GU: "USD", VI: "USD", GB: "GBP", GG: "GBP", JE: "GBP", IM: "GBP", CA: "CAD", AU: "AUD", CH: "CHF", LI: "CHF", JP: "JPY",
   SE: "SEK", NO: "NOK", DK: "DKK", PL: "PLN", CZ: "CZK", HU: "HUF", RO: "RON", NZ: "NZD", SG: "SGD", HK: "HKD", MX: "MXN", BR: "BRL", KR: "KRW",
-  TW: "TWD", TH: "THB", PH: "PHP", MY: "MYR", ID: "IDR", IN: "INR", ZA: "ZAR", IL: "ILS", AE: "AED", TR: "TRY",
+  TH: "THB", PH: "PHP", MY: "MYR", IN: "INR", ZA: "ZAR", IL: "ILS", TR: "TRY",
 };
 /** La devise proposée pour un pays : la sienne si un compte peut la choisir, sinon le dollar. */
 export const currencyOf = (country: string): Currency => COUNTRY_CURRENCY[country] ?? "USD";
+
+/** Source des cotes d'un compte (#220) : Cardmarket publie en euros, TCGplayer en dollars. */
+export type PriceSourceId = "cardmarket" | "tcgplayer";
+/** La source proposée pour un pays : TCGplayer aux États-Unis, Cardmarket ailleurs. */
+export const defaultPriceSource = (country: string): PriceSourceId => (country === "US" ? "tcgplayer" : "cardmarket");
 
 const decimals = new Map<string, number>();
 /** Nombre de décimales d'une devise : 2 pour l'euro ou le dollar, 0 pour le yen. */
@@ -101,4 +109,25 @@ export function countryLocale(country: string): string {
   } catch {
     return "en-001";
   }
+}
+
+/**
+ * Montant converti d'une devise à l'autre, en unités mineures de chacune. `rate` : unités de `to` pour une unité de
+ * `from` (1 € = 1,0625 $ → 1.0625).
+ */
+export function convertAmount(cents: Cents, from: string, to: string, rate: number): Cents {
+  return Math.round(cents * rate * 10 ** (currencyDecimals(to) - currencyDecimals(from)));
+}
+
+/**
+ * Ordre de grandeur d'un euro dans une devise, en nombre rond : sert à proposer des seuils par défaut qui se lisent bien
+ * (« 1 € » devient « $1 », « ¥100 », « 10 kr »), pas à convertir un montant.
+ */
+const EURO_MAGNITUDE: Record<string, number> = {
+  JPY: 100, SEK: 10, NOK: 10, DKK: 10, PLN: 5, CZK: 25, HUF: 500, RON: 5, HKD: 10, MXN: 20, BRL: 5, KRW: 1000, THB: 40, PHP: 50, MYR: 5, INR: 100,
+  ZAR: 20, ILS: 5, TRY: 50,
+};
+/** Un seuil par défaut pensé en centimes d'euro, dans l'unité mineure d'une devise : 100 → 100 ($1), 100 (¥100), 1000 (10 kr). */
+export function defaultAmount(euroCents: Cents, currency: string): Cents {
+  return Math.round(euroCents * (EURO_MAGNITUDE[currency] ?? 1) * 10 ** (currencyDecimals(currency) - 2));
 }

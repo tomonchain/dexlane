@@ -85,7 +85,7 @@ export const SHELL: Record<string, string> = {
   "Ton nom de vendeur et tes coordonnées sont imprimés sur chaque bon de livraison et chaque reçu.": "Your seller name and contact details are printed on every packing slip and receipt.",
   "{label} : montant invalide.": "{label}: invalid amount.",
   "Tes envois et tes prix": "Your shipping and prices",
-  "Ce que te coûte un envoi entre dans la marge de chaque vente. Chaque carte reçoit ensuite un prix dès son entrée en stock, d'après les ventes réussies sur Cardmarket.": "What a shipment costs you counts in the margin of every sale. Each card then gets a price as soon as it enters stock, based on completed sales on Cardmarket.",
+  "Ce que te coûte un envoi entre dans la marge de chaque vente. Chaque carte reçoit ensuite un prix dès son entrée en stock, d'après les ventes réussies sur {source}.": "What a shipment costs you counts in the margin of every sale. Each card then gets a price as soon as it enters stock, based on completed sales on {source}.",
   "En euros.": "In euros.",
   "Laisse vide ce que tu n'utilises pas. Sleeves, top-loaders et enveloppes se règlent dans Réglages → Envois.": "Leave empty what you don't use. Sleeves, toploaders and envelopes are set in Settings → Shipping.",
   "Boutique": "Shop",

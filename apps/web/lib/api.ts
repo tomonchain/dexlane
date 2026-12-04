@@ -349,7 +349,7 @@ export const api = {
   account: () => request<AccountSummary>("GET", "/account"),
   /** Pays et devise du compte (#219), par son propriétaire. */
   market: () => request<AccountMarket>("GET", "/account/market"),
-  saveMarket: (input: { country?: string; currency?: string }) => request<AccountMarket>("PUT", "/account/market", { json: input }),
+  saveMarket: (input: { country?: string; currency?: string; priceSource?: "cardmarket" | "tcgplayer" | null }) => request<AccountMarket>("PUT", "/account/market", { json: input }),
   /** Photo de profil de l'utilisateur (#189) : image déjà recadrée et réduite (prepareAvatar). */
   setAvatar: (image: Blob) => request<{ avatar: string }>("PUT", "/account/avatar", { blob: image }),
   removeAvatar: () => request<{ avatar: null }>("DELETE", "/account/avatar"),

@@ -17,18 +17,23 @@ import { Field, Input } from "@/components/ui/input";
 import { EmptyState, Page, PageHeader, Spinner } from "@/components/ui/misc";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { ApiError, api } from "@/lib/api";
-import { dateFormat, formatDateTime, formatMoney, formatNumber, formatWholeMoney, moneyRange, parseMoney, variantLabel } from "@/lib/format";
+import { dateFormat, formatDateTime, formatMoney, formatNumber, formatWholeMoney, moneyRange, parseMoney, scaledAmount, variantLabel } from "@/lib/format";
 import { intlLocale, t, tn } from "@/lib/i18n";
 import { CATEGORY_LABEL, moneyInput, type Category } from "@/lib/pricing";
 import type { AlertSettings, Dashboard, PriceMove, PriceMoves, SalesInsights } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DashboardSkeleton, ListSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
+import { useAccount } from "@/components/plan";
 
 const CHANNEL_LABEL: Record<string, string> = { direct: "Vente directe", ebay: "eBay", cardtrader: "CardTrader" };
-/** Tranches de prix des ventes (clés de l'API), en unités mineures de la devise du compte. */
+/** Tranches de prix des ventes (clés de l'API) : bornes pensées en euros, lues à l'échelle de la devise du compte (#220). */
 const PRICE_BANDS: Record<string, [number | undefined, number | undefined]> = {
   lt1: [undefined, 100], "1-5": [100, 500], "5-10": [500, 1000], "10-20": [1000, 2000], "20-50": [2000, 5000], gte50: [5000, undefined],
+};
+const bandLabel = (band: { key: string; label: string }) => {
+  const bounds = PRICE_BANDS[band.key];
+  return bounds ? moneyRange(scaledAmount(bounds[0]), scaledAmount(bounds[1])) : t(band.label);
 };
 const signed = (cents: number) => `${cents > 0 ? "+" : "−"}${formatMoney(Math.abs(cents))}`;
 const percent = () => new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1, signDisplay: "always" });
@@ -92,7 +97,7 @@ function takeaways(d: SalesInsights): string[] {
   const out: string[] = [];
   const totals = d.totals;
   const band = [...d.byPriceBand].sort((a, b) => b.cards - a.cards)[0];
-  if (band && band.cards > 0) out.push(t("La tranche qui se vend le plus : {band}, {percent} % des cartes vendues.", { band: (PRICE_BANDS[band.key] ? moneyRange(...PRICE_BANDS[band.key]!) : t(band.label)).toLowerCase(), percent: share(band.cards, totals.cards) }));
+  if (band && band.cards > 0) out.push(t("La tranche qui se vend le plus : {band}, {percent} % des cartes vendues.", { band: bandLabel(band).toLowerCase(), percent: share(band.cards, totals.cards) }));
   const flowing = d.bySet.filter((x) => x.cards >= 3).sort((a, b) => b.sellThroughPercent - a.sellThroughPercent)[0];
   if (flowing) out.push(t("{set} s'écoule le mieux : {percent} % de ce que tu en avais est vendu.", { set: flowing.label, percent: Math.round(flowing.sellThroughPercent) }));
   if (totals.medianDaysToSell !== null) {
@@ -283,7 +288,7 @@ function SalesReport({ data }: { data: SalesInsights }) {
         </Panel>
         <Panel title={t("À quel prix ça part")} description={t("Cartes vendues par tranche de prix de vente.")}>
           <HorizontalBars format={(n) => formatNumber(n)}
-            data={data.byPriceBand.map((b) => ({ key: b.key, label: PRICE_BANDS[b.key] ? moneyRange(...PRICE_BANDS[b.key]!) : t(b.label), value: b.cards, note: b.cards > 0 ? formatMoney(b.revenueCents) : undefined }))} />
+            data={data.byPriceBand.map((b) => ({ key: b.key, label: bandLabel(b), value: b.cards, note: b.cards > 0 ? formatMoney(b.revenueCents) : undefined }))} />
         </Panel>
       </div>
 
@@ -354,6 +359,7 @@ function SalesReport({ data }: { data: SalesInsights }) {
 // ───────────────────────── Stock et cotes ─────────────────────────
 
 function StockView() {
+  const { account } = useAccount();
   const [dashboard, setDashboard] = useCachedState<Dashboard>("stats:dashboard");
   const [alertsOnly, setAlertsOnly] = useState(true);
   const [moves, setMoves] = useCachedState<PriceMoves>(`stats:moves:${alertsOnly}`, { keepPrevious: true });
@@ -437,7 +443,7 @@ function StockView() {
           <div className="grid gap-1">
             <h2 className="text-lg font-semibold tracking-tight">{t("Variations de prix")}</h2>
             <p className="text-sm text-muted-foreground">
-              {t("Cote tendance Cardmarket des cartes en stock")}{moves?.latestQuoteAt ? t(", dernier relevé le {date}", { date: formatDateTime(moves.latestQuoteAt) }) : ""}.
+              {account?.priceSource === "tcgplayer" ? t("Prix du marché TCGplayer des cartes en stock") : t("Cote tendance Cardmarket des cartes en stock")}{moves?.latestQuoteAt ? t(", dernier relevé le {date}", { date: formatDateTime(moves.latestQuoteAt) }) : ""}.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

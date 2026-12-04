@@ -17,9 +17,10 @@ import { EmptyState, PageHeader, Spinner } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { ApiError, api } from "@/lib/api";
-import { formatMoney, formatNumber, formatRoundMoney, moneySymbol, parseMoney, variantLabel } from "@/lib/format";
-import { intlLocale, t, tn } from "@/lib/i18n";
-import { CONFIDENCE_HINT, CONFIDENCE_LABEL, age, moneyInput } from "@/lib/pricing";
+import { parseAmount } from "@dexlane/shared";
+import { amountInput, formatIn, formatMoney, formatNumber, variantLabel } from "@/lib/format";
+import { t, tn } from "@/lib/i18n";
+import { CONFIDENCE_HINT, CONFIDENCE_LABEL, age, sourceNote } from "@/lib/pricing";
 import type { CatalogHit, Deal, DealList, EbayDeals, TopCard, WatchedCard } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCachedState } from "@/lib/cache";
@@ -28,9 +29,13 @@ type Tab = "WATCH" | "DEALS";
 type Card = WatchedCard["card"];
 type Prices = Pick<WatchedCard, "cardmarket" | "tcgplayer">;
 
-const dollars = () => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "USD" });
+/**
+ * Les Achats comparent des cotes Cardmarket, en euros (#220) : prix cible, cartes en hausse et bonnes affaires se lisent
+ * et se saisissent en euros, quelle que soit la devise du compte.
+ */
+const euros = (cents: number) => formatIn(cents, "EUR");
 /** Montant rond sans décimales nulles : « 10 € », « €10 ». */
-const roundEuros = formatRoundMoney;
+const roundEuros = (cents: number) => formatIn(cents, "EUR", { trailingZeroDisplay: "stripIfInteger" } as Intl.NumberFormatOptions);
 /** Les relevés quotidiens et les cartes en hausse ne portent que sur les cartes au-dessus de ce montant. */
 const TRACKED_FROM_CENTS = 1000;
 const DOT = { HIGH: "bg-success", MEDIUM: "bg-warning", LOW: "bg-muted-foreground/50" } as const;
@@ -84,13 +89,13 @@ function PlatformCells({ prices }: { prices: Prices }) {
         {cardmarket.sales ? (
           <span className="inline-flex items-center gap-1.5" title={t(CONFIDENCE_HINT[cardmarket.sales.confidence])}>
             <span className={cn("size-1.5 rounded-full", DOT[cardmarket.sales.confidence])} aria-hidden />
-            <span className="font-medium">{formatMoney(cardmarket.sales.cents)}</span>
+            <span className="font-medium">{euros(cardmarket.sales.cents)}</span>
             <span className="sr-only">({t(CONFIDENCE_LABEL[cardmarket.sales.confidence])})</span>
           </span>
-        ) : <span className="text-muted-foreground">{cardmarket.trendCents !== null ? `≈ ${formatMoney(cardmarket.trendCents)}` : "—"}</span>}
+        ) : <span className="text-muted-foreground">{cardmarket.trendCents !== null ? `≈ ${euros(cardmarket.trendCents)}` : "—"}</span>}
       </Cell>
-      <Cell label={t("Annonce dès")}>{cardmarket.lowCents !== null ? formatMoney(cardmarket.lowCents) : "—"}</Cell>
-      <Cell label="TCGplayer" className="hidden sm:grid">{tcgplayer ? dollars().format(tcgplayer.marketCents / 100) : "—"}</Cell>
+      <Cell label={t("Annonce dès")}>{cardmarket.lowCents !== null ? euros(cardmarket.lowCents) : "—"}</Cell>
+      <Cell label="TCGplayer" className="hidden sm:grid">{tcgplayer ? formatIn(tcgplayer.marketCents, "USD") : "—"}</Cell>
     </>
   );
 }
@@ -112,15 +117,15 @@ function InlineLinks({ card }: { card: Card }) {
 // ───────────────────────── Cartes suivies ─────────────────────────
 
 function TargetInput({ item, onSaved }: { item: WatchedCard; onSaved: () => void }) {
-  const [value, setValue] = useState(item.targetCents === null ? "" : moneyInput(item.targetCents));
-  const cents = value.trim() === "" ? null : parseMoney(value);
+  const [value, setValue] = useState(item.targetCents === null ? "" : amountInput(item.targetCents, "EUR"));
+  const cents = value.trim() === "" ? null : parseAmount(value, "EUR");
   const changed = cents !== item.targetCents && !(value.trim() !== "" && cents === null);
   async function save(e?: FormEvent) {
     e?.preventDefault();
     if (!changed || (cents !== null && cents <= 0)) return;
     try {
       await api.updateWatched(item.id, { targetCents: cents });
-      toast.success(cents === null ? t("Prix cible retiré") : t("Prix cible : {price}", { price: formatMoney(cents) }));
+      toast.success(cents === null ? t("Prix cible retiré") : t("Prix cible : {price}", { price: euros(cents) }));
       onSaved();
     } catch (err) {
       toast.error((err as Error).message);
@@ -141,7 +146,7 @@ function TargetInput({ item, onSaved }: { item: WatchedCard; onSaved: () => void
           aria-label={t("Prix cible pour {name}", { name: item.card.name })}
           className="tabular h-8 w-24 rounded-md border border-input bg-card pr-6 pl-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/15 aria-invalid:border-destructive"
         />
-        <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs text-muted-foreground">{moneySymbol()}</span>
+        <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs text-muted-foreground">€</span>
       </span>
     </form>
   );
@@ -300,7 +305,7 @@ function WatchModal({ onClose, onWatched }: { onClose: () => void; onWatched: ()
             ) : (
               <ul className="divide-y overflow-hidden rounded-lg border bg-card">
                 {top.map((c) => (
-                  <PickRow key={c.variantId} card={c.card} price={formatMoney(c.sales.cents)} trend={c.trendPercent}
+                  <PickRow key={c.variantId} card={c.card} price={euros(c.sales.cents)} trend={c.trendPercent}
                     watchedId={followed[c.variantId] ?? c.watchedId} onWatch={watch(c.variantId, c.card.name)} />
                 ))}
               </ul>
@@ -317,7 +322,7 @@ function WatchModal({ onClose, onWatched }: { onClose: () => void; onWatched: ()
                 key={h.variantId}
                 card={{ ...h, catalogCardId: h.catalogCardId }}
                 price={h.estimate
-                  ? <span title={h.estimate.variantAmbiguous ? t("Cote partagée avec une autre variante") : h.estimate.sales ? t("Ventes réussies Cardmarket") : t("Aucune vente récente : tendance des annonces")}>
+                  ? <span title={h.estimate.variantAmbiguous ? t("Cote partagée avec une autre variante") : h.estimate.sales ? t("Ventes réussies {source}", { source: sourceNote(h.estimate) }) : t("Aucune vente récente : tendance des annonces")}>
                       {h.estimate.sales && !h.estimate.variantAmbiguous ? "" : "≈ "}{formatMoney(h.estimate.cents)}
                     </span>
                   : <span className="text-muted-foreground">—</span>}
@@ -402,7 +407,7 @@ function DealRow({ deal, onWatched }: { deal: Deal; onWatched: () => void }) {
       <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
         <PlatformCells prices={deal} />
         <Cell label={t("Décote")}><span className="font-semibold text-success">−{t("{percent} %", { percent: deal.discountPercent })}</span></Cell>
-        <Cell label={t("Écart")}><span className="font-medium">{formatMoney(deal.gainCents)}</span></Cell>
+        <Cell label={t("Écart")}><span className="font-medium">{euros(deal.gainCents)}</span></Cell>
         <span className="flex items-center gap-1">
           {deal.watchedId
             ? <Badge variant="outline"><Star /> {t("Suivie")}</Badge>

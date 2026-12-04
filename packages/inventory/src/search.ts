@@ -47,7 +47,7 @@ export interface InventoryRow {
     suggestedPriceCents: number | null;
     priceSource: "NONE" | "AUTO" | "MANUAL";
     priceReasons: string[];
-    reference: { quoteType: string; amountCents: number; observedAt: string } | null;
+    reference: { quoteType: string; amountCents: number; observedAt: string; source: "cardmarket" | "tcgplayer"; rateDay: string | null } | null;
     /** Estimation d'après les ventes réussies ; null sans vente récente. */
     sales: { cents: number; confidence: "HIGH" | "MEDIUM" | "LOW"; sales: { quoteType: string; amountCents: number }[] } | null;
   } | null;
@@ -80,7 +80,7 @@ const select = (sql: Db) => sql`
            'priceSource', o.price_source, 'priceReasons', o.price_reasons,
            'reference', case when o.reference_price_cents is null then null else jsonb_build_object(
              'quoteType', o.reference_quote_type, 'amountCents', o.reference_price_cents,
-             'observedAt', o.reference_observed_at) end,
+             'observedAt', o.reference_observed_at, 'source', coalesce(o.reference_source, 'cardmarket'), 'rateDay', to_char(o.reference_rate_day, 'YYYY-MM-DD')) end,
            'sales', o.sales_estimate) end as offer,
          case when c.id is null then null else jsonb_build_object(
            'catalogCardId', c.id, 'variantId', v.id, 'name', c.name, 'setId', c.set_id,

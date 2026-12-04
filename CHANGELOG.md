@@ -24,11 +24,19 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ### Ajouté
 - Pays et devise du compte, en accès anticipé (« Autres devises ») : dans Réglages › Boutique et documents, le
-  propriétaire choisit le pays de sa boutique et la devise de ses montants (dollar, livre, yen… 30 devises). Prix,
+  propriétaire choisit le pays de sa boutique et la devise de ses montants (dollar, livre, yen… 27 devises). Prix,
   coûts, frais d'envoi, ventes directes, statistiques, e-mails et variable `{prix}` des annonces suivent, devises sans
   centimes comprises ; une commande eBay garde sa devise réelle. La devise ne change plus une fois que le compte a des
-  prix, des coûts ou des ventes, et un compte ne publie pas sur un site eBay d'une autre devise. Les cotes de référence
-  restent celles de Cardmarket, en euros, sans conversion. Un compte existant reste en France et en euros (#219).
+  prix, des coûts ou des ventes, et un compte ne publie pas sur un site eBay d'une autre devise. Un compte existant
+  reste en France et en euros (#219).
+- Prix de référence hors zone euro, avec le même accès anticipé : les prix suggérés d'un compte aux États-Unis partent
+  du prix du marché de TCGplayer, en dollars ; ailleurs, des cotes de Cardmarket converties dans la devise du compte au
+  taux du jour de la Banque centrale européenne. La source se choisit dans Réglages › Boutique et documents, et chaque
+  prix suggéré nomme la sienne avec la date du taux. Une carte que TCGplayer ne cote pas prend les ventes de
+  Cardmarket, converties. Les seuils de départ des règles de prix, les tranches de prix des statistiques et les
+  fourchettes du stock sont à l'échelle de la devise. Dans Achats, chaque cote reste dans sa devise (Cardmarket en
+  euros, TCGplayer en dollars, une annonce eBay dans celle de son site). L'installation lit une fois par jour le
+  fichier public des taux de la BCE (`www.ecb.europa.eu`). Rien ne change pour un compte en euros (#220).
 - Fuseau horaire du compte : les journées de la boutique se comptent dans le fuseau de son propriétaire, plus à l'heure
   de Paris. Mises en ligne planifiées (« aujourd'hui », « demain », le calendrier), activité par jour, jour de la
   semaine et mois des ventes, nom des lots de scan et dates affichées le suivent. Un nouveau compte prend le fuseau de

@@ -1,4 +1,4 @@
-import { currencyDecimals, currencySymbol, formatAmount, parseAmount, toMajor } from "@dexlane/shared";
+import { currencyDecimals, currencySymbol, defaultAmount, formatAmount, parseAmount, toMajor } from "@dexlane/shared";
 import { currency, intlLocale, t, timeZone } from "./i18n";
 import type { CandidateVariant, Movement, Position } from "./types";
 
@@ -17,6 +17,15 @@ export const moneySymbol = () => currencySymbol(currency(), intlLocale());
 export const inCurrency = (label: string) => `${label} (${moneySymbol()})`;
 /** Montant sans décimales quand il est rond : « 10 € », « 10,40 € », « $10 ». */
 export const formatRoundMoney = (cents: number) => formatMoney(cents, { trailingZeroDisplay: "stripIfInteger" } as Intl.NumberFormatOptions);
+/**
+ * Un seuil pensé en centimes d'euro, à l'échelle de la devise du compte (#220) : 100 se lit « 1 € », « 1 $ », « 100 ¥ »,
+ * « 10 kr ». Pour les fourchettes de prix proposées, pas pour convertir un montant.
+ */
+export function scaledAmount(euroCents: number): number;
+export function scaledAmount(euroCents: number | undefined): number | undefined;
+export function scaledAmount(euroCents: number | undefined): number | undefined {
+  return euroCents === undefined ? undefined : defaultAmount(euroCents, currency());
+}
 /** Libellé d'une fourchette de montants : « Moins de 1 € », « 1 € à 10 € », « 200 € et plus ». */
 export function moneyRange(min: number | undefined, max: number | undefined): string {
   if (!min) return t("Moins de {max}", { max: formatRoundMoney(max ?? 0) });
@@ -24,8 +33,10 @@ export function moneyRange(min: number | undefined, max: number | undefined): st
   return t("{min} à {max}", { min: formatRoundMoney(min), max: formatRoundMoney(max) });
 }
 /** Montant à mettre dans un champ de saisie : « 12,50 » en français, « 12.50 » en anglais, « 1250 » en yens. */
-export function moneyInput(cents: number): string {
-  const text = toMajor(cents, currency()).toFixed(currencyDecimals(currency()));
+export const moneyInput = (cents: number): string => amountInput(cents, currency());
+/** Le même, pour un montant dans une devise donnée (le prix cible d'une carte suivie, en euros). */
+export function amountInput(cents: number, code: string): string {
+  const text = toMajor(cents, code).toFixed(currencyDecimals(code));
   return intlLocale().startsWith("fr") ? text.replace(".", ",") : text;
 }
 /** Nombre entier ou décimal, dans le format de la langue de l'interface. */
@@ -93,6 +104,16 @@ export const formatDateTime = (iso: string) =>
 /** « 2026-11-18 » → « mer. 18 nov » (« Wed 18 Nov » en anglais) */
 export const dayLabel = (day: string) =>
   new Intl.DateTimeFormat(intlLocale(), { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${day}T12:00:00`)).replace(/\.$/, "");
+
+/** « 2026-12-03 » → « 3 déc. 2026 » (« 3 Dec 2026 »), pour un jour sans heure : le jour d'un taux de change. */
+export const formatDay = (day: string) =>
+  new Intl.DateTimeFormat(intlLocale(), { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${day}T12:00:00`));
+
+/**
+ * Montant d'une cote ou d'une annonce dans sa propre devise, quelle que soit celle du compte (#220) : Cardmarket en
+ * euros, TCGplayer en dollars, une annonce eBay dans la devise de son site.
+ */
+export const formatIn = (cents: number, currency: string, options?: Intl.NumberFormatOptions) => formatAmount(cents, currency, intlLocale(), options);
 
 /** Formateur de dates à la demande, dans la langue de l'interface (à créer au rendu, jamais au chargement du module). */
 export const dateFormat = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlLocale(), options);

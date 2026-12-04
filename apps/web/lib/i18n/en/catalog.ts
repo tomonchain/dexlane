@@ -230,8 +230,8 @@ export const CATALOG: Record<string, string> = {
   "{n} en stock": "{n} in stock",
   "n° {number}": "No. {number}",
   "(à confirmer)": "(to confirm)",
-  "Ventes réussies Cardmarket ({confidence})": "Cardmarket completed sales ({confidence})",
-  "Aucune vente récente : tendance des annonces Cardmarket": "No recent sales: Cardmarket listing trend",
+  "Ventes réussies {source} ({confidence})": "{source} completed sales ({confidence})",
+  "Aucune vente récente : tendance des annonces {source}": "No recent sales: {source} listing trend",
   "relevé du {date}": "price check from {date}",
   "partagé avec une autre variante": "shared with another variant",
   "Aucune variante connue": "No known variants",
@@ -254,8 +254,8 @@ export const CATALOG: Record<string, string> = {
   "Nom ou numéro de carte": "Card name or number",
   "Filtrer les cartes": "Filter cards",
   "En stock seulement": "In stock only",
-  "Prix estimés d'après les ventes réussies sur Cardmarket, toutes langues et tous états confondus ; « ≈ » quand rien ne s'est vendu récemment.":
-    "Prices estimated from completed sales on Cardmarket, across all languages and conditions; “≈” when nothing has sold recently.",
+  "Prix estimés d'après les ventes réussies sur {source}, toutes langues et tous états confondus ; « ≈ » quand rien ne s'est vendu récemment.":
+    "Prices estimated from completed sales on {source}, across all languages and conditions; “≈” when nothing has sold recently.",
   "Aucune carte ne correspond": "No matching cards",
 
   // Import du catalogue complet

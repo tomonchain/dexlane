@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import { api } from "@/lib/api";
 import { dateFormat, formatMoney, formatNumber, formatWholeMoney, isWholeMoney } from "@/lib/format";
 import { t, timeZone } from "@/lib/i18n";
+import { sourceNote } from "@/lib/pricing";
 import type { PriceHistory as History } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ChartSkeleton } from "./skeletons";
@@ -14,6 +15,7 @@ type QuoteType = History["series"][number]["quoteType"];
 const SERIES: Record<QuoteType, { label: string; color: string }> = {
   SOLD_AVG_7D: { label: "Ventes 7 j", color: "var(--chart-1)" },
   SOLD_AVG_30D: { label: "Ventes 30 j", color: "var(--chart-2)" },
+  MARKET: { label: "Prix du marché", color: "var(--chart-1)" },
   LISTED_LOW: { label: "Annonce la moins chère", color: "var(--chart-3)" },
   LISTED_TREND: { label: "Tendance des annonces", color: "var(--chart-4)" },
 };
@@ -41,7 +43,7 @@ function scaleOf(min: number, max: number): { low: number; high: number; ticks: 
 
 /**
  * Évolution des prix d'une carte : les ventes réussies (moyennes sur 7 et 30 jours) et l'annonce la moins chère, relevé après
- * relevé. Sans vente sur la période, la tendance des annonces prend leur place. Un seul axe, en euros.
+ * relevé. Sans vente sur la période, la tendance des annonces prend leur place. Un seul axe, dans la devise du compte.
  */
 /** `title` : l'intitulé au-dessus de la courbe ; null quand la section qui l'entoure le porte déjà. */
 export function PriceHistory({ variantId, className, title = t("Évolution du prix") }: { variantId: string; className?: string; title?: ReactNode }) {
@@ -80,7 +82,9 @@ export function PriceHistory({ variantId, className, title = t("Évolution du pr
     if (!history) return null;
     const has = (type: QuoteType) => history.series.some((s) => s.quoteType === type);
     // Les ventes d'abord ; la tendance des annonces seulement quand rien ne s'est vendu sur la période.
-    const kept: QuoteType[] = has("SOLD_AVG_7D") || has("SOLD_AVG_30D") ? ["SOLD_AVG_7D", "SOLD_AVG_30D", "LISTED_LOW"] : ["LISTED_TREND", "LISTED_LOW"];
+    // Chez TCGplayer, une seule série : son prix du marché (#220).
+    const kept: QuoteType[] = has("MARKET") ? ["MARKET"]
+      : has("SOLD_AVG_7D") || has("SOLD_AVG_30D") ? ["SOLD_AVG_7D", "SOLD_AVG_30D", "LISTED_LOW"] : ["LISTED_TREND", "LISTED_LOW"];
     const series = kept.flatMap((type) => {
       const found = history.series.find((s) => s.quoteType === type);
       return found ? [{ type, points: found.points.map((p) => ({ t: new Date(p.at).getTime(), cents: p.cents })) }] : [];
@@ -240,7 +244,7 @@ export function PriceHistory({ variantId, className, title = t("Évolution du pr
           <p className="text-xs text-muted-foreground">
             {model.times.length === 1
               ? t("Un seul relevé pour l'instant, le {date} : la courbe se dessine au fil des relevés quotidiens.", { date: longDay().format(model.times[0]) })
-              : t("{n} relevés Cardmarket, toutes langues et tous états confondus.", { n: formatNumber(model.times.length) }) + (shortHistory && since ? ` ${t("Suivi depuis le {date}.", { date: longDay().format(since) })}` : "")}
+              : t("{n} relevés {source}, toutes langues et tous états confondus.", { n: formatNumber(model.times.length), source: history ? sourceNote(history) : "" }) + (shortHistory && since ? ` ${t("Suivi depuis le {date}.", { date: longDay().format(since) })}` : "")}
           </p>
           <details className="text-xs">
             <summary className="cursor-pointer text-muted-foreground outline-none hover:text-foreground focus-visible:underline">{t("Tableau des valeurs")}</summary>

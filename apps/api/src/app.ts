@@ -16,6 +16,7 @@ import {
 import {
   scanEbayDeals, listEbayDeals, updateEbayWatch, claimNewDeals, EBAY_DEAL_FEATURE, BUYING_FEATURE, type DealSource,
   estimateVariants, findDeals, listWatched, platformPrices, trendingCards, unwatchCard, updateWatched, watchCard, getPricingSettings, saleCostCents, priceHistory, listOfferPricing, quoteVariant, refreshOfferPricing, refreshPricing, savePricingSettings, setOfferPrice, getAlertSettings, getDashboard, listPriceMoves, saveAlertSettings, salesInsights,
+  ecbRates, priceReference, refreshRates, type RatesSource,
 } from "@dexlane/pricing";
 import {
   MAX_IMAGE_BYTES, RecognitionError, assertSupportedImage, identifyCard, type CardImage, type CardRecognizer, type ImageMediaType, addItem, createBatch, findItem, getBatch, listBatches, listItems, receiveBatch, receiveReady, setItemBack, updateBatch, updateItem,
@@ -105,6 +106,8 @@ export interface AppDeps {
   dealSource?: ((marketplaceId: EbayMarketplaceId, categoryId: string) => DealSource) | null;
   /** Télémétrie anonyme (#131) : par défaut d'après l'environnement (`DEXLANE_TELEMETRY`, `DEXLANE_TELEMETRY_URL`). */
   telemetry?: { config?: TelemetryConfig; fetcher?: typeof fetch };
+  /** Taux de change du jour (#220) ; par défaut ceux de la Banque centrale européenne. Remplaçable dans les tests. */
+  rates?: RatesSource;
   /** Inscriptions ouvertes, ou sur invitation ; par défaut `DEXLANE_SIGNUP` (sur invitation sauf `open`). */
   signup?: SignupMode;
   /** L'heure de la tâche de la file des e-mails (plages d'envoi, plafond du jour) ; remplaçable dans les tests. */
@@ -470,9 +473,10 @@ export function createApp(deps: AppDeps) {
     return ctx.password.verify({ hash: credential.password, password });
   };
   const removePhoto = deps.photos ? (url: string) => deps.photos!.remove(url) : null;
+  const refreshExchangeRates = () => refreshRates(root, deps.rates ?? ecbRates());
   registerAccountRoutes(app, {
     root, sql, emails, baseUrl, supportEmail: () => process.env.SUPPORT_EMAIL?.trim() || null,
-    onError: deps.onError ?? console.error, verifyPassword, removePhoto,
+    onError: deps.onError ?? console.error, verifyPassword, removePhoto, refreshRates: refreshExchangeRates,
   });
   // Photo de profil de chaque utilisateur (avatars.ts, #189).
   registerAvatarRoutes(app, { root, photos: deps.photos ?? null, onError: deps.onError ?? console.error });
@@ -499,6 +503,12 @@ export function createApp(deps: AppDeps) {
 
   // Conservation : sessions et liens échus purgés chaque jour (retention.ts, #127).
   registerRetentionRoutes(app, { root });
+
+  // Taux de change (#220) : relevés chaque jour par la tâche quotidienne, pour toute l'installation, avant les prix.
+  app.post("/api/system/rates/refresh", async (c) => {
+    if (c.req.header("X-Dexlane-Browser") === "1") throw new HttpError(403, "SERVER_ONLY", "server only");
+    return c.json(await refreshExchangeRates());
+  });
 
   // Surveillance : passages des tâches planifiées, /health et /health/tasks (health.ts, #54).
   registerHealthRoutes(app, { root });
@@ -1103,7 +1113,9 @@ export function createApp(deps: AppDeps) {
 
   app.post("/api/prices/refresh", async (c) => {
     const refreshed = await refreshTrackedPrices(sql, catalogSource());
-    return c.json({ ...refreshed, repriced: refreshed.pricesInserted > 0 ? await refreshPricing(sql) : 0 });
+    // Des cotes converties bougent avec le taux du jour, même sans nouveau relevé (#220).
+    const converted = (await priceReference(sql)).rate !== 1;
+    return c.json({ ...refreshed, repriced: refreshed.pricesInserted > 0 || converted ? await refreshPricing(sql) : 0 });
   });
 
   // ───────────────────────── Canaux de vente ─────────────────────────

@@ -48,7 +48,7 @@ export interface StockRow {
   suggestedPriceCents: number | null;
   priceReasons: string[];
   /** Cote retenue pour le calcul, avec son type et sa date. */
-  reference: { quoteType: string; amountCents: number; observedAt: Date } | null;
+  reference: { quoteType: string; amountCents: number; observedAt: Date; source: "cardmarket" | "tcgplayer"; rateDay: string | null } | null;
   /** Estimation d'après les ventes réussies ; null sans vente récente. */
   sales: { cents: number; confidence: "HIGH" | "MEDIUM" | "LOW"; sales: { quoteType: string; amountCents: number }[] } | null;
   /** Photo de l'exemplaire (visuel d'annonce, sinon scan) ; null : seule l'image du catalogue existe. */
@@ -118,7 +118,7 @@ export async function listStock(sql: Db, query: StockQuery = {}): Promise<StockP
              s.on_hand, s.available, s.reserved, s.draft, s.locations, s.average_cost_cents, s.received_at,
              o.target_price_cents, o.floor_price_cents, o.suggested_price_cents, o.price_reasons,
              case when o.reference_price_cents is null then null else jsonb_build_object(
-               'quoteType', o.reference_quote_type, 'amountCents', o.reference_price_cents, 'observedAt', o.reference_observed_at) end as reference,
+               'quoteType', o.reference_quote_type, 'amountCents', o.reference_price_cents, 'observedAt', o.reference_observed_at, 'source', coalesce(o.reference_source, 'cardmarket'), 'rateDay', to_char(o.reference_rate_day, 'YYYY-MM-DD')) end as reference,
              o.sales_estimate as sales, o.grader, o.grade, o.cert_number, o.title_override,
              (select p.url from photos p where p.offer_id = o.id and p.kind in ('LISTING', 'SCAN_FRONT')
                order by (p.kind = 'LISTING') desc, p.created_at limit 1) as photo_url,

@@ -1,10 +1,17 @@
 import type { CardCondition } from "@dexlane/inventory";
+import { DEFAULT_CURRENCY, defaultAmount } from "@dexlane/shared";
+import type { PriceSourceId } from "./reference";
 
-export type QuoteType = "SOLD_AVG_7D" | "SOLD_AVG_30D" | "SOLD_AVG_1D" | "LISTED_TREND" | "LISTED_LOW";
-/** Moyennes des ventes réalisées rapportées par la source, sur 7 jours, 30 jours et la veille. */
-export const SALE_QUOTES = ["SOLD_AVG_7D", "SOLD_AVG_30D", "SOLD_AVG_1D"] as const;
+export type QuoteType = "SOLD_AVG_7D" | "SOLD_AVG_30D" | "SOLD_AVG_1D" | "MARKET" | "LISTED_TREND" | "LISTED_LOW";
+/**
+ * Ce que la source rapporte des ventes réalisées : chez Cardmarket, les moyennes sur 7 jours, 30 jours et la veille ;
+ * chez TCGplayer, son « prix du marché », calculé d'après ses ventes récentes (#220).
+ */
+export const SALE_QUOTES = ["SOLD_AVG_7D", "SOLD_AVG_30D", "SOLD_AVG_1D", "MARKET"] as const;
 export type SaleQuoteType = (typeof SALE_QUOTES)[number];
 export const QUOTE_TYPES: QuoteType[] = [...SALE_QUOTES, "LISTED_TREND", "LISTED_LOW"];
+/** Les cotes que Cardmarket publie, en euros. */
+export const CARDMARKET_QUOTES: QuoteType[] = ["SOLD_AVG_7D", "SOLD_AVG_30D", "SOLD_AVG_1D", "LISTED_TREND", "LISTED_LOW"];
 /** Ce qui fonde un prix estimé : l'estimation d'après les ventes réussies, ou à défaut une cote d'annonces. */
 export type ReferenceType = QuoteType | "SOLD_ESTIMATE";
 
@@ -88,6 +95,7 @@ export interface PricingSettings extends MarketplaceFees {
   roundStepCents: number;
 }
 
+/** Règles de départ d'un compte en euros ; `defaultSettings` les donne pour une autre devise. */
 export const DEFAULT_SETTINGS: PricingSettings = {
   strategy: "BALANCED",
   // Par prudence, les frais d'un professionnel : un prix trop bas coûte plus qu'un prix un peu haut.
@@ -106,12 +114,24 @@ export const DEFAULT_SETTINGS: PricingSettings = {
   roundStepCents: 100,
 };
 
+/** Les montants des règles de départ, à l'ordre de grandeur de la devise du compte (1 € → $1, ¥100, 10 kr) (#220). */
+const AMOUNT_SETTINGS = ["feePerSaleCents", "feePerListingCents", "bulkBelowCents", "lotBelowCents", "singleFromCents", "premiumFromCents", "minMarginCents", "roundFromCents", "roundStepCents"] as const;
+export function defaultSettings(currency: string): PricingSettings {
+  if (currency === DEFAULT_CURRENCY) return DEFAULT_SETTINGS;
+  const scaled = Object.fromEntries(AMOUNT_SETTINGS.map((key) => [key, Math.max(defaultAmount(DEFAULT_SETTINGS[key], currency), key === "roundStepCents" ? 1 : 0)]));
+  return { ...DEFAULT_SETTINGS, ...scaled };
+}
+
 export interface Quote {
   quoteType: QuoteType;
+  /** Dans la devise du compte : la cote de la source, convertie s'il le faut. */
   amountCents: number;
   observedAt: Date;
   /** La source ne distingue pas cette variante d'une autre (même produit, même prix). */
   variantAmbiguous: boolean;
+  /** D'où vient la cote (Cardmarket quand rien n'est dit) et, si elle a été convertie, le jour du taux (#220). */
+  source?: PriceSourceId;
+  rateDay?: string | null;
 }
 
 export interface PricingInput {
@@ -128,9 +148,12 @@ export interface PricingInput {
   saleCostCents?: number;
 }
 
-export interface Reference extends Omit<Quote, "quoteType"> {
+export interface Reference extends Omit<Quote, "quoteType" | "source" | "rateDay"> {
   quoteType: ReferenceType;
   ageDays: number;
+  source: PriceSourceId;
+  /** Jour du taux de change quand la cote a été convertie dans la devise du compte ; null sinon. */
+  rateDay: string | null;
 }
 
 /**
@@ -256,12 +279,13 @@ export function salesEstimate(quotes: Quote[]): SalesEstimate | null {
     return found ? [{ quoteType, amountCents: found.amountCents }] : [];
   });
   const amount = (type: SaleQuoteType) => sales.find((s) => s.quoteType === type)?.amountCents ?? null;
-  const [week, month, day] = [amount("SOLD_AVG_7D"), amount("SOLD_AVG_30D"), amount("SOLD_AVG_1D")];
+  const [week, month, day, market] = [amount("SOLD_AVG_7D"), amount("SOLD_AVG_30D"), amount("SOLD_AVG_1D"), amount("MARKET")];
   if (week !== null && month !== null) {
     const cents = Math.round(Math.min(Math.max((week + month) / 2, month * (1 - WEEK_SWAY)), month * (1 + WEEK_SWAY)));
     return { cents, confidence: Math.abs(week - month) <= STABLE_GAP * Math.max(week, month) ? "HIGH" : "MEDIUM", sales };
   }
-  const only = month ?? week ?? day;
+  // Le prix du marché de TCGplayer résume déjà ses ventes récentes : un seul chiffre, pris tel quel.
+  const only = month ?? week ?? market ?? day;
   return only === null ? null : { cents: only, confidence: "LOW", sales };
 }
 
@@ -312,6 +336,8 @@ export function pickReference(quotes: Quote[], now: Date): Reference | null {
     amountCents: estimate ? estimate.cents : used[0]!.amountCents,
     observedAt,
     variantAmbiguous: used.some((q) => q.variantAmbiguous),
+    source: used[0]!.source ?? "cardmarket",
+    rateDay: used[0]!.rateDay ?? null,
     ageDays: Math.max(0, Math.floor((now.getTime() - observedAt.getTime()) / DAY_MS)),
   };
 }

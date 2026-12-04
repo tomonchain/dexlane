@@ -1386,9 +1386,15 @@ test.describe("navigateur à New York", () => {
   });
 });
 
-test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-Unis et au dollar, saisit et lit ses montants en dollars ; la devise se fige au premier prix", async ({ page }) => {
+test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-Unis et au dollar, saisit et lit ses montants en dollars d'après TCGplayer ; la devise se fige au premier prix", async ({ page }) => {
   const account = async () => (await (await page.request.get("/api/account")).json()) as { accountId: string; country: string; currency: string };
   const cookie = async (name: string) => (await page.context().cookies()).find((c) => c.name === name)?.value ?? "";
+  // Un pays, une devise ou une source qui change recharge la page : on attend qu'elle le soit avant d'aller ailleurs.
+  const saveMarket = async () => {
+    const reloaded = page.waitForEvent("load");
+    await page.getByTestId("market-save").click();
+    await reloaded;
+  };
   // Un compte neuf : la devise ne se choisit qu'avant le premier prix, le premier coût ou la première vente.
   const email = `dollars-${Date.now()}@example.com`;
   await page.goto("/signup");
@@ -1415,10 +1421,13 @@ test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-
   await expect(page.getByTestId("market-currency")).toHaveValue("EUR");
   await page.getByTestId("market-country").selectOption("US");
   await expect(page.getByTestId("market-currency")).toHaveValue("USD");
-  await page.getByTestId("market-save").click();
+  await saveMarket();
   await expect.poll(() => cookie("dexlane-currency")).toBe("USD");
   await expect.poll(() => cookie("dexlane-country")).toBe("US");
   expect(await account()).toMatchObject({ country: "US", currency: "USD" });
+  // Aux États-Unis, les cotes de référence sont celles de TCGplayer, déjà en dollars (#220).
+  await expect(page.getByTestId("market-source")).toHaveValue("tcgplayer");
+  await expect(page.getByTestId("market-card")).toContainText("Dans la devise du compte : aucune conversion.");
 
   // Les frais d'envoi se saisissent en dollars.
   await page.goto("/settings/shipping");
@@ -1431,9 +1440,14 @@ test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-
   const received = (await (await page.request.post("/api/inventory/receive", {
     data: { variantId: candidates[0]!.variants[0]!.id, condition: "NM", quantity: 2, locationCode: "BOX-USD", unitCostCents: 150 },
     headers: { "Idempotency-Key": `e2e-dollars-${Date.now()}` },
-  })).json()) as { offer: { id: string; offerSku: string } };
+  })).json()) as { offer: { id: string; offerSku: string }; stockItem: { unitSku: string } };
   // Le coût de la carte fige déjà la devise.
   expect(((await (await page.request.get("/api/account/market")).json()) as { currencyLocked: boolean }).currencyLocked).toBe(true);
+  // Son prix suggéré part du prix du marché de TCGplayer, sans conversion.
+  await page.goto(`/inventory/${received.stockItem.unitSku}`);
+  await expect(page.getByTestId("sales-basis")).toContainText("TCGplayer");
+  await expect(page.getByTestId("sales-basis")).not.toContainText("au taux du");
+  await expect(page.locator("main")).not.toContainText("€");
   expect((await page.request.post(`/api/pricing/offers/${received.offer.id}/price`, {
     data: { targetPriceCents: 1250 }, headers: { "Idempotency-Key": `e2e-dollars-prix-${Date.now()}` },
   })).ok()).toBe(true);
@@ -1460,9 +1474,22 @@ test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-
   expect((await page.request.put("/api/account/market", { data: { currency: "EUR" } })).status()).toBe(409);
   await page.getByTestId("market-country").selectOption("CA");
   await expect(page.getByTestId("market-currency")).toHaveValue("USD");
-  await page.getByTestId("market-save").click();
+  await saveMarket();
   await expect.poll(() => cookie("dexlane-country")).toBe("CA");
   expect(await account()).toMatchObject({ country: "CA", currency: "USD" });
+
+  // Hors des États-Unis, la source du pays est Cardmarket : ses cotes en euros se lisent en dollars, au taux relevé.
+  await expect(page.getByTestId("market-source")).toHaveValue("cardmarket");
+  await expect(page.getByTestId("market-card")).toContainText("Converties au taux du 3 déc. 2026 : 1 EUR = 1,25 USD (Banque centrale européenne).");
+  await page.goto(`/inventory/${received.stockItem.unitSku}`);
+  await expect(page.getByTestId("sales-basis")).toContainText("Cardmarket, au taux du 3 déc. 2026");
+  // Le vendeur peut revenir à TCGplayer sans changer de pays.
+  await page.goto("/settings/shop");
+  await page.getByTestId("market-source").selectOption("tcgplayer");
+  await saveMarket();
+  await expect(page.getByTestId("market-card")).toContainText("Dans la devise du compte : aucune conversion.");
+  await page.goto(`/inventory/${received.stockItem.unitSku}`);
+  await expect(page.getByTestId("sales-basis")).toContainText("TCGplayer");
 });
 
 test("invitation : sans compte, la connexion propose d'en créer un, et la vérification de l'adresse ramène à l'invitation", async ({ page }) => {

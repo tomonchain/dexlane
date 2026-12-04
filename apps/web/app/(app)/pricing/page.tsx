@@ -22,6 +22,7 @@ import { CONDITIONS, type OfferPricing, type PricingSettings } from "@/lib/types
 import { ListSkeleton } from "@/components/skeletons";
 import { SaveBar } from "@/components/ui/action-bar";
 import { useCachedState } from "@/lib/cache";
+import { useAccount } from "@/components/plan";
 
 const PAGE_SIZE = 25;
 type Tab = "REVIEW" | "ALL" | "RULES";
@@ -310,6 +311,7 @@ const rulesForm = (settings: PricingSettings) => ({
 });
 
 function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: PricingSettings) => void }) {
+  const { account } = useAccount();
   const initial = rulesForm(settings);
   const [strategy, setStrategy] = useState(initial.strategy);
   const [fees, setFees] = useState(initial.fees);
@@ -429,7 +431,9 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
         <CardContent className="grid gap-4">
           <div className="grid gap-1">
             <CardTitle>{t("Ventes réussies")}</CardTitle>
-            <CardDescription>{t("Le prix part des ventes réalisées sur Cardmarket : celles du mois donnent la base, celles de la semaine la direction. Sans vente récente, la tendance des annonces sert de repère.")}</CardDescription>
+            <CardDescription>{account?.priceSource === "tcgplayer"
+              ? t("Le prix part du prix du marché de TCGplayer, que la plateforme calcule d'après ses ventes récentes. Une carte que TCGplayer ne cote pas prend les ventes de Cardmarket, converties.")
+              : t("Le prix part des ventes réalisées sur Cardmarket : celles du mois donnent la base, celles de la semaine la direction. Sans vente récente, la tendance des annonces sert de repère.")}</CardDescription>
           </div>
           {number("maxAgeDays", t("Ancienneté maximale (jours)"), t("Au-delà, le relevé est jugé périmé et l'offre part en revue."))}
           <div className="grid gap-2">
