@@ -23,6 +23,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Ajouter une carte : le verso se photographie après le recto, sur l'écran de confirmation. Il est mis à plat et
+  recadré comme le recto (cadrage ajustable à la main), puis rattaché à la position avec lui. Réglage de session
+  « Demander le verso » : la validation le rappelle tant qu'il manque, « Sans verso » passe outre pour une carte (#215).
 - Ajouter une carte : « Ajuster le cadrage » sur l'écran de confirmation rouvre la photo d'origine avec quatre poignées
   à poser sur les coins de la carte et une loupe sous le doigt ; proposé aussi quand la carte n'a pas été repérée (#214).
 

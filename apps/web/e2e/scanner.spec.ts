@@ -227,6 +227,61 @@ test("photo lisible : la carte entre en stock et se retrouve dans l'inventaire",
   await expect(page.getByText(sku)).toBeVisible();
 });
 
+test("verso : photographié après le recto, il suit la carte en stock ; la session peut le demander pour chaque carte", async ({ page }) => {
+  await login(page);
+  await page.goto("/add");
+  await chooseLocation(page, "BOX-VERSO");
+  await page.getByRole("switch", { name: "Demander le verso" }).click();
+
+  const uploads: string[] = [];
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (url.pathname === "/api/photos" && response.request().method() === "POST") uploads.push(url.searchParams.get("kind") ?? "");
+  });
+  await takePhoto(page, CLEAR);
+  await expect(page.getByText("Identification sûre.")).toBeVisible();
+  await page.getByRole("radio", { name: "Near Mint" }).click();
+  // La session demande le verso : tant qu'il manque, la validation y ramène.
+  await expect(confirm(page)).toHaveText("Reste : le verso");
+
+  const back = page.getByTestId("back-photo");
+  await page.getByTestId("back-input").setInputFiles({ name: "verso.png", mimeType: "image/png", buffer: png(30) });
+  await expect(back.getByText("Verso enregistré : il suivra la carte en stock.")).toBeVisible();
+  await expect(back.getByRole("img", { name: "Photo du verso" })).toBeVisible();
+  expect(uploads).toContain("SCAN_BACK");
+  await expect(confirm(page)).toHaveText("Entrer en stock");
+
+  // Verso retiré : la photo déposée est supprimée et la validation l'attend de nouveau ; repris, il compte.
+  const removed = page.waitForResponse((r) => r.request().method() === "DELETE" && new URL(r.url()).pathname.startsWith("/api/photos/"));
+  await back.getByRole("button", { name: "Retirer la photo du verso" }).click();
+  expect((await removed).ok()).toBe(true);
+  await expect(confirm(page)).toHaveText("Reste : le verso");
+  await page.getByTestId("back-input").setInputFiles({ name: "verso.png", mimeType: "image/png", buffer: png(31) });
+  await expect(back.getByText("Verso enregistré : il suivra la carte en stock.")).toBeVisible();
+
+  await confirm(page).click();
+  await expect(page.getByText("Entrée en stock enregistrée.")).toBeVisible();
+  const sku = await page.getByTestId("unit-sku").innerText();
+
+  // Carte suivante, sans verso cette fois : « Sans verso » lève le rappel pour cette carte seulement.
+  await page.getByRole("button", { name: "Photographier la suivante" }).click();
+  await takePhoto(page, CLEAR);
+  await expect(page.getByText("Identification sûre.")).toBeVisible();
+  await expect(page.getByTestId("back-photo").getByRole("img")).toHaveCount(0);
+  await page.getByRole("radio", { name: "Near Mint" }).click();
+  await expect(confirm(page)).toHaveText("Reste : le verso");
+  await page.getByTestId("back-photo").getByRole("button", { name: "Sans verso" }).click();
+  await expect(confirm(page)).toHaveText("Entrer en stock");
+  await confirm(page).click();
+  await expect(page.getByText("Entrée en stock enregistrée.")).toBeVisible();
+
+  // La première position porte ses deux faces, la seconde le recto seul.
+  await page.goto(`/inventory/${sku}`);
+  const photos = page.getByTestId("position-photos");
+  await expect(photos.getByRole("img", { name: "Recto" })).toHaveCount(1);
+  await expect(photos.getByRole("img", { name: "Verso" })).toHaveCount(1);
+});
+
 test("lecture incertaine : rien n'est présélectionné, le brouillon se valide depuis la fiche", async ({ page }) => {
   await login(page);
   await page.goto("/add");

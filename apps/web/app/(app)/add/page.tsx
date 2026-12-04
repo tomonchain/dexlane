@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Camera, Check, ChevronRight, Copy, Crop, Images, Layers, RotateCcw, ScanLine, Search } from "lucide-react";
+import { ArrowRight, Camera, Check, ChevronRight, Copy, Crop, Images, Layers, RotateCcw, ScanLine, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
@@ -103,7 +103,15 @@ function Scanner() {
   /** Cadrage refait à la main : « manual » sur la photo (`data-crop-source`), et la photo redéposée remplace celle du scan. */
   const [manualPhotoId, setManualPhotoId] = useState<string | null>(null);
   const [manualCrop, setManualCrop] = useState(false);
-  const [adjusting, setAdjusting] = useState(false);
+  const [adjusting, setAdjusting] = useState<"front" | "back" | null>(null);
+  /**
+   * Verso de la carte (#215) : photographié après le recto, mis à plat comme lui et déposé aussitôt ; il est rattaché
+   * à la position avec le recto. `skipped` : carte validée sans verso alors que la session le demande.
+   */
+  const [back, setBack] = useState<{ file: File; url: string; corners: Quad | null; photoId: string | null; busy: boolean } | null>(null);
+  const [backSkipped, setBackSkipped] = useState(false);
+  const backRef = useRef<HTMLInputElement>(null);
+  const backTurn = useRef(0);
   const [scan, setScan] = useState<ScanResult | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
@@ -157,6 +165,7 @@ function Scanner() {
   const gaps = ([
     !card && { label: t("la carte"), step: "etape-carte" },
     card && !variant && { label: t("la variante"), step: "etape-variante" },
+    session.askBack && !!photoUrl && !back && !backSkipped && { label: t("le verso"), step: "etape-carte" },
     !condition && { label: t("l'état"), step: "etape-etat" },
     !session.locationCode && { label: t("l'emplacement"), step: "etape-rangement" },
     !bulkId && costCents === null && { label: t("un coût valide"), step: "etape-rangement" },
@@ -201,8 +210,48 @@ function Scanner() {
     setCorners(null);
     setManualPhotoId(null);
     setManualCrop(false);
-    setAdjusting(false);
+    setAdjusting(null);
     keyring.current.reset();
+  }
+
+  /** Oublie le verso ; `remove` retire aussi la photo déjà déposée (carte abandonnée, verso retiré). */
+  function dropBack(remove: boolean) {
+    backTurn.current += 1; // un envoi encore en cours n'a plus cours
+    if (back?.photoId && remove) void api.deletePhoto(back.photoId).catch(() => undefined);
+    if (back) URL.revokeObjectURL(back.url);
+    setBack(null);
+    setBackSkipped(false);
+  }
+
+  /** Photo du verso : mise à plat et recadrée comme le recto, puis déposée. Elle remplace le verso précédent. */
+  async function onBackPhoto(file: File) {
+    dropBack(true);
+    const turn = backTurn.current;
+    const raw = URL.createObjectURL(file);
+    setBack({ file, url: raw, corners: null, photoId: null, busy: true });
+    try {
+      const scanned = await scanCardPhoto(file);
+      const stored = await api.uploadPhoto(await prepareImage(scanned.blob), "SCAN_BACK");
+      // Une autre photo du verso, ou l'abandon de la carte, est arrivé pendant l'envoi : ce verso-ci ne sert plus.
+      if (backTurn.current !== turn) return void api.deletePhoto(stored.id).catch(() => undefined);
+      if (scanned.cropped) URL.revokeObjectURL(raw);
+      setBack({ file, url: scanned.cropped ? URL.createObjectURL(scanned.blob) : raw, corners: scanned.corners, photoId: stored.id, busy: false });
+    } catch {
+      if (backTurn.current !== turn) return;
+      URL.revokeObjectURL(raw);
+      setBack(null);
+      toast.error(t("Le verso n'a pas pu être enregistré. Reprends la photo."));
+    }
+  }
+
+  /** Cadrage du verso refait à la main : la carte recadrée remplace le verso déposé. */
+  async function onBackAdjusted(blob: Blob, adjusted: Quad) {
+    if (!back) return;
+    const stored = await api.uploadPhoto(await prepareImage(blob), "SCAN_BACK");
+    if (back.photoId) void api.deletePhoto(back.photoId).catch(() => undefined);
+    URL.revokeObjectURL(back.url);
+    setBack({ ...back, url: URL.createObjectURL(blob), corners: adjusted, photoId: stored.id });
+    setAdjusting(null);
   }
 
   function selectCard(c: Candidate, suggestedVariantId: string | null = null) {
@@ -255,11 +304,12 @@ function Scanner() {
     setCorners(adjusted);
     setCrop("cropped");
     setManualCrop(true);
-    setAdjusting(false);
+    setAdjusting(null);
   }
 
   function startManual() {
     resetCard();
+    dropBack(true);
     setPhotoUrl(null);
     setManual(true);
     setPhase("form");
@@ -286,7 +336,7 @@ function Scanner() {
 
   /** Valider : l'entrée part en arrière-plan et l'écran revient aussitôt à la carte suivante. */
   function submit() {
-    if (!card || !variant || !condition || missing.length || submitting) return;
+    if (!card || !variant || !condition || missing.length || submitting || back?.busy) return;
     setSubmitting(true);
     const base = {
       variantId: variant.id,
@@ -295,7 +345,7 @@ function Scanner() {
       locationCode: session.locationCode,
       unique: unique || undefined,
       draft: draft || undefined,
-      photoIds: manualPhotoId ? [manualPhotoId] : scan?.photo ? [scan.photo.id] : undefined,
+      photoIds: ((ids) => (ids.length ? ids : undefined))([manualPhotoId ?? scan?.photo?.id, back?.photoId].filter((id): id is string => !!id)),
     };
     // La clé d'idempotence est figée maintenant : un nouvel essai renvoie la même entrée, jamais une deuxième.
     const send = bulkId
@@ -312,6 +362,7 @@ function Scanner() {
     setJobs((all) => [job, ...all]);
     run(job);
     resetCard();
+    dropBack(false);
     setPhotoUrl(null);
     setPhase("done");
     setSubmitting(false);
@@ -329,6 +380,21 @@ function Scanner() {
         const file = e.target.files?.[0];
         e.target.value = "";
         if (file) void onPhoto(file);
+      }}
+    />
+  );
+  const backInput = (
+    <input
+      ref={backRef}
+      type="file"
+      accept="image/*"
+      capture="environment"
+      hidden
+      data-testid="back-input"
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) void onBackPhoto(file);
       }}
     />
   );
@@ -494,6 +560,12 @@ function Scanner() {
             <p className="text-xs text-muted-foreground">
               {t("Avec un état par défaut, une carte reconnue à 100 % arrive avec sa fiche entièrement remplie : il ne reste qu'à valider.")}
             </p>
+            <SwitchRow
+              label={t("Demander le verso")}
+              description={t("Chaque carte photographiée attend aussi la photo de son verso avant d'entrer en stock.")}
+              checked={!!session.askBack}
+              onCheckedChange={(askBack) => setSession({ ...session, askBack })}
+            />
           </CardContent>
         </Card>
 
@@ -573,6 +645,7 @@ function Scanner() {
   return (
     <div className="grid gap-5 pb-24 lg:pb-0">
       {fileInput}
+      {backInput}
       <PageHeader
         title={bulkId ? t("Extraire une carte") : t("Confirmer la carte")}
         description={t("Vérifie l'identification, puis précise l'état et le rangement.")}
@@ -581,8 +654,11 @@ function Scanner() {
         )}
       />
       {bulkBanner}
-      {adjusting && photoFile && (
-        <CropEditor file={photoFile} corners={corners} title={t("Ajuster le cadrage")} onApply={onAdjusted} onClose={() => setAdjusting(false)} />
+      {adjusting === "front" && photoFile && (
+        <CropEditor file={photoFile} corners={corners} title={t("Ajuster le cadrage")} onApply={onAdjusted} onClose={() => setAdjusting(null)} />
+      )}
+      {adjusting === "back" && back && (
+        <CropEditor file={back.file} corners={back.corners} title={t("Ajuster le cadrage du verso")} onApply={onBackAdjusted} onClose={() => setAdjusting(null)} />
       )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_23rem]">
@@ -616,9 +692,65 @@ function Scanner() {
                     </span>
                   )}
                   {canAdjust && (
-                    <Button variant="link" size="sm" onClick={() => setAdjusting(true)} className="h-auto justify-self-start p-0" data-testid="adjust-crop">
+                    <Button variant="link" size="sm" onClick={() => setAdjusting("front")} className="h-auto justify-self-start p-0" data-testid="adjust-crop">
                       {t("Ajuster le cadrage")}
                     </Button>
+                  )}
+                </div>
+              </div>
+            )}
+            {photoUrl && (
+              <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-2.5" data-testid="back-photo">
+                {back ? (
+                  <span className="relative shrink-0">
+                    <img className={cn("aspect-[63/88] w-16 rounded-md object-cover ring-1 ring-border", back.busy && "opacity-60")} src={back.url} alt={t("Photo du verso")} />
+                    {back.busy ? (
+                      <span className="absolute inset-0 flex items-center justify-center"><Spinner className="size-5 text-primary" /></span>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={t("Retirer la photo du verso")}
+                        onClick={() => dropBack(true)}
+                        className="absolute -top-1.5 -right-1.5 flex size-6 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-xs outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/30"
+                      >
+                        <X className="size-3.5" aria-hidden />
+                      </button>
+                    )}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => backRef.current?.click()}
+                    aria-label={t("Photographier le verso")}
+                    className="flex aspect-[63/88] w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-muted-foreground outline-none transition-colors hover:border-foreground/40 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/30"
+                  >
+                    <Camera className="size-5" aria-hidden />
+                  </button>
+                )}
+                <div className="grid min-w-0 gap-1">
+                  <Eyebrow>{t("Verso")}</Eyebrow>
+                  {back ? (
+                    <>
+                      <p className="text-sm text-muted-foreground" role="status">{back.busy ? t("Recadrage et envoi du verso…") : t("Verso enregistré : il suivra la carte en stock.")}</p>
+                      {!back.busy && (
+                        <span className="flex flex-wrap gap-x-4 gap-y-1">
+                          <Button variant="link" size="sm" onClick={() => backRef.current?.click()} className="h-auto p-0">{t("Reprendre le verso")}</Button>
+                          <Button variant="link" size="sm" onClick={() => setAdjusting("back")} className="h-auto p-0" data-testid="adjust-back-crop">{t("Ajuster le cadrage")}</Button>
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm text-muted-foreground">
+                        {backSkipped ? t("Carte validée sans verso.") : t("Retourne la carte et photographie son dos : l'acheteur juge l'état sur les deux faces.")}
+                      </p>
+                      <span className="flex flex-wrap gap-x-4 gap-y-1">
+                        <Button variant="link" size="sm" onClick={() => backRef.current?.click()} className="h-auto p-0">{t("Photographier le verso")}</Button>
+                        {session.askBack && !backSkipped && (
+                          <Button variant="link" size="sm" onClick={() => setBackSkipped(true)} className="h-auto p-0 text-muted-foreground">{t("Sans verso")}</Button>
+                        )}
+                      </span>
+                    </>
                   )}
                 </div>
               </div>
@@ -729,13 +861,13 @@ function Scanner() {
 
           <div className="fixed inset-x-0 bottom-nav z-20 px-3 lg:static lg:px-0">
             <div className="flex gap-2 rounded-2xl border bg-popover/95 p-2 shadow-xl shadow-black/10 backdrop-blur-md lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-none">
-              <Button variant="outline" size="lg" onClick={() => { resetCard(); setPhase("idle"); }} disabled={submitting}>{t("Annuler")}</Button>
+              <Button variant="outline" size="lg" onClick={() => { resetCard(); dropBack(true); setPhase("idle"); }} disabled={submitting}>{t("Annuler")}</Button>
               <Button
                 key={scan && missing.length === 0 ? "ready" : "pending"}
                 autoFocus={!!scan && missing.length === 0}
                 size="lg"
                 onClick={missing.length > 0 ? goToMissing : submit}
-                disabled={submitting}
+                disabled={submitting || !!back?.busy}
                 variant={missing.length > 0 ? "outline" : "default"}
                 className="min-w-0 flex-1"
                 data-testid="confirm"
