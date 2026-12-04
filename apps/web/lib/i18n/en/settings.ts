@@ -406,4 +406,11 @@ export const SETTINGS: Record<string, string> = {
   "Lecture des cartes": "Card reading",
   "E-mails": "Emails",
   "Suivi des colis": "Parcel tracking",
+  "Tes annonces s'écrivent dans la langue de ton site de vente : {langue}. Le modèle proposé et les mots des variables (langue, finition) la suivent ; un modèle que tu modifies reste tel que tu l'écris.":
+    "Your listings are written in the language of your sales site: {langue}. The suggested template and the words the variables write (language, finish) follow it; a template you edit stays as you wrote it.",
+  "français": "French",
+  "anglais": "English",
+  "allemand": "German",
+  "italien": "Italian",
+  "espagnol": "Spanish",
 };

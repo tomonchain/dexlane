@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { useTestDb } from "@dexlane/db/testing";
+import { setTestMarket, useTestDb } from "@dexlane/db/testing";
 import { attachPhotos, createLocation, receiveCard, recordPhoto, saveListingPhoto } from "@dexlane/inventory";
-import { DEFAULT_LISTING_SETTINGS, getListingSettings, listListingOffers, saveListingSettings } from "../src";
+import { DEFAULT_LISTING_SETTINGS, defaultTemplates, getListingSettings, listListingOffers, listingLanguage, saveEbaySettings, saveListingSettings, stockSuggestions } from "../src";
 
 const sql = useTestDb("listings");
 const ACTOR = "test";
@@ -19,10 +19,10 @@ async function stockCharizard(opts: { draft?: boolean } = {}) {
 
 describe("listing settings", () => {
   it("starts from the defaults, saves changes with an audit trail and refuses invalid ones", async () => {
-    expect(await getListingSettings(sql)).toEqual(DEFAULT_LISTING_SETTINGS);
+    expect(await getListingSettings(sql)).toEqual({ ...DEFAULT_LISTING_SETTINGS, language: "fr" });
     const next = { ...DEFAULT_LISTING_SETTINGS, titleTemplate: "{nom} {etat}", photo: { ...DEFAULT_LISTING_SETTINGS.photo, caption: "ma boutique" } };
     await saveListingSettings(sql, next, ACTOR);
-    expect(await getListingSettings(sql)).toEqual(next);
+    expect(await getListingSettings(sql)).toEqual({ ...next, language: "fr" });
     expect(await sql`select actor from audit_events where action = 'listing_settings_changed'`).toHaveLength(1);
     await expect(saveListingSettings(sql, { ...next, descriptionTemplate: "" }, ACTOR)).rejects.toMatchObject({ code: "INVALID_LISTING_SETTINGS" });
   });
@@ -75,5 +75,51 @@ describe("offers to list", () => {
     const listed = (await listListingOffers(sql)).items[0]!;
     expect(listed.photos.map((p) => p.kind)).toEqual(["LISTING", "SCAN_FRONT"]);
     await expect(saveListingPhoto(sql, second.photo.id, file("annonce"))).rejects.toMatchObject({ code: "PHOTO_NOT_FOUND" });
+  });
+});
+
+describe("listings in the language of the sales site (#223)", () => {
+  it("proposes the template of the site's language, and lets an untouched template follow the site", async () => {
+    // Un compte américain en dollars vend sur eBay.com : ses annonces partent en anglais sans rien régler.
+    await setTestMarket(sql, "US", "USD");
+    expect(await listingLanguage(sql)).toBe("en");
+    const english = await getListingSettings(sql);
+    expect(english).toMatchObject({ language: "en", ...defaultTemplates("en") });
+    expect(english.titleTemplate).toBe("{nom} {numero} {serie} {variante} {langue} {etat} Pokémon Card");
+    expect(english.descriptionTemplate).toContain("Condition: {etat_nom} ({etat})");
+
+    // Enregistrer autre chose que les modèles ne les fige pas dans la langue du moment.
+    await saveListingSettings(sql, { ...english, photo: { ...english.photo, caption: "my shop" } }, ACTOR);
+    const [row] = await sql<{ settings: Record<string, unknown> }[]>`select settings from listing_settings`;
+    expect(Object.keys(row!.settings)).not.toEqual(expect.arrayContaining(["titleTemplate", "descriptionTemplate", "language"]));
+    await saveEbaySettings(sql, { marketplaceId: "EBAY_DE" }, ACTOR);
+    expect(await getListingSettings(sql)).toMatchObject({ language: "de", ...defaultTemplates("de"), photo: { caption: "my shop" } });
+
+    // Un modèle écrit par le vendeur reste le sien, quel que soit le site.
+    const mine = { ...(await getListingSettings(sql)), titleTemplate: "{nom} {numero} — mint from my binder" };
+    expect(await saveListingSettings(sql, mine, ACTOR)).toMatchObject({ titleTemplate: mine.titleTemplate, language: "de" });
+    await saveEbaySettings(sql, { marketplaceId: "EBAY_FR" }, ACTOR);
+    expect(await getListingSettings(sql)).toMatchObject({ language: "fr", titleTemplate: mine.titleTemplate, descriptionTemplate: defaultTemplates("fr").descriptionTemplate });
+  });
+
+  it("keeps following the site for an account that saved the French template before languages existed", async () => {
+    await sql`insert into listing_settings (settings) values (${sql.json(DEFAULT_LISTING_SETTINGS as never)})`;
+    expect(await getListingSettings(sql)).toMatchObject({ language: "fr", titleTemplate: DEFAULT_LISTING_SETTINGS.titleTemplate });
+    await saveEbaySettings(sql, { marketplaceId: "EBAY_IT" }, ACTOR);
+    expect(await getListingSettings(sql)).toMatchObject({ language: "it", ...defaultTemplates("it") });
+  });
+
+  it("writes the listing and its title in the language of the site", async () => {
+    await setTestMarket(sql, "GB", "GBP");
+    const { offer } = await stockCharizard();
+    const [listed] = (await listListingOffers(sql)).items;
+    expect(listed!.text.title).toMatch(/^Dracaufeu \d+\/102 Set de Base Holo FR EX Pokémon Card$/);
+    expect(listed!.text.description).toContain("Language: French");
+    expect(listed!.text.description).toContain("Condition: Excellent (EX)");
+    expect(listed!.text.description).toContain("Authentic card, kept in a sleeve.");
+    expect(listed!.text.description).toContain(`Reference: ${offer.offerSku}`);
+    const { title } = await stockSuggestions(sql, offer.id);
+    expect(title.current).toBe(listed!.text.title);
+    expect(title.suggested).toMatch(/^Dracaufeu \d+\/102 Set de Base EX Holo FR Rare/);
   });
 });

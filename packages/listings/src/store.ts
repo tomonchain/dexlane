@@ -3,14 +3,27 @@ import { listPhotos, type CardCondition, type PhotoRow } from "@dexlane/inventor
 import type { CardDetails } from "./ebay/aspects";
 import { DomainError } from "@dexlane/shared";
 import type { ChannelId } from "./channel-ids";
+import { EBAY_MARKETPLACES, getEbaySettings } from "./ebay/setup";
 import {
-  DEFAULT_LISTING_SETTINGS, buildListingText, validateListingSettings, variablesOf, type ListingSettings, type ListingSubject, type ListingText,
+  DEFAULT_LISTING_SETTINGS, buildListingText, defaultTemplates, isDefaultTemplate, listingLanguageOf, lotWords, validateListingSettings, variablesOf,
+  type ListingLanguage, type ListingSettings, type ListingSubject, type ListingText,
 } from "./template";
+
+const TEMPLATES = ["titleTemplate", "descriptionTemplate"] as const;
+
+/** Langue des annonces du compte (#223) : celle de son site eBay, lui-même déduit de son pays tant qu'il n'est pas choisi. */
+export async function listingLanguage(sql: Db): Promise<ListingLanguage> {
+  return listingLanguageOf(EBAY_MARKETPLACES[(await getEbaySettings(sql)).marketplaceId].language);
+}
 
 export async function getListingSettings(sql: Db): Promise<ListingSettings> {
   const [row] = await sql<{ settings: Partial<ListingSettings> }[]>`select settings from listing_settings`;
+  const language = await listingLanguage(sql);
+  const stored = { ...row?.settings };
+  // Un modèle resté celui proposé dans une langue n'a pas été écrit par le vendeur : il suit la langue du site.
+  for (const kind of TEMPLATES) if (stored[kind] !== undefined && isDefaultTemplate(kind, stored[kind])) delete stored[kind];
   // Fusion avec les valeurs par défaut : un réglage ajouté plus tard n'invalide pas ceux déjà enregistrés.
-  return { ...DEFAULT_LISTING_SETTINGS, ...row?.settings, photo: { ...DEFAULT_LISTING_SETTINGS.photo, ...row?.settings.photo } };
+  return { ...DEFAULT_LISTING_SETTINGS, ...defaultTemplates(language), ...stored, photo: { ...DEFAULT_LISTING_SETTINGS.photo, ...row?.settings.photo }, language };
 }
 
 export async function saveListingSettings(sql: Db, settings: ListingSettings, actor: string): Promise<ListingSettings> {
@@ -30,13 +43,17 @@ export async function saveListingSettings(sql: Db, settings: ListingSettings, ac
       if (!promo) throw new DomainError("INVALID_LISTING_SETTINGS", "L'image de fin d'annonce n'existe plus : choisissez-en une autre.");
     }
     const before = await getListingSettings(tx);
+    // La langue se déduit du site et un modèle proposé la suit : ni l'une ni l'autre ne s'enregistrent.
+    const { language: _language, ...stored }: Partial<ListingSettings> = settings;
+    for (const kind of TEMPLATES) if (isDefaultTemplate(kind, settings[kind])) delete stored[kind];
     await tx`
-      insert into listing_settings (settings) values (${tx.json(settings as never)})
+      insert into listing_settings (settings) values (${tx.json(stored as never)})
       on conflict (account_id) do update set settings = excluded.settings, updated_at = now()`;
+    const after = await getListingSettings(tx);
     await tx`
       insert into audit_events (actor, action, entity, entity_id, before, after)
-      values (${actor}, 'listing_settings_changed', 'listing_settings', 'default', ${tx.json(before as never)}, ${tx.json(settings as never)})`;
-    return settings;
+      values (${actor}, 'listing_settings_changed', 'listing_settings', 'default', ${tx.json(before as never)}, ${tx.json(after as never)})`;
+    return after;
   });
 }
 
@@ -167,13 +184,14 @@ export async function listListingOffers(
   return {
     total: rows[0]?.total ?? 0,
     items: rows.map(({ total: _total, ...r }) => {
-      const v = variablesOf(r);
+      const v = variablesOf({ ...r, textLanguage: settings.language });
       const lot = r.kind === "LOT" ? lots.get(r.offerId) : undefined;
+      const words = lotWords(settings.language ?? "fr", lot?.lines.length ?? 0);
       const card = buildListingText(r, settings, r.titleOverride);
       const text = r.kind === "LOT"
         ? {
           title: r.lotTitle!,
-          description: [r.lotDescription, `Lot de ${lot?.lines.length ?? 0} cartes Pokémon :`, ...(lot?.lines ?? []), "", `Référence : ${r.offerSku}`]
+          description: [r.lotDescription, words.heading, ...(lot?.lines ?? []), "", `${words.reference} ${r.offerSku}`]
             .filter((l) => l !== null).join("\n").trim(),
           warnings: [],
         }

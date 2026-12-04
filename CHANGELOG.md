@@ -53,6 +53,11 @@ Retiré), avec le numéro de l'issue qu'il traite.
   la page de suivi du transporteur. Hors de France, les modes d'envoi s'appellent « Courrier simple », « Courrier
   suivi » et « Colis suivi ». Le suivi automatique reste celui de La Poste et de Mondial Relay : pour les autres, la
   livraison se note à la main (#222).
+- Annonces dans la langue du site de vente : le modèle proposé pour le titre et la description, les mots des variables
+  (finition, édition, tampon, langue de la carte, gradation), le titre suggéré et l'en-tête d'un lot s'écrivent
+  dans la langue du site eBay du compte — anglais sur eBay.com, .co.uk, .ca et .com.au, allemand, italien, espagnol
+  sur eBay.de, .it, .es, français sur eBay.fr. Un modèle modifié par le vendeur reste le sien ; un modèle laissé tel
+  quel suit le site. Réglages › Modèle d'annonce et photos nomme la langue des annonces (#223).
 - Fuseau horaire du compte : les journées de la boutique se comptent dans le fuseau de son propriétaire, plus à l'heure
   de Paris. Mises en ligne planifiées (« aujourd'hui », « demain », le calendrier), activité par jour, jour de la
   semaine et mois des ventes, nom des lots de scan et dates affichées le suivent. Un nouveau compte prend le fuseau de

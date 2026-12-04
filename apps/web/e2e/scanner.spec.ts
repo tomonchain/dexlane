@@ -1443,6 +1443,14 @@ test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-
   await expect(page.getByTestId("pricing-fees")).toContainText("eBay.com : frais de départ indicatifs pour les cartes à collectionner, 13,25 % du total de la vente et 0,40 $US par commande.");
   await expect(page.getByTestId("pricing-fees")).not.toContainText("€");
 
+  // Ses annonces s'écrivent dans la langue de ce site, l'anglais, sans rien régler (#223).
+  await page.goto("/settings/listing");
+  await expect(page.getByTestId("listing-language")).toContainText("la langue de ton site de vente : anglais.");
+  await expect(page.getByLabel("Modèle de titre")).toHaveValue("{nom} {numero} {serie} {variante} {langue} {etat} Pokémon Card");
+  await expect(page.getByTestId("template-preview-title")).toHaveText("Dracaufeu 4/102 Set de Base Holo FR NM Pokémon Card");
+  await expect(page.getByTestId("template-preview-description")).toContainText("Language: French");
+  await expect(page.getByTestId("template-preview-description")).toContainText("Condition: Near Mint (NM)");
+
   // Une carte entre en stock avec son coût, reçoit son prix : tout se lit en dollars, sans « € » nulle part.
   const { candidates } = (await (await page.request.get("/api/catalog/cards?name=fouinar")).json()) as { candidates: { variants: { id: string }[] }[] };
   await page.request.post("/api/locations", { data: { code: "BOX-USD" } });
