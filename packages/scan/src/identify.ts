@@ -1,4 +1,5 @@
-import type { Db } from "@dexlane/db";
+import { accountMarket, type Db } from "@dexlane/db";
+import { cardLanguageOf } from "@dexlane/shared";
 import { findCandidates, type MatchResult } from "@dexlane/catalog";
 import type { CardImage, CardRecognizer, Recognition } from "./recognizer";
 
@@ -34,7 +35,7 @@ export async function identifyCard(
   if (r.name_legibility !== "clear") reviewReasons.push(`name ${r.name_legibility}`);
   if (r.number_legibility !== "clear") reviewReasons.push(`number ${r.number_legibility}`);
 
-  let language = opts.defaultLanguage ?? "fr";
+  let language: string = opts.defaultLanguage ?? cardLanguageOf((await accountMarket(sql)).country);
   if (r.language && r.language !== "other") language = r.language;
   else reviewReasons.push("language not determined");
 

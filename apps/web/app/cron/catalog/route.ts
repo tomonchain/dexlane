@@ -7,8 +7,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
- * Tâche horaire (Vercel Cron, voir vercel.json) : importe les séries françaises qui manquent encore au catalogue, les plus
- * récentes d'abord, pendant un peu plus de trois minutes. Une série prend jusqu'à une minute : en un à deux jours, tout le catalogue est
+ * Tâche horaire (Vercel Cron, voir vercel.json) : importe les séries qui manquent encore au catalogue dans la langue des
+ * cartes du pays de la boutique (le français en France, l'anglais aux États-Unis, #223), les plus récentes d'abord,
+ * pendant un peu plus de trois minutes. Une série prend jusqu'à une minute : en un à deux jours, tout le catalogue est
  * là ; ensuite, chaque passage constate qu'il ne reste rien et s'arrête aussitôt. Puis, pour les comptes en accès
  * anticipé, relève les annonces eBay des cartes suivies (scanner de bonnes affaires, #128). Protégée par `CRON_SECRET`.
  */
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
   const startedAt = new Date();
   try {
-    const res = await callApi("/api/catalog/import/next", { method: "POST", body: JSON.stringify({ language: "fr", budgetSeconds: 190 }) });
+    const res = await callApi("/api/catalog/import/next", { method: "POST", body: JSON.stringify({ budgetSeconds: 190 }) });
     const ebayDeals = await scanEbayDeals(startedAt);
     await recordCronRun("catalog", startedAt, res.ok, { status: res.status, ebayDeals });
     return Response.json({ ...((await res.json().catch(() => null)) as object | null), ebayDeals }, { status: res.status });

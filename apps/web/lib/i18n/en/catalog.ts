@@ -260,8 +260,10 @@ export const CATALOG: Record<string, string> = {
 
   // Import du catalogue complet
   "Le scan et la recherche trouvent les cartes des séries importées ; le catalogue français s'importe en entier, peu à peu. Réimporter une série met à jour ses cartes et ajoute les cotations du jour.": "Scanning and search find the cards of imported sets; the French catalog imports in full, little by little. Re-importing a set updates its cards and adds today's quotes.",
-  "Catalogue français complet": "French catalog complete",
-  "Catalogue français : {imported} séries sur {total}": "French catalog: {imported} of {total} sets",
+  "Catalogue en {langue} complet": "{langue} catalog complete",
+  "Catalogue en {langue} : {imported} séries sur {total}": "{langue} catalog: {imported} of {total} sets",
+  "portugais": "Portuguese",
+  "japonais": "Japanese",
   "le reste s'importe chaque nuit, les séries récentes d'abord": "the rest imports every night, newest sets first",
   "Tout importer maintenant": "Import everything now",
   "Import en cours, série par série ; garde cette page ouverte.": "Importing set by set; keep this page open.",

@@ -1,9 +1,27 @@
+import { cardLanguageOf } from "@dexlane/shared";
 import { ApiError } from "./api";
-import { t, tn } from "./i18n";
+import { country, t, tn } from "./i18n";
 
 export const CATALOG_LANGUAGES: [string, string][] = [
   ["fr", "Français"], ["en", "Anglais"], ["de", "Allemand"], ["it", "Italien"], ["es", "Espagnol"], ["pt", "Portugais"], ["ja", "Japonais"],
 ];
+
+/** La langue des cartes proposée d'office (#223) : celle du pays du compte, le français en France, l'anglais aux États-Unis. */
+export const defaultCardLanguage = (): string => cardLanguageOf(country());
+
+/** « français », « anglais » : le nom d'une langue au fil d'une phrase. */
+export function languageName(code: string): string {
+  switch (code) {
+    case "fr": return t("français");
+    case "en": return t("anglais");
+    case "de": return t("allemand");
+    case "it": return t("italien");
+    case "es": return t("espagnol");
+    case "pt": return t("portugais");
+    case "ja": return t("japonais");
+    default: return code.toUpperCase();
+  }
+}
 
 const ERRORS: Record<string, string> = {
   CATALOG_SOURCE_UNAVAILABLE: "La source du catalogue (TCGdex) ne répond pas. Réessaie dans un moment.",

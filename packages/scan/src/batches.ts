@@ -1,7 +1,7 @@
 import type { Candidate, CandidateVariant } from "@dexlane/catalog";
-import { accountTimezone, withTx, type Db } from "@dexlane/db";
+import { accountMarket, accountTimezone, withTx, type Db } from "@dexlane/db";
 import { attachPhotos, receiveCard, resolveLocation, type CardCondition, type LocationRef, type ReceivedPosition } from "@dexlane/inventory";
-import { DomainError } from "@dexlane/shared";
+import { DomainError, cardLanguageOf } from "@dexlane/shared";
 import type { Identification } from "./identify";
 
 export * from "./order";
@@ -98,7 +98,7 @@ export async function createBatch(sql: Db, input: CreateBatchInput): Promise<Sca
   const [row] = await sql<{ id: string }[]>`
     insert into scan_batches (name, location_id, unit_cost_cents, acquisition_lot_id, default_condition, language, paired, autopilot, publish_mode, publish_per_day)
     values (${name}, ${location.id}, ${input.unitCostCents ?? 0}, ${input.acquisitionLotId ?? null}, ${input.defaultCondition ?? null},
-            ${input.language ?? "fr"}, ${input.paired ?? true}, ${auto.autopilot}, ${auto.publishMode}, ${auto.publishPerDay})
+            ${input.language ?? cardLanguageOf((await accountMarket(sql)).country)}, ${input.paired ?? true}, ${auto.autopilot}, ${auto.publishMode}, ${auto.publishPerDay})
     returning id`;
   return getBatch(sql, row!.id);
 }

@@ -21,7 +21,7 @@ import {
 import {
   MAX_IMAGE_BYTES, RecognitionError, assertSupportedImage, identifyCard, type CardImage, type CardRecognizer, type ImageMediaType, addItem, createBatch, findItem, getBatch, listBatches, listItems, receiveBatch, receiveReady, setItemBack, updateBatch, updateItem,
 } from "@dexlane/scan";
-import { DEFAULT_CURRENCY, DomainError } from "@dexlane/shared";
+import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, DomainError, cardLanguageOf } from "@dexlane/shared";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { categoryAvailable, emailLocale, openEditionCategories, registerTemplates, setEmailPreferences } from "@dexlane/email";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -127,6 +127,18 @@ export function createApp(deps: AppDeps) {
   // requête en cours : c'est lui que les routes et le cœur métier utilisent.
   const root = deps.sql;
   const sql = scopedDb(root);
+  /** Langue des cartes d'une demande : celle qu'elle donne, sinon celle du pays du compte (#223). */
+  const cardLanguage = async (given: string | undefined): Promise<string> => given ?? cardLanguageOf((await accountMarket(sql)).country);
+  /**
+   * Les langues des cartes dont l'installation a besoin (#223) : celle du pays de chaque compte, en commençant par le
+   * compte donné. Lu hors de tout compte : c'est ce que l'import du catalogue commun tient à jour.
+   */
+  const accountCardLanguages = async (accountId: string): Promise<string[]> => {
+    const ids = [...new Set([accountId, ...(await activeAccountIds(root))])];
+    const rows = await root<{ id: string; country: string }[]>`select id, country from accounts where id in ${root(ids)}`;
+    const countries = [rows.find((r) => r.id === accountId)?.country ?? DEFAULT_COUNTRY, ...rows.map((r) => r.country)];
+    return [...new Set(countries.map(cardLanguageOf))];
+  };
   const app = new Hono<Env>();
   const perkHooks = deps.perkHooks ?? apiEdition.perkHooks;
   // Les limites de chaque compte viennent de l'édition (#140) ; sans elle, aucune. Posées à chaque requête par l'API
@@ -562,7 +574,7 @@ export function createApp(deps: AppDeps) {
       },
     }),
     async (c) => {
-      const { language } = parse(s.scanQuery, c.req.query());
+      const language = await cardLanguage(parse(s.scanQuery, c.req.query()).language);
       const image = await readImage(c);
       // Le scan est réservé d'abord : refusé (quota, débit), rien n'est lu ni stocké.
       const recognizer = await meteredRecognizer(root, c.var.accountId, guardUpstream(deps.recognizer, deps.onError ?? console.error), "single");
@@ -1230,7 +1242,7 @@ export function createApp(deps: AppDeps) {
     const q = parse(s.catalogQuery, c.req.query());
     const match = await findCandidates(
       sql,
-      { language: q.language, name: q.name, collectorNumber: q.number, setId: q.set?.toLowerCase() },
+      { language: await cardLanguage(q.language), name: q.name, collectorNumber: q.number, setId: q.set?.toLowerCase() },
       { limit: q.limit },
     );
     return c.json({ candidates: match.candidates });
@@ -1241,23 +1253,23 @@ export function createApp(deps: AppDeps) {
   // Pages publiques des séries et des cartes (dexlane.app/series) : catalogue commun et cotes seulement, jamais les
   // données d'un compte (voir @dexlane/catalog, public.ts).
   app.get("/api/public/catalog/sets", async (c) => {
-    const { language } = parse(s.languageQuery, c.req.query());
+    const { language } = parse(s.publicLanguageQuery, c.req.query());
     return c.json({ sets: await listPublicSets(sql, language) });
   });
   app.get("/api/public/catalog/sets/:set", async (c) => {
-    const { language } = parse(s.languageQuery, c.req.query());
+    const { language } = parse(s.publicLanguageQuery, c.req.query());
     const found = await getPublicSet(sql, language, parse(s.publicSegment, c.req.param("set")));
     if (!found) throw new HttpError(404, "CATALOG_SET_NOT_FOUND", "this set is not known for this language");
     return c.json(found);
   });
   app.get("/api/public/catalog/sets/:set/cards/:card", async (c) => {
-    const { language } = parse(s.languageQuery, c.req.query());
+    const { language } = parse(s.publicLanguageQuery, c.req.query());
     const card = await getPublicCard(sql, language, parse(s.publicSegment, c.req.param("set")), parse(s.publicSegment, c.req.param("card")));
     if (!card) throw new HttpError(404, "CATALOG_CARD_NOT_FOUND", "this card is not known for this language");
     return c.json(card);
   });
   app.get("/api/public/catalog/sitemap", async (c) => {
-    const { language } = parse(s.languageQuery, c.req.query());
+    const { language } = parse(s.publicLanguageQuery, c.req.query());
     const [sets, cards] = await Promise.all([listPublicSets(sql, language), listPublicCardsForSitemap(sql, language)]);
     return c.json({ sets, cards });
   });
@@ -1268,7 +1280,7 @@ export function createApp(deps: AppDeps) {
 
   /** Séries connues et leur état : sans série synchronisée, ni le scan ni la recherche ne trouvent de carte. */
   app.get("/api/catalog/sets", async (c) => {
-    const { language } = parse(s.languageQuery, c.req.query());
+    const language = await cardLanguage(parse(s.languageQuery, c.req.query()).language);
     return c.json({ sets: await listSets(sql, language) });
   });
 
@@ -1282,7 +1294,7 @@ export function createApp(deps: AppDeps) {
   /** Contenu importé d'une série : cartes, variantes, prix estimé d'après les ventes, exemplaires en stock. */
   app.get("/api/catalog/sets/:id", async (c) => {
     const setId = parse(s.setId, c.req.param("id"));
-    const { language } = parse(s.languageQuery, c.req.query());
+    const language = await cardLanguage(parse(s.languageQuery, c.req.query()).language);
     const detail = await getSetDetail(sql, language, setId);
     if (!detail) throw new HttpError(404, "CATALOG_SET_NOT_FOUND", "this set is not known for this language");
     const estimates = await estimateVariants(sql, detail.cards.flatMap((card) => card.variants.map((v) => v.id)));
@@ -1294,25 +1306,42 @@ export function createApp(deps: AppDeps) {
 
   /** Recharge la liste des séries depuis la source (métadonnées seulement). */
   app.post("/api/catalog/sets/refresh", async (c) => {
-    const { language } = await parseJsonBody(c, s.languageBody);
+    const language = await cardLanguage((await parseJsonBody(c, s.languageBody)).language);
     return c.json({ count: await syncSetList(sql, catalogSource(), language) });
   });
 
   /** Où en est l'import du catalogue complet d'une langue. */
   app.get("/api/catalog/import", async (c) => {
-    const { language } = parse(s.languageQuery, c.req.query());
+    const language = parse(s.languageQuery, c.req.query()).language ?? (await accountCardLanguages(c.var.accountId))[0]!;
     return c.json(await catalogImportStatus(sql, language));
   });
-  /** Importe les prochaines séries manquantes (les plus récentes d'abord) dans le budget de temps donné. */
+  /**
+   * Importe les prochaines séries manquantes (les plus récentes d'abord) dans le budget de temps donné. Sans langue
+   * (tâche planifiée) : celles des cartes des comptes, l'une après l'autre tant qu'il reste du temps (#223). L'état
+   * rendu est celui de la première ; `languages` dit lesquelles ont été parcourues.
+   */
   app.post("/api/catalog/import/next", async (c) => {
-    const { language, budgetSeconds } = await parseJsonBody(c, s.catalogImportBody);
-    return c.json(await importNextSets(sql, catalogSource(), language, { budgetMs: budgetSeconds * 1000 }));
+    const body = await parseJsonBody(c, s.catalogImportBody);
+    const languages = body.language ? [body.language] : await accountCardLanguages(c.var.accountId);
+    const deadline = Date.now() + body.budgetSeconds * 1000;
+    let first: Awaited<ReturnType<typeof importNextSets>> | undefined;
+    const imported: Awaited<ReturnType<typeof importNextSets>>["imported"] = [];
+    const done: string[] = [];
+    for (const language of languages) {
+      // Une série prend jusqu'à une minute : une langue de plus ne commence pas dans les dernières secondes.
+      if (first && deadline - Date.now() < 5000) break;
+      const result = await importNextSets(sql, catalogSource(), language, { budgetMs: Math.max(deadline - Date.now(), 1000) });
+      first ??= result;
+      imported.push(...result.imported);
+      done.push(language);
+    }
+    return c.json({ imported, status: first!.status, languages: done });
   });
 
   /** Importe les cartes, variantes et cotations d'une série. Rejouable sans doublon ; peut durer plus d'une minute. */
   app.post("/api/catalog/sets/:id/sync", async (c) => {
     const setId = parse(s.setId, c.req.param("id"));
-    const { language } = await parseJsonBody(c, s.languageBody);
+    const language = await cardLanguage((await parseJsonBody(c, s.languageBody)).language);
     const stats = await syncSet(sql, catalogSource(), language, setId);
     // Nouvelles cotations : les offres de cette série sont réévaluées (les prix décidés ne bougent pas, les écarts sont signalés).
     const repriced = await refreshPricing(sql, { setId, language });

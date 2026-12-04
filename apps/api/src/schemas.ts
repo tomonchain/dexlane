@@ -104,7 +104,7 @@ export const inventoryQuery = z.object({
 
 export const catalogQuery = z
   .object({
-    language: language.default("fr"),
+    language: language.optional(),
     name: z.string().trim().min(1).max(100).optional(),
     number: z.string().trim().min(1).max(30).optional(),
     set: z.string().trim().min(1).max(40).optional(),
@@ -115,10 +115,13 @@ export const catalogQuery = z
     path: ["name"],
   });
 
-export const scanQuery = z.object({ language: language.default("fr") });
+// Sans langue donnée, une demande prend celle des cartes du pays du compte (`cardLanguageOf`, #223).
+export const scanQuery = z.object({ language: language.optional() });
 
-export const languageBody = z.strictObject({ language: language.default("fr") });
-export const languageQuery = z.object({ language: language.default("fr") });
+export const languageBody = z.strictObject({ language: language.optional() });
+export const languageQuery = z.object({ language: language.optional() });
+/** Catalogue public : pas de compte, donc pas de pays ; le français tant que le site ne suit pas son visiteur. */
+export const publicLanguageQuery = z.object({ language: language.default("fr") });
 /** Segment d'adresse d'une page publique (« sv03.5-151 », « 4-dracaufeu »). */
 export const publicSegment = z.string().min(1).max(200);
 export const setId = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9.-]{0,39}$/);
@@ -408,7 +411,7 @@ export const trackingBody = z.strictObject({ carrier: z.enum(CARRIERS).nullable(
 export const reviewBody = z.strictObject({ requested: z.boolean() });
 /** Demande d'avis envoyée par la messagerie du canal (#201) : texte brut, dans les limites d'eBay. */
 export const reviewRequestBody = z.strictObject({ message: z.string().trim().min(1).max(2000), subject: z.string().trim().min(1).max(100).optional() });
-export const catalogImportBody = z.strictObject({ language: z.string().regex(/^[a-z]{2}(-[a-z]{2})?$/).default("fr"), budgetSeconds: z.number().int().min(5).max(280).default(50) });
+export const catalogImportBody = z.strictObject({ language: z.string().regex(/^[a-z]{2}(-[a-z]{2})?$/).optional(), budgetSeconds: z.number().int().min(5).max(280).default(50) });
 export const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const calendarQuery = z.object({ from: calendarDate, to: calendarDate })
   .refine((v) => v.from <= v.to && (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <= 93, { message: "from must precede to, 93 days at most", path: ["to"] });

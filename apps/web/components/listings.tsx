@@ -21,6 +21,7 @@ import { Pagination } from "@/components/ui/tabs";
 import { ApiError, api } from "@/lib/api";
 import { BACKGROUND_PRESETS, backgroundCss, composeListingPhoto, drawListingPhoto, loadBitmap, placeholderCard } from "@/lib/compose";
 import { formatDateTime, formatMoney } from "@/lib/format";
+import { languageName } from "@/lib/catalog";
 import { country, currency, t, tn } from "@/lib/i18n";
 import { prepareImage, prepareLogo } from "@/lib/image";
 import type { ChannelId, ChannelMode, ChannelState, ListingBlocker, ListingOffer, ListingSettings, ListingState, Photo, PhotoStyle } from "@/lib/types";
@@ -107,17 +108,6 @@ function RecomposeAll({ disabled }: { disabled: boolean }) {
   );
 }
 
-/** Nom d'une langue d'annonce, dans la langue de l'interface. */
-function listingLanguageName(language: NonNullable<ListingSettings["language"]>): string {
-  switch (language) {
-    case "fr": return t("français");
-    case "en": return t("anglais");
-    case "de": return t("allemand");
-    case "it": return t("italien");
-    case "es": return t("espagnol");
-  }
-}
-
 export function TemplateEditor({ settings, onSaved }: { settings: ListingSettings; onSaved: (s: ListingSettings) => void }) {
   const [title, setTitle] = useState(settings.titleTemplate);
   const [description, setDescription] = useState(settings.descriptionTemplate);
@@ -171,7 +161,7 @@ export function TemplateEditor({ settings, onSaved }: { settings: ListingSetting
       <Card>
         <CardContent className="grid gap-4">
           <p className="text-sm text-muted-foreground" data-testid="listing-language">
-            {t("Tes annonces s'écrivent dans la langue de ton site de vente : {langue}. Le modèle proposé et les mots des variables (langue, finition) la suivent ; un modèle que tu modifies reste tel que tu l'écris.", { langue: listingLanguageName(settings.language ?? "fr") })}
+            {t("Tes annonces s'écrivent dans la langue de ton site de vente : {langue}. Le modèle proposé et les mots des variables (langue, finition) la suivent ; un modèle que tu modifies reste tel que tu l'écris.", { langue: languageName(settings.language ?? "fr") })}
           </p>
           <Field label={t("Modèle de titre")} hint={t("{max} caractères au plus une fois rempli : au-delà, le titre est coupé au dernier mot.", { max: TITLE_MAX })}>
             <Input ref={titleRef} value={title} onChange={(e) => setTitle(e.target.value)} onFocus={() => (focused.current = "title")} spellCheck={false} />

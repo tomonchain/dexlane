@@ -13,13 +13,13 @@ import { Choice, ChoiceGroup } from "@/components/ui/toggle-group";
 import { ApiError, api } from "@/lib/api";
 import { formatDateTime, inCurrency, parseMoney } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { AUTOPILOT_KEY, DEFAULT_AUTOPILOT, DEFAULT_SCAN_SESSION, PUBLISH_MODES, SCAN_SESSION_KEY, type AutopilotPrefs, type ScanSession } from "@/lib/scan";
+import { AUTOPILOT_KEY, DEFAULT_AUTOPILOT, PUBLISH_MODES, SCAN_SESSION_KEY, defaultScanSession, type AutopilotPrefs, type ScanSession } from "@/lib/scan";
 import { useStored } from "@/lib/storage";
 import { CONDITIONS, type CardCondition, type ScanBatch } from "@/lib/types";
 
 export default function ScanBatchesPage() {
   const router = useRouter();
-  const [session, setSession] = useStored<ScanSession>(SCAN_SESSION_KEY, DEFAULT_SCAN_SESSION);
+  const [session, setSession] = useStored<ScanSession>(SCAN_SESSION_KEY, defaultScanSession());
   const [batches, setBatches] = useState<ScanBatch[] | null>(null);
   const [condition, setCondition] = useState<CardCondition | null>(null);
   const [paired, setPaired] = useState(true);

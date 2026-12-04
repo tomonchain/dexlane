@@ -1,5 +1,6 @@
+import { cardLanguageOf } from "@dexlane/shared";
 import { ApiError } from "./api";
-import { t, tn } from "./i18n";
+import { country, t, tn } from "./i18n";
 import type { CardCondition } from "./types";
 
 /** Réglages qui restent d'une carte à l'autre : on range une série de cartes au même endroit, au même coût. */
@@ -25,7 +26,8 @@ export const PUBLISH_MODES: { value: AutopilotPrefs["publishMode"]; label: strin
 /** « mise en ligne immédiate », « 20 mises en ligne par jour », « sans mise en ligne ». */
 export const publishModeLabel = (mode: AutopilotPrefs["publishMode"], perDay: number | null) =>
   mode === "NOW" ? t("mise en ligne immédiate") : mode === "DAILY" ? tn(perDay ?? 0, "{n} mise en ligne par jour", "{n} mises en ligne par jour") : t("sans mise en ligne");
-export const DEFAULT_SCAN_SESSION: ScanSession = { locationCode: "", cost: "0", lotId: "", language: "fr", condition: "" };
+/** Réglages de départ d'une session de scan ; la langue des cartes est celle du pays du compte (#223). */
+export const defaultScanSession = (): ScanSession => ({ locationCode: "", cost: "0", lotId: "", language: cardLanguageOf(country()), condition: "" });
 
 export const LANGUAGES: [string, string][] = [
   ["fr", "Français"], ["en", "Anglais"], ["de", "Allemand"], ["it", "Italien"], ["es", "Espagnol"], ["pt", "Portugais"], ["ja", "Japonais"],

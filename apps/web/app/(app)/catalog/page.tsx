@@ -13,7 +13,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { Code, EmptyState, PageHeader, Spinner } from "@/components/ui/misc";
 import { Pagination, SegmentedTabs, paginate } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
-import { CATALOG_LANGUAGES, catalogMessage, fold, importedLabel } from "@/lib/catalog";
+import { CATALOG_LANGUAGES, catalogMessage, defaultCardLanguage, fold, importedLabel } from "@/lib/catalog";
 import { formatDateTime } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { useStored } from "@/lib/storage";
@@ -27,7 +27,7 @@ type Tab = "imported" | "pending";
 type Outcome = { kind: "success" | "warning" | "destructive"; text: string };
 
 export default function CatalogPage() {
-  const [language, setLanguage, ready] = useStored("dexlane.catalog.language", "fr");
+  const [language, setLanguage, ready] = useStored("dexlane.catalog.language", defaultCardLanguage());
   const [sets, setSets] = useCachedState<CatalogSet[]>(`catalog:sets:${language}`, { keepPrevious: true });
   const [tab, setTab] = useState<Tab | null>(null);
   const [page, setPage] = useState(1);
