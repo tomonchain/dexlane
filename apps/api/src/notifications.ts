@@ -2,6 +2,7 @@ import type { Db } from "@dexlane/db";
 import { hasBetaAccess } from "@dexlane/insights";
 import { listWatched } from "@dexlane/pricing";
 import { formatAmount, type InterfaceLocale } from "@dexlane/shared";
+import { pushTexts } from "./notification-texts";
 import * as webpush from "web-push";
 
 /**
@@ -11,10 +12,8 @@ import * as webpush from "web-push";
  * mises en ligne publiées ou en échec.
  */
 
-/** Langue d'une notification. Celle de l'appareil est une langue de l'interface (#225) ; les textes n'existent qu'en
- * français et en anglais : les autres langues reçoivent l'anglais (`pushLocale`). */
-export type PushLocale = "fr" | "en";
-export const pushLocale = (locale: InterfaceLocale): PushLocale => (locale === "fr" ? "fr" : "en");
+/** Langue d'une notification : celle de l'appareil abonné, une langue de l'interface (#225). */
+export type PushLocale = InterfaceLocale;
 export interface PushSubscriptionInput {
   endpoint: string;
   keys: { p256dh: string; auth: string };
@@ -103,7 +102,7 @@ export async function broadcast(sql: Db, send: PushSender, build: (locale: PushL
   let sent = 0, removed = 0, failed = 0;
   for (const subscription of subscriptions) {
     try {
-      if ((await send(subscription, build(pushLocale(subscription.locale)), keys)) === "gone") {
+      if ((await send(subscription, build(subscription.locale), keys)) === "gone") {
         await removeSubscription(sql, subscription.endpoint);
         removed++;
       } else sent++;
@@ -114,10 +113,7 @@ export async function broadcast(sql: Db, send: PushSender, build: (locale: PushL
   return { sent, removed, failed };
 }
 
-const euros = (cents: number, locale: PushLocale) =>
-  new Intl.NumberFormat(locale === "en" ? "en-GB" : "fr-FR", { style: "currency", currency: "EUR" }).format(cents / 100);
-const plural = (n: number, locale: PushLocale, fr: [string, string], en: [string, string]) =>
-  locale === "en" ? (n === 1 ? en[0] : en[1]) : n <= 1 ? fr[0] : fr[1];
+const euros = (cents: number, intl: string) => new Intl.NumberFormat(intl, { style: "currency", currency: "EUR" }).format(cents / 100);
 
 export interface Digest {
   /** Ventes arrivées des marketplaces depuis le dernier résumé. */
@@ -165,38 +161,21 @@ export async function collectDigest(sql: Db, preferences: NotificationPreference
 
 /** Le résumé en une notification ; null s'il n'y a rien de nouveau qui mérite de déranger. */
 export function digestMessage(d: Digest, locale: PushLocale): PushMessage | null {
+  const m = pushTexts(locale);
   const lines: string[] = [];
-  if (d.newOrders > 0) {
-    lines.push(locale === "en"
-      ? `${d.newOrders} new ${plural(d.newOrders, locale, ["", ""], ["sale", "sales"])} to prepare`
-      : `${d.newOrders} ${plural(d.newOrders, locale, ["nouvelle vente", "nouvelles ventes"], ["", ""])} à préparer`);
-  }
+  if (d.newOrders > 0) lines.push(m.newOrders(d.newOrders));
   if (d.targets.length === 1) {
     const [t] = d.targets;
-    lines.push(locale === "en" ? `${t!.name} is below your target price (${euros(t!.cents, locale)})` : `${t!.name} est sous votre prix cible (${euros(t!.cents, locale)})`);
+    lines.push(m.targetOne(t!.name, euros(t!.cents, m.intl)));
   } else if (d.targets.length > 1) {
-    lines.push(locale === "en" ? `${d.targets.length} watched cards below your target price` : `${d.targets.length} cartes suivies sous votre prix cible`);
+    lines.push(m.targetsMany(d.targets.length));
   }
-  if (d.failed > 0) {
-    lines.push(locale === "en"
-      ? `${d.failed} ${plural(d.failed, locale, ["", ""], ["listing", "listings"])} could not be published`
-      : `${d.failed} ${plural(d.failed, locale, ["mise en ligne en échec", "mises en ligne en échec"], ["", ""])}`);
-  }
+  if (d.failed > 0) lines.push(m.failed(d.failed));
   // Les publications réussies et les ventes en attente complètent un résumé, sans le déclencher à elles seules.
   if (lines.length === 0) return null;
-  if (d.published > 0) {
-    lines.push(locale === "en"
-      ? `${d.published} ${plural(d.published, locale, ["", ""], ["card", "cards"])} listed`
-      : `${d.published} ${plural(d.published, locale, ["carte mise en ligne", "cartes mises en ligne"], ["", ""])}`);
-  }
-  if (d.suppliesToReorder > 0) {
-    lines.push(locale === "en"
-      ? `${d.suppliesToReorder} ${plural(d.suppliesToReorder, locale, ["", ""], ["supply", "supplies"])} to reorder`
-      : `${d.suppliesToReorder} ${plural(d.suppliesToReorder, locale, ["fourniture à commander", "fournitures à commander"], ["", ""])}`);
-  }
-  if (d.newOrders === 0 && d.toPrepare > 0) {
-    lines.push(locale === "en" ? `${d.toPrepare} ${plural(d.toPrepare, locale, ["", ""], ["sale", "sales"])} waiting to be prepared` : `${d.toPrepare} ${plural(d.toPrepare, locale, ["vente attend", "ventes attendent"], ["", ""])} d'être préparée${d.toPrepare > 1 ? "s" : ""}`);
-  }
+  if (d.published > 0) lines.push(m.published(d.published));
+  if (d.suppliesToReorder > 0) lines.push(m.suppliesToReorder(d.suppliesToReorder));
+  if (d.newOrders === 0 && d.toPrepare > 0) lines.push(m.toPrepare(d.toPrepare));
   const url = d.newOrders > 0 ? "/sales" : d.targets.length > 0 ? "/buying" : "/listings";
   return { title: "Dexlane", body: lines.join(" · "), url, tag: "digest" };
 }
@@ -214,86 +193,43 @@ export async function sendDigest(sql: Db, send: PushSender, preferences: Notific
 
 /** Fournitures passées sous leur seuil de commande : une notification par passage sous le seuil. */
 export function suppliesMessage(items: { name: string; onHand: number }[], locale: PushLocale): PushMessage {
+  const m = pushTexts(locale);
   const url = "/stock?section=supplies";
   if (items.length === 1) {
     const [x] = items;
-    const body = x!.onHand === 0
-      ? (locale === "en" ? `${x!.name}: out of stock. Time to reorder.` : `${x!.name} : épuisé. Pensez à recommander.`)
-      : (locale === "en" ? `${x!.name}: only ${x!.onHand} left. Time to reorder.` : `${x!.name} : plus que ${x!.onHand}. Pensez à recommander.`);
-    return { title: locale === "en" ? "Supplies to reorder" : "Fournitures à commander", body, url, tag: "supplies" };
+    return { title: m.suppliesTitle, body: x!.onHand === 0 ? m.supplyOut(x!.name) : m.supplyLow(x!.name, x!.onHand), url, tag: "supplies" };
   }
-  const names = items.map((x) => x.name).join(", ");
-  return {
-    title: locale === "en" ? "Supplies to reorder" : "Fournitures à commander",
-    body: locale === "en" ? `${items.length} supplies are running low: ${names}.` : `${items.length} fournitures arrivent à leur seuil : ${names}.`,
-    url,
-    tag: "supplies",
-  };
+  return { title: m.suppliesTitle, body: m.suppliesMany(items.length, items.map((x) => x.name).join(", ")), url, tag: "supplies" };
 }
 
 /** Avis à demander : les ventes livrées depuis 24 h, une notification pour toutes. */
 export function reviewsMessage(items: { orderId: string; externalId: string; buyerName: string | null }[], locale: PushLocale): PushMessage {
+  const m = pushTexts(locale);
   if (items.length === 1) {
     const [x] = items;
-    const who = x!.buyerName ?? x!.externalId;
-    return {
-      title: locale === "en" ? "Ask for a review" : "Demander un avis",
-      body: locale === "en" ? `${who} received their order yesterday: time to ask for a review.` : `${who} a reçu sa commande hier : c'est le moment de demander un avis.`,
-      url: `/sales/${x!.orderId}`,
-      tag: "reviews",
-    };
+    return { title: m.reviewTitle, body: m.review(x!.buyerName ?? x!.externalId), url: `/sales/${x!.orderId}`, tag: "reviews" };
   }
-  return {
-    title: locale === "en" ? "Ask for reviews" : "Demander des avis",
-    body: locale === "en" ? `${items.length} orders were delivered yesterday: time to ask for reviews.` : `${items.length} commandes livrées hier : c'est le moment de demander des avis.`,
-    url: "/sales?review=due",
-    tag: "reviews",
-  };
+  return { title: m.reviewsTitle, body: m.reviews(items.length), url: "/sales?review=due", tag: "reviews" };
 }
 
-export const testMessage = (locale: PushLocale): PushMessage => locale === "en"
-  ? { title: "Dexlane", body: "Notifications are on for this device.", url: "/settings/notifications", tag: "test" }
-  : { title: "Dexlane", body: "Les notifications sont activées sur cet appareil.", url: "/settings/notifications", tag: "test" };
+export const testMessage = (locale: PushLocale): PushMessage =>
+  ({ title: "Dexlane", body: pushTexts(locale).test, url: "/settings/notifications", tag: "test" });
 
 /** Quota du mois : 80 % atteints, ou tout consommé. */
 export function quotaMessage(level: 80 | 100, used: number, limit: number, locale: PushLocale): PushMessage {
+  const m = pushTexts(locale);
   const url = "/settings/plan";
-  if (level === 100) {
-    return {
-      title: locale === "en" ? "Monthly quota reached" : "Quota du mois atteint",
-      body: locale === "en"
-        ? `You have published your ${limit} cards this month. Add a pack or upgrade to keep publishing; listings already online are not affected.`
-        : `Tu as publié tes ${limit} cartes du mois. Ajoute un pack ou change de forfait pour continuer ; tes annonces en ligne ne bougent pas.`,
-      url, tag: "quota",
-    };
-  }
-  return {
-    title: locale === "en" ? "80% of your quota used" : "80 % de ton quota",
-    body: locale === "en" ? `${used} of ${limit} cards published this month.` : `${used} cartes publiées sur ${limit} ce mois-ci.`,
-    url, tag: "quota",
-  };
+  if (level === 100) return { title: m.quotaReachedTitle, body: m.quotaReached(limit), url, tag: "quota" };
+  return { title: m.quotaNearTitle, body: m.quotaNear(used, limit), url, tag: "quota" };
 }
 
 /** Bonnes affaires eBay sur les cartes suivies (#128) : une notification par passage, chaque annonce une seule fois. */
 export function ebayDealsMessage(deals: { cardName: string; totalCents: number; currency: string; discountPercent: number; url: string }[], locale: PushLocale): PushMessage {
+  const m = pushTexts(locale);
   if (deals.length === 1) {
     const [d] = deals;
     // Le prix d'une annonce se lit dans sa devise, celle du site eBay relevé (#220).
-    const total = formatAmount(d!.totalCents, d!.currency, locale === "en" ? "en-GB" : "fr-FR");
-    return {
-      title: locale === "en" ? "eBay deal" : "Bonne affaire eBay",
-      body: locale === "en"
-        ? `${d!.cardName}: ${total} with shipping, ${d!.discountPercent}% below its sale price.`
-        : `${d!.cardName} : ${total} port compris, ${d!.discountPercent} % sous son prix de vente.`,
-      url: "/buying",
-      tag: "ebay-deals",
-    };
+    return { title: m.dealTitle, body: m.deal(d!.cardName, formatAmount(d!.totalCents, d!.currency, m.intl), d!.discountPercent), url: "/buying", tag: "ebay-deals" };
   }
-  const names = [...new Set(deals.map((d) => d.cardName))].join(", ");
-  return {
-    title: locale === "en" ? "eBay deals" : "Bonnes affaires eBay",
-    body: locale === "en" ? `${deals.length} listings below their sale price: ${names}.` : `${deals.length} annonces sous leur prix de vente : ${names}.`,
-    url: "/buying",
-    tag: "ebay-deals",
-  };
+  return { title: m.dealsTitle, body: m.deals(deals.length, [...new Set(deals.map((d) => d.cardName))].join(", ")), url: "/buying", tag: "ebay-deals" };
 }

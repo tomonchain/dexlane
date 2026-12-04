@@ -1,5 +1,6 @@
 import "server-only";
-import { allTemplates, emailLocale, getTemplate, renderTemplate, type RenderedEmail } from "@dexlane/email";
+import { EMAIL_LOCALES, allTemplates, emailLocale, getTemplate, renderTemplate, type RenderedEmail } from "@dexlane/email";
+import { INTERFACE_LOCALES } from "@dexlane/shared";
 import { SITE_URL } from "@/config/site";
 
 /**
@@ -15,7 +16,10 @@ export function previewTemplates() {
   return allTemplates();
 }
 
-/** `lang` : la langue de l'aperçu (`en`) ; sinon le français. */
+/** Les langues dans lesquelles les e-mails existent, avec leur nom. */
+export const previewLanguages = () => INTERFACE_LOCALES.filter((l) => (EMAIL_LOCALES as string[]).includes(l.value));
+
+/** `lang` : la langue de l'aperçu (`en`, `de`…) ; sinon le français. */
 export function renderPreview(id: string, lang?: string | null): (RenderedEmail & { category: string; trigger: string }) | null {
   const template = getTemplate(id);
   if (!template) return null;

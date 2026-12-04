@@ -3,7 +3,7 @@ import { previewEnabled, renderPreview } from "@/lib/email-preview";
 
 export const dynamic = "force-dynamic";
 
-/** Un modèle d'e-mail tel quel : `?format=text` pour la version texte brut, `?lang=en` en anglais. Hors production seulement (#156). */
+/** Un modèle d'e-mail tel quel : `?format=text` pour la version texte brut, `?lang=en` (ou `de`, `es`, `it`) dans une autre langue. Hors production seulement (#156). */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
   if (!previewEnabled()) return new Response("Not found", { status: 404 });
   const preview = renderPreview((await ctx.params).id, req.nextUrl.searchParams.get("lang"));
