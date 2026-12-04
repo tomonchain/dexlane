@@ -90,6 +90,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
   à poser sur les coins de la carte et une loupe sous le doigt ; proposé aussi quand la carte n'a pas été repérée (#214).
 
 ### Modifié
+- Un lot de scan créé sans nom porte sa date dans la langue de la personne qui le crée, écrite à la manière du pays du
+  compte : « Batch of Dec 4, 2026, 4:02 PM » pour un compte américain en anglais (#248).
 - Langues de l'interface : le dictionnaire d'une langue ne se télécharge que pour qui lit cette langue (plus rien en
   français), et l'accord en nombre suit les règles de chaque langue. Avant toute connexion, la langue est la première
   du navigateur que l'interface parle. Ajouter une langue se résume à un dictionnaire, que la vérification contrôle

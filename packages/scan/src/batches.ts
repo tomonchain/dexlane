@@ -1,7 +1,7 @@
 import type { Candidate, CandidateVariant } from "@dexlane/catalog";
 import { accountMarket, accountTimezone, withTx, type Db } from "@dexlane/db";
 import { attachPhotos, receiveCard, resolveLocation, type CardCondition, type LocationRef, type ReceivedPosition } from "@dexlane/inventory";
-import { DomainError, cardLanguageOf } from "@dexlane/shared";
+import { DomainError, INTERFACE_LOCALES, cardLanguageOf, type InterfaceLocale } from "@dexlane/shared";
 import type { Identification } from "./identify";
 
 export * from "./order";
@@ -62,6 +62,8 @@ export interface CreateBatchInput {
   autopilot?: boolean;
   publishMode?: PublishMode;
   publishPerDay?: number | null;
+  /** Langue de la personne qui crée le lot : celle de son nom par défaut (#248). */
+  locale?: InterfaceLocale | null;
 }
 
 /** Réglages cohérents du pilote automatique, ou l'erreur qui dit ce qui manque. */
@@ -86,11 +88,34 @@ const batchSelect = (sql: Db) => sql`
     join locations l on l.id = b.location_id
     left join scan_items i on i.batch_id = b.id`;
 
+/** « Lot du 4 déc. 2026, 16:02 » dans chaque langue de l'interface ; `date` est déjà écrite à la manière de la langue. */
+const DEFAULT_BATCH_NAME: Record<InterfaceLocale, (date: string) => string> = {
+  fr: (date) => `Lot du ${date}`,
+  en: (date) => `Batch of ${date}`,
+  de: (date) => `Stapel vom ${date}`,
+  es: (date) => `Tanda del ${date}`,
+  it: (date) => `Gruppo del ${date}`,
+  pt: (date) => `Leva de ${date}`,
+  ja: (date) => `${date} のバッチ`,
+};
+
+/**
+ * Le nom d'un lot créé sans nom : la date et l'heure de sa création, à l'heure du compte (#218), dans la langue de la
+ * personne qui le crée (#248) et à la manière du pays du compte (« Dec 4, 2026, 4:02 PM » pour un compte américain en
+ * anglais). Sans langue connue, le français.
+ */
+export async function defaultBatchName(sql: Db, locale: InterfaceLocale | null, now = new Date()): Promise<string> {
+  const language = locale ?? "fr";
+  const { country } = await accountMarket(sql);
+  // La langue de la personne, les usages du pays du compte : en-US écrit « Dec 4, 2026, 4:02 PM », en-FR « 4 Dec 2026, 16:02 ».
+  const intl = Intl.DateTimeFormat.supportedLocalesOf([`${language}-${country}`])[0] ?? INTERFACE_LOCALES.find((l) => l.value === language)!.intl;
+  const date = new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeStyle: "short", timeZone: await accountTimezone(sql) }).format(now);
+  return DEFAULT_BATCH_NAME[language](date);
+}
+
 export async function createBatch(sql: Db, input: CreateBatchInput): Promise<ScanBatch> {
   const location = await resolveLocation(sql, input.location);
-  // Sans nom, le lot porte la date et l'heure de sa création, à l'heure du compte (#218).
-  const name = input.name?.trim()
-    || `Lot du ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: await accountTimezone(sql) }).format(new Date())}`;
+  const name = input.name?.trim() || await defaultBatchName(sql, input.locale ?? null);
   const auto = autopilotOf({
     autopilot: input.autopilot ?? false, publishMode: input.publishMode ?? "NONE", publishPerDay: input.publishPerDay ?? null,
     defaultCondition: input.defaultCondition ?? null,
