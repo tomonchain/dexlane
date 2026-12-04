@@ -1,7 +1,7 @@
 import { withTx, type Db } from "@dexlane/db";
 import { listPhotos, type CardCondition, type PhotoRow } from "@dexlane/inventory";
 import type { CardDetails } from "./ebay/aspects";
-import { DomainError } from "@dexlane/shared";
+import { DomainError, conditionScaleOf, type ConditionScale } from "@dexlane/shared";
 import type { ChannelId } from "./channel-ids";
 import { EBAY_MARKETPLACES, getEbaySettings } from "./ebay/setup";
 import {
@@ -13,17 +13,23 @@ const TEMPLATES = ["titleTemplate", "descriptionTemplate"] as const;
 
 /** Langue des annonces du compte (#223) : celle de son site eBay, lui-même déduit de son pays tant qu'il n'est pas choisi. */
 export async function listingLanguage(sql: Db): Promise<ListingLanguage> {
-  return listingLanguageOf(EBAY_MARKETPLACES[(await getEbaySettings(sql)).marketplaceId].language);
+  return (await listingMarket(sql)).language;
+}
+
+/** Ce que le site de vente du compte fixe pour ses annonces (#223) : leur langue et l'échelle dans laquelle l'état s'écrit. */
+export async function listingMarket(sql: Db): Promise<{ language: ListingLanguage; conditionScale: ConditionScale }> {
+  const site = EBAY_MARKETPLACES[(await getEbaySettings(sql)).marketplaceId];
+  return { language: listingLanguageOf(site.language), conditionScale: conditionScaleOf(site.country) };
 }
 
 export async function getListingSettings(sql: Db): Promise<ListingSettings> {
   const [row] = await sql<{ settings: Partial<ListingSettings> }[]>`select settings from listing_settings`;
-  const language = await listingLanguage(sql);
+  const { language, conditionScale } = await listingMarket(sql);
   const stored = { ...row?.settings };
   // Un modèle resté celui proposé dans une langue n'a pas été écrit par le vendeur : il suit la langue du site.
   for (const kind of TEMPLATES) if (stored[kind] !== undefined && isDefaultTemplate(kind, stored[kind])) delete stored[kind];
   // Fusion avec les valeurs par défaut : un réglage ajouté plus tard n'invalide pas ceux déjà enregistrés.
-  return { ...DEFAULT_LISTING_SETTINGS, ...defaultTemplates(language), ...stored, photo: { ...DEFAULT_LISTING_SETTINGS.photo, ...row?.settings.photo }, language };
+  return { ...DEFAULT_LISTING_SETTINGS, ...defaultTemplates(language), ...stored, photo: { ...DEFAULT_LISTING_SETTINGS.photo, ...row?.settings.photo }, language, conditionScale };
 }
 
 export async function saveListingSettings(sql: Db, settings: ListingSettings, actor: string): Promise<ListingSettings> {
@@ -43,8 +49,8 @@ export async function saveListingSettings(sql: Db, settings: ListingSettings, ac
       if (!promo) throw new DomainError("INVALID_LISTING_SETTINGS", "L'image de fin d'annonce n'existe plus : choisissez-en une autre.");
     }
     const before = await getListingSettings(tx);
-    // La langue se déduit du site et un modèle proposé la suit : ni l'une ni l'autre ne s'enregistrent.
-    const { language: _language, ...stored }: Partial<ListingSettings> = settings;
+    // La langue et l'échelle des états se déduisent du site, et un modèle proposé suit la langue : rien de cela ne s'enregistre.
+    const { language: _language, conditionScale: _scale, ...stored }: Partial<ListingSettings> = settings;
     for (const kind of TEMPLATES) if (isDefaultTemplate(kind, settings[kind])) delete stored[kind];
     await tx`
       insert into listing_settings (settings) values (${tx.json(stored as never)})
@@ -184,7 +190,7 @@ export async function listListingOffers(
   return {
     total: rows[0]?.total ?? 0,
     items: rows.map(({ total: _total, ...r }) => {
-      const v = variablesOf({ ...r, textLanguage: settings.language });
+      const v = variablesOf({ ...r, textLanguage: settings.language, conditionScale: settings.conditionScale });
       const lot = r.kind === "LOT" ? lots.get(r.offerId) : undefined;
       const words = lotWords(settings.language ?? "fr", lot?.lines.length ?? 0);
       const card = buildListingText(r, settings, r.titleOverride);

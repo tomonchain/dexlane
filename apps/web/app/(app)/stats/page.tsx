@@ -24,6 +24,7 @@ import type { AlertSettings, Dashboard, PriceMove, PriceMoves, SalesInsights } f
 import { cn } from "@/lib/utils";
 import { DashboardSkeleton, ListSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
+import { conditionLabel } from "@/lib/conditions";
 import { useAccount } from "@/components/plan";
 
 const CHANNEL_LABEL: Record<string, string> = { direct: "Vente directe", ebay: "eBay", cardtrader: "CardTrader" };
@@ -320,7 +321,7 @@ function SalesReport({ data }: { data: SalesInsights }) {
 
       <div className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
         <Panel title={t("Par état")} description={t("Cartes vendues selon leur état.")}>
-          <HorizontalBars format={(n) => formatNumber(n)} data={data.byCondition.map((c) => ({ key: c.key, label: `${c.key} · ${c.label}`, value: c.cards, note: formatMoney(c.revenueCents) }))} />
+          <HorizontalBars format={(n) => formatNumber(n)} data={data.byCondition.map((c) => ({ key: c.key, label: conditionLabel(c.key), value: c.cards, note: formatMoney(c.revenueCents) }))} />
         </Panel>
         <Panel title={t("Par rareté")} description={t("Les raretés qui partent le plus.")}>
           <HorizontalBars format={(n) => formatNumber(n)} data={data.byRarity.map((r) => ({ key: r.key || "none", label: r.key ? r.label : t("Sans rareté"), value: r.cards, note: formatMoney(r.revenueCents) }))} />

@@ -15,7 +15,9 @@ import { formatDateTime, inCurrency, parseMoney } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { AUTOPILOT_KEY, DEFAULT_AUTOPILOT, PUBLISH_MODES, SCAN_SESSION_KEY, defaultScanSession, type AutopilotPrefs, type ScanSession } from "@/lib/scan";
 import { useStored } from "@/lib/storage";
-import { CONDITIONS, type CardCondition, type ScanBatch } from "@/lib/types";
+import { type CardCondition, type ScanBatch } from "@/lib/types";
+import { conditionChoices, conditionColumns } from "@/lib/conditions";
+import { cn } from "@/lib/utils";
 
 export default function ScanBatchesPage() {
   const router = useRouter();
@@ -67,8 +69,8 @@ export default function ScanBatchesPage() {
         </div>
         <div className="grid gap-1.5">
           <span className="text-[13px] leading-none font-medium text-foreground/80">{t("État des cartes du lot")}</span>
-          <ChoiceGroup value={lotCondition} onValueChange={setCondition} aria-label={t("État des cartes du lot")} className="grid grid-cols-7 gap-1.5">
-            {CONDITIONS.map((c) => <Choice key={c.code} value={c.code} aria-label={c.label} title={c.label} className="px-0 font-mono text-[13px]">{c.code}</Choice>)}
+          <ChoiceGroup value={lotCondition} onValueChange={setCondition} aria-label={t("État des cartes du lot")} className={cn("grid gap-1.5", conditionColumns(conditionChoices(lotCondition).length))}>
+            {conditionChoices(lotCondition).map((c) => <Choice key={c.value} value={c.value} aria-label={c.name} title={c.name} className="px-0 font-mono text-[13px]">{c.code}</Choice>)}
           </ChoiceGroup>
           <span className="text-xs text-muted-foreground">{auto.on ? t("Appliqué à chaque carte du lot ; modifiable carte par carte avant son entrée en stock.") : t("Facultatif ici, modifiable carte par carte pendant la revue.")}</span>
         </div>

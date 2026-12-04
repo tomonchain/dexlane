@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { OrderSkeleton } from "@/components/skeletons";
 import { DeliveryCard, useDelivery, type NextStep } from "@/components/delivery-card";
 import { useCachedState } from "@/lib/cache";
+import { conditionCode } from "@/lib/conditions";
 
 type Allocation = OrderDetail["lines"][number]["allocations"][number];
 const STEPS = ["Réservée", "Prélevée", "Emballée", "Remise"];
@@ -131,7 +132,7 @@ export default function SalePage() {
               <ul className="grid divide-y">
                 {order.lines.map((l) => (
                   <li key={l.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                    <span className="min-w-0"><span className="block truncate font-medium">{l.card.name}</span><span className="text-xs text-muted-foreground">{l.condition} × {l.qty}</span></span>
+                    <span className="min-w-0"><span className="block truncate font-medium">{l.card.name}</span><span className="text-xs text-muted-foreground">{conditionCode(l.condition)} × {l.qty}</span></span>
                     <span className="tabular font-medium">{formatMoney(l.unitPriceCents * l.qty)}</span>
                   </li>
                 ))}
@@ -225,7 +226,7 @@ function PickRow({ allocation, line, editable, busy, onPick }: {
           </span>
           <span className="block truncate text-sm">{line.card.name} <span className="text-muted-foreground">× {allocation.qty}</span></span>
           <span className="block truncate text-xs text-muted-foreground">
-            {line.card.setId} {line.card.localNumber} · {variantLabel({ ...line.card, stamp: "", subtype: "" })} · {line.condition}
+            {line.card.setId} {line.card.localNumber} · {variantLabel({ ...line.card, stamp: "", subtype: "" })} · {conditionCode(line.condition)}
           </span>
         </span>
         {picked && <Badge variant="success">{t("Prélevée")}</Badge>}

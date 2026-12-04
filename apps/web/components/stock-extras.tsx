@@ -14,6 +14,7 @@ import { formatMoney, formatNumber, inCurrency, parseMoney } from "@/lib/format"
 import { t, tn } from "@/lib/i18n";
 import { moneyInput } from "@/lib/pricing";
 import type { AccountSummary, StockDetail, StockRow, StockSuggestions } from "@/lib/types";
+import { conditionCode } from "@/lib/conditions";
 
 /*
  * Ce que le stock ajoute à une carte au-delà du prix : sa gradation, les suggestions de titre et de prix (forfaits Pro
@@ -183,7 +184,7 @@ export function CreateLotModal({ rows, onClose, onCreated }: { rows: StockRow[];
         <ul className="grid max-h-56 gap-1 overflow-y-auto rounded-md border p-1">
           {rows.map((r) => (
             <li key={r.offerId} className="flex items-center gap-2 px-2 py-1 text-[13px]">
-              <span className="min-w-0 flex-1 truncate"><span className="font-medium">{r.name}</span> <span className="text-muted-foreground">· {r.setCode} {r.localNumber} · {r.condition}</span></span>
+              <span className="min-w-0 flex-1 truncate"><span className="font-medium">{r.name}</span> <span className="text-muted-foreground">· {r.setCode} {r.localNumber} · {conditionCode(r.condition)}</span></span>
               <Input
                 type="number" min={0} max={r.available} value={qty[r.offerId] ?? 0} aria-label={t("Exemplaires de {name}", { name: r.name })}
                 onChange={(e) => setQty((q) => ({ ...q, [r.offerId]: Math.max(0, Math.min(r.available, Number(e.target.value) || 0)) }))}

@@ -16,6 +16,7 @@ import { formatMoney, formatNumber, inCurrency, parseMoney } from "@/lib/format"
 import { t, tn } from "@/lib/i18n";
 import { moneyInput } from "@/lib/pricing";
 import type { ChannelState, ListingOffer, SaleLot } from "@/lib/types";
+import { conditionCode } from "@/lib/conditions";
 
 const STATUS: Record<SaleLot["status"], { label: string; variant: "success" | "warning" | "neutral" | "outline" }> = {
   IN_STOCK: { label: "À vendre", variant: "neutral" },
@@ -97,7 +98,7 @@ export default function LotsPage() {
                       <CardThumb imageUrl={m.imageUrl} size="sm" />
                       <span className="grid">
                         <span className="font-medium">{m.name}{m.qty > 1 && <span className="tabular text-muted-foreground"> × {m.qty}</span>}</span>
-                        <span className="text-xs text-muted-foreground">{[m.setName, m.localNumber, m.condition].filter(Boolean).join(" · ")}</span>
+                        <span className="text-xs text-muted-foreground">{[m.setName, m.localNumber, conditionCode(m.condition)].filter(Boolean).join(" · ")}</span>
                       </span>
                     </li>
                   ))}

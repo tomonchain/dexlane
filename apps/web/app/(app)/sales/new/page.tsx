@@ -17,6 +17,7 @@ import { t, tn } from "@/lib/i18n";
 import { moneyInput } from "@/lib/pricing";
 import { SHIPPING_MODES, salesMessage, shippingLabel } from "@/lib/sales";
 import type { SellableOffer, ShippingMode } from "@/lib/types";
+import { conditionCode } from "@/lib/conditions";
 import { ActionBar } from "@/components/ui/action-bar";
 
 interface Line {
@@ -26,7 +27,7 @@ interface Line {
 }
 
 const describe = (o: SellableOffer) =>
-  `${o.card.setId} ${o.card.localNumber} · ${o.card.language.toUpperCase()} · ${variantLabel({ ...o.card, stamp: "", subtype: "" })} · ${o.condition}`;
+  `${o.card.setId} ${o.card.localNumber} · ${o.card.language.toUpperCase()} · ${variantLabel({ ...o.card, stamp: "", subtype: "" })} · ${conditionCode(o.condition)}`;
 
 export default function NewSalePage() {
   const router = useRouter();
@@ -117,7 +118,7 @@ export default function NewSalePage() {
                         variant="outline"
                         size="sm"
                         disabled={chosen.has(o.offerId)}
-                        aria-label={t("Ajouter {name} {condition}", { name: o.card.name, condition: o.condition })}
+                        aria-label={t("Ajouter {name} {condition}", { name: o.card.name, condition: conditionCode(o.condition) })}
                         onClick={() => setLines((ls) => [...ls, { offer: o, qty: 1, price: o.targetPriceCents !== null ? moneyInput(o.targetPriceCents) : "" }])}
                       >
                         <Plus /> {chosen.has(o.offerId) ? t("Ajoutée") : t("Ajouter")}

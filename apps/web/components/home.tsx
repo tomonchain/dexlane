@@ -17,6 +17,7 @@ import { HomeSkeleton } from "./skeletons";
 import { useCachedState } from "@/lib/cache";
 import { insights, type HomeInsights } from "@/lib/insights";
 import { OnboardingBanner } from "./insights/onboarding";
+import { conditionCode } from "@/lib/conditions";
 
 interface Data {
   stock: StockPage;
@@ -248,7 +249,7 @@ export function Home() {
                 <span className="grid min-w-0 flex-1 gap-0.5">
                   <span className="truncate text-sm font-medium">{listing.name}</span>
                   <span className="truncate text-xs text-muted-foreground">
-                    {shortDay().format(new Date(listing.listedAt))} · {listing.setName ?? listing.setId} · {listing.localNumber} · {variantLabel({ finish: listing.finish, edition: listing.edition, stamp: "", subtype: "" })} · {listing.condition}
+                    {shortDay().format(new Date(listing.listedAt))} · {listing.setName ?? listing.setId} · {listing.localNumber} · {variantLabel({ finish: listing.finish, edition: listing.edition, stamp: "", subtype: "" })} · {conditionCode(listing.condition)}
                   </span>
                 </span>
                 <Badge variant="outline">{CHANNEL_LABEL[listing.channel] ? t(CHANNEL_LABEL[listing.channel]!) : listing.channel}{listing.simulated ? ` · ${t("simulé")}` : ""}</Badge>

@@ -1,5 +1,5 @@
 import type { CardCondition } from "@dexlane/inventory";
-import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, countryLocale, formatAmount } from "@dexlane/shared";
+import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, conditionCode, conditionName, countryLocale, formatAmount, type ConditionScale } from "@dexlane/shared";
 
 /** Longueur maximale d'un titre d'annonce (limite eBay, la plus stricte des canaux visés). */
 export const TITLE_MAX = 80;
@@ -45,6 +45,8 @@ export interface ListingSettings {
    * pas, et un modèle resté celui proposé la suit.
    */
   language?: ListingLanguage;
+  /** Échelle des états de ce site (#223) : celle de TCGplayer sur eBay.com et eBay.ca, celle de Cardmarket ailleurs. En lecture seule, comme la langue. */
+  conditionScale?: ConditionScale;
 }
 
 /**
@@ -172,10 +174,6 @@ export const VARIABLES = [
 ] as const;
 export type VariableKey = (typeof VARIABLES)[number]["key"];
 
-const CONDITION_NAMES: Record<CardCondition, string> = {
-  MT: "Mint", NM: "Near Mint", EX: "Excellent", GD: "Good", LP: "Light Played", PL: "Played", PO: "Poor",
-};
-
 /** Ce qu'on sait d'une offre pour rédiger son annonce. */
 export interface ListingSubject {
   name: string;
@@ -198,6 +196,8 @@ export interface ListingSubject {
   country?: string;
   /** Langue des textes de l'annonce (#223) : celle du site de vente. Sans elle : le français. */
   textLanguage?: ListingLanguage;
+  /** Échelle dans laquelle l'état s'écrit ({etat}, {etat_nom}) ; celle de Cardmarket par défaut. */
+  conditionScale?: ConditionScale;
   /** Carte gradée : société de gradation et note (« PSA », « 10 »). */
   grader?: string | null;
   grade?: string | null;
@@ -236,8 +236,8 @@ export function variablesOf(s: ListingSubject): Record<VariableKey, string> {
     rarete: s.rarity ?? "",
     langue: s.language.toUpperCase(),
     langue_nom: WORDS[s.textLanguage ?? "fr"].languages[s.language.slice(0, 2)] ?? s.language.toUpperCase(),
-    etat: s.condition,
-    etat_nom: CONDITION_NAMES[s.condition],
+    etat: conditionCode(s.condition, s.conditionScale ?? "EU"),
+    etat_nom: conditionName(s.condition, s.conditionScale ?? "EU"),
     prix: priceText(s),
     sku: s.offerSku,
     gradation: gradingLabel(s),
@@ -289,12 +289,12 @@ export interface ListingText {
 
 export function buildListingText(
   subject: ListingSubject,
-  settings: Pick<ListingSettings, "titleTemplate" | "descriptionTemplate" | "language">,
+  settings: Pick<ListingSettings, "titleTemplate" | "descriptionTemplate" | "language" | "conditionScale">,
   /** Titre choisi pour cette offre (suggestion appliquée, titre d'un lot) : il remplace le modèle. */
   titleOverride?: string | null,
 ): ListingText {
-  // Les mots des variables suivent la langue des réglages, sauf si l'offre dit la sienne.
-  subject = { ...subject, textLanguage: subject.textLanguage ?? settings.language };
+  // Les mots des variables suivent la langue et l'échelle des états des réglages, sauf si l'offre dit les siennes.
+  subject = { ...subject, textLanguage: subject.textLanguage ?? settings.language, conditionScale: subject.conditionScale ?? settings.conditionScale };
   const values = variablesOf(subject);
   const titleValues = { ...values };
   // Une carte gradée s'annonce par sa note (« PSA 10 ») : là où le modèle ne la place pas, elle prend la place de l'état,

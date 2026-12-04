@@ -23,6 +23,7 @@ import { CONFIDENCE_HINT, CONFIDENCE_LABEL } from "@/lib/pricing";
 import type { CardPage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCachedState } from "@/lib/cache";
+import { conditionCode } from "@/lib/conditions";
 
 type Variant = CardPage["variants"][number];
 type Offer = CardPage["offers"][number];
@@ -136,7 +137,7 @@ function OfferGroup({ offer, copies, variant, onChanged }: { offer: Offer; copie
   return (
     <li className="grid gap-2 px-4 py-3" data-testid={`card-offer-${offer.offerSku}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <span className="text-sm font-medium">{variant ? variantLabel(variant) : t("Variante")} · {offer.condition}</span>
+        <span className="text-sm font-medium">{variant ? variantLabel(variant) : t("Variante")} · {conditionCode(offer.condition)}</span>
         <span className="inline-flex items-center gap-1.5 text-[13px]"><span className={cn("size-2 rounded-full", status.dot)} aria-hidden />{t(status.label)}</span>
         {offer.listings.map((l) => (
           <Badge key={l.id} variant="outline">{CHANNEL[l.channel] ? t(CHANNEL[l.channel]!) : l.channel} · {formatMoney(l.priceCents)}{l.simulated ? ` · ${t("simulé")}` : ""}</Badge>
@@ -287,7 +288,7 @@ export default function CardDetailPage() {
                       <Link href={`/sales/${sale.orderId}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm outline-none transition-colors hover:bg-accent/60 focus-visible:bg-accent">
                         <Code className="text-[13px] font-semibold">{sale.externalId}</Code>
                         <span className="text-[13px] text-muted-foreground">{CHANNEL[sale.channel] ?? sale.channel} · {formatDateTime(sale.orderedAt)} · {STAGE[sale.stage] ? t(STAGE[sale.stage]!) : sale.stage}</span>
-                        <span className="text-[13px]">{sale.qty} × {variant ? variantLabel(variant) : ""} · {sale.condition}</span>
+                        <span className="text-[13px]">{sale.qty} × {variant ? variantLabel(variant) : ""} · {conditionCode(sale.condition)}</span>
                         <span className="tabular ml-auto font-semibold">{formatMoney(sale.qty * sale.unitPriceCents)}</span>
                       </Link>
                     </li>

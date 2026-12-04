@@ -1,7 +1,7 @@
 import type { Db } from "@dexlane/db";
 import { listPhotos, type CardCondition, type PhotoRow } from "@dexlane/inventory";
 import { DomainError } from "@dexlane/shared";
-import { getListingSettings, listingBlockers, listingLanguage, listingsOf, type ListingBlocker, type ListingState } from "./store";
+import { getListingSettings, listingBlockers, listingMarket, listingsOf, type ListingBlocker, type ListingState } from "./store";
 import { buildListingText, suggestTitle, type ListingText } from "./template";
 
 /**
@@ -227,10 +227,11 @@ export async function stockSuggestions(sql: Db, offerId: string): Promise<StockS
   const detail = await getStockDetail(sql, offerId);
   const [set] = await sql<{ serieName: string | null; officialCount: number | null }[]>`
     select serie_name, card_count_official as official_count from catalog_sets where id = ${detail.setId} and language = ${detail.language}`;
+  const market = await listingMarket(sql);
   return {
     title: {
       current: detail.text.title,
-      suggested: suggestTitle({ ...detail, serieName: set?.serieName ?? null, officialCount: set?.officialCount ?? null, textLanguage: await listingLanguage(sql) }),
+      suggested: suggestTitle({ ...detail, serieName: set?.serieName ?? null, officialCount: set?.officialCount ?? null, textLanguage: market.language, conditionScale: market.conditionScale }),
       custom: detail.titleOverride !== null,
     },
     price: {

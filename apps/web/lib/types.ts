@@ -118,16 +118,6 @@ export interface InventoryPage {
   offset: number;
 }
 
-export const CONDITIONS: { code: CardCondition; label: string }[] = [
-  { code: "MT", label: "Mint" },
-  { code: "NM", label: "Near Mint" },
-  { code: "EX", label: "Excellent" },
-  { code: "GD", label: "Good" },
-  { code: "LP", label: "Light Played" },
-  { code: "PL", label: "Played" },
-  { code: "PO", label: "Poor" },
-];
-
 export type { OrderStage, SalesTotals, ShippingMode, Carrier };
 export type OrderSummary = Json<OrderSummaryRow>;
 export type OrderDetail = Json<OrderDetailRow>;

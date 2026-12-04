@@ -14,6 +14,7 @@ import { toMajor } from "@dexlane/shared";
 import { formatMoney, formatNumber, inCurrency, parseMoney } from "@/lib/format";
 import { formatAmount, insights, type DormantCard, type RepriceLine } from "@/lib/insights";
 import { currency, t, tn } from "@/lib/i18n";
+import { conditionCode } from "@/lib/conditions";
 
 const price = (c: Pick<DormantCard, "currency" | "priceCents">) => formatAmount({ currency: c.currency, cents: c.priceCents });
 
@@ -93,7 +94,7 @@ export function DormantCards() {
                     <CardThumb imageUrl={c.imageUrl} size="sm" className="w-7 rounded-[3px]" />
                     <span className="grid min-w-0">
                       <span className="truncate font-medium">{c.name}</span>
-                      <span className="truncate text-xs text-muted-foreground">{[c.setName, c.localNumber, c.condition, tn(c.available, "{n} exemplaire", "{n} exemplaires")].filter(Boolean).join(" · ")}</span>
+                      <span className="truncate text-xs text-muted-foreground">{[c.setName, c.localNumber, conditionCode(c.condition), tn(c.available, "{n} exemplaire", "{n} exemplaires")].filter(Boolean).join(" · ")}</span>
                     </span>
                   </span>
                   <span className="text-right font-medium">{price(c)}</span>
