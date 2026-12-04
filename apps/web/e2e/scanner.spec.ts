@@ -1842,17 +1842,34 @@ test("notifications : réglage par appareil et choix de ce qui est signalé", as
   await expect.poll(async () => ((await (await page.request.get("/api/notifications")).json()) as { preferences: { watched: boolean } }).preferences.watched).toBe(true);
 });
 
-/** Photo de téléphone factice : une carte (bord jaune, intérieur clair) posée sur une table sombre. */
-function cardPhoto(): Buffer {
+/**
+ * Photo de téléphone factice : une carte (bord jaune, intérieur clair, coins arrondis) posée sur une table sombre et
+ * prise de biais — tournée de 9°, le haut plus étroit que le bas. `corners` donne ses quatre coins, en fractions de la
+ * photo, dans l'ordre haut-gauche, haut-droit, bas-droit, bas-gauche.
+ */
+function cardPhoto(): { buffer: Buffer; corners: { x: number; y: number }[] } {
   const width = 600, height = 800;
-  const card = { x: 150, y: 120, w: 300, h: 419 };
+  const card = { cx: 300, cy: 395, w: 300, h: 419, angle: (9 * Math.PI) / 180, taper: 0.14 };
+  const cos = Math.cos(card.angle), sin = Math.sin(card.angle);
+  /** Point de la carte (u, v de 0 à 1) → pixel de la photo. */
+  const toPhoto = (u: number, v: number) => {
+    const x = (u - 0.5) * card.w * (1 + card.taper * (v - 0.5)), y = (v - 0.5) * card.h;
+    return { x: card.cx + x * cos - y * sin, y: card.cy + x * sin + y * cos };
+  };
+  const radius = 0.047 * 63, border = 3; // en millimètres, sur une carte de 63 × 88
   const row = width * 3 + 1;
   const px = Buffer.alloc(row * height);
   for (let y = 0; y < height; y++) {
     px[y * row] = 0;
     for (let x = 0; x < width; x++) {
-      const inCard = x >= card.x && x < card.x + card.w && y >= card.y && y < card.y + card.h;
-      const inner = inCard && x >= card.x + 15 && x < card.x + card.w - 15 && y >= card.y + 15 && y < card.y + card.h - 15;
+      // Pixel de la photo → millimètres sur la carte.
+      const dx = x - card.cx, dy = y - card.cy;
+      const v = (-dx * sin + dy * cos) / card.h + 0.5;
+      const u = (dx * cos + dy * sin) / (card.w * (1 + card.taper * (v - 0.5))) + 0.5;
+      const mx = u * 63, my = v * 88;
+      const ex = Math.max(radius - mx, mx - (63 - radius), 0), ey = Math.max(radius - my, my - (88 - radius), 0);
+      const inCard = u >= 0 && u <= 1 && v >= 0 && v <= 1 && Math.hypot(ex, ey) <= radius;
+      const inner = inCard && mx >= border && mx <= 63 - border && my >= border && my <= 88 - border;
       const [r, g, b] = inner ? [245, 240, 215] : inCard ? [250, 205, 30] : [40 + ((x * 7 + y * 3) % 9), 40, 46];
       px.set([r, g, b], y * row + 1 + x * 3);
     }
@@ -1870,10 +1887,45 @@ function cardPhoto(): Buffer {
   header.writeUInt32BE(height, 4);
   header[8] = 8;
   header[9] = 2;
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(px)), chunk("IEND", Buffer.alloc(0))]);
+  return {
+    buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(px)), chunk("IEND", Buffer.alloc(0))]),
+    corners: [toPhoto(0, 0), toPhoto(1, 0), toPhoto(1, 1), toPhoto(0, 1)].map((p) => ({ x: p.x / width, y: p.y / height })),
+  };
 }
 
-test("photo au téléphone : la carte est repérée, redressée et recadrée au format carte avant la lecture", async ({ page }) => {
+/**
+ * Ce que montre la carte recadrée : sa proportion, et la couleur de quelques points — les quatre angles de l'image et
+ * le milieu de ses quatre marges (la table), puis l'intérieur de chaque bord de la carte (son liseré jaune).
+ */
+async function croppedCard(page: Page) {
+  return page.getByRole("img", { name: "Photo prise" }).first().evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const kind = (u: number, v: number) => {
+      const [r, g, b] = ctx.getImageData(Math.round(u * (canvas.width - 1)), Math.round(v * (canvas.height - 1)), 1, 1).data;
+      return r! < 100 && g! < 100 && b! < 100 ? "table" : r! > 200 && g! > 150 && b! < 120 ? "liseré" : "autre";
+    };
+    return {
+      ratio: canvas.width / canvas.height,
+      angles: [kind(0.004, 0.004), kind(0.996, 0.004), kind(0.996, 0.996), kind(0.004, 0.996)],
+      marges: [kind(0.5, 0.012), kind(0.988, 0.5), kind(0.5, 0.988), kind(0.012, 0.5)],
+      bords: [kind(0.5, 0.05), kind(0.935, 0.5), kind(0.5, 0.95), kind(0.065, 0.5)],
+    };
+  });
+}
+/** Carte entière avec sa marge : proportion d'une carte entourée de 5 % de sa largeur, table aux angles et sur les quatre marges. */
+function expectWholeCard(view: Awaited<ReturnType<typeof croppedCard>>) {
+  expect(view.ratio).toBeCloseTo((63 * 1.1) / (88 + 6.3), 2);
+  expect(view.angles, "les quatre angles de l'image montrent la table").toEqual(["table", "table", "table", "table"]);
+  expect(view.marges, "une marge de table entoure la carte").toEqual(["table", "table", "table", "table"]);
+  expect(view.bords, "les quatre bords de la carte sont dans l'image").toEqual(["liseré", "liseré", "liseré", "liseré"]);
+}
+
+test("photo au téléphone : la carte prise de biais est repérée, mise à plat et recadrée avec ses bords et ses angles", async ({ page }) => {
   await login(page);
   await page.request.put("/api/app-settings", { data: { intakeMode: "CAMERA" } });
   // Les messages du recadrage (OpenCV trop long à charger ou en échec, carte non repérée) passent dans le journal du test.
@@ -1885,16 +1937,53 @@ test("photo au téléphone : la carte est repérée, redressée et recadrée au 
   // dans cet intervalle sur le champ venu du serveur a été perdue en CI, l'écran restant vide (#174). Le bouton de prise
   // de vue ne s'active qu'une fois l'écran prêt, comme pour quelqu'un qui le touche.
   await expect(page.getByRole("button", { name: "Photographier une carte" })).toBeEnabled();
-  await page.getByTestId("photo-input").setInputFiles({ name: "carte.png", mimeType: "image/png", buffer: cardPhoto() });
+  await page.getByTestId("photo-input").setInputFiles({ name: "carte.png", mimeType: "image/png", buffer: cardPhoto().buffer });
   const photo = page.getByRole("img", { name: "Photo prise" }).first();
   await expect(photo, "la photo est prise en compte par l'écran").toBeVisible();
   // `data-crop` suit le recadrage : « pending » pendant le traitement, puis « cropped » ou la raison pour laquelle la photo
   // d'origine est gardée (« opencv-timeout » après 20 s d'attente d'OpenCV, « opencv-failed », « not-found »…).
   await expect(photo).toHaveAttribute("data-crop", /^(?!pending$)/, { timeout: 30_000 });
   expect(await photo.getAttribute("data-crop"), "issue du recadrage").toBe("cropped");
-  await expect(page.getByTestId("photo-cropped")).toBeVisible();
-  const ratio = await page.getByRole("img", { name: "Photo prise" }).first().evaluate((img: HTMLImageElement) => img.naturalWidth / img.naturalHeight);
-  expect(ratio).toBeCloseTo(63 / 88, 2);
+  await expect(page.getByTestId("photo-cropped")).toHaveText("Carte recadrée automatiquement");
+  // La carte est à plat (ses bords longent ceux de l'image, à distance égale) et rien n'en est rogné (#214).
+  expectWholeCard(await croppedCard(page));
+});
+
+test("photo au téléphone : sans repérage automatique, le cadrage se fait à la main sur la photo d'origine", async ({ page }) => {
+  await login(page);
+  await page.request.put("/api/app-settings", { data: { intakeMode: "CAMERA" } });
+  // OpenCV ne se charge pas (réseau coupé au mauvais moment) : la photo reste telle quelle, et le cadrage à la main,
+  // qui se passe de lui, prend le relais.
+  await page.route(/opencv/, (route) => route.abort());
+  await page.goto("/add");
+  await expect(page.getByRole("button", { name: "Photographier une carte" })).toBeEnabled();
+  const shot = cardPhoto();
+  await page.getByTestId("photo-input").setInputFiles({ name: "carte.png", mimeType: "image/png", buffer: shot.buffer });
+  const photo = page.getByRole("img", { name: "Photo prise" }).first();
+  await expect(photo).toHaveAttribute("data-crop", "opencv-failed", { timeout: 30_000 });
+  await expect(page.getByTestId("photo-not-cropped")).toBeVisible();
+
+  await page.getByTestId("adjust-crop").click();
+  const editor = page.getByTestId("crop-editor");
+  const box = (await editor.getByRole("img", { name: "Photo d'origine" }).boundingBox())!;
+  // Chaque poignée est tirée sur un coin de la carte ; la loupe montre l'endroit visé pendant le geste.
+  for (const [index, corner] of shot.corners.entries()) {
+    const handle = (await editor.getByTestId(`crop-handle-${index}`).boundingBox())!;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + corner.x * box.width, box.y + corner.y * box.height, { steps: 4 });
+    if (index === 0) await expect(editor.getByTestId("crop-loupe")).toBeVisible();
+    await page.mouse.up();
+  }
+  await expect(editor.getByTestId("crop-loupe")).toHaveCount(0);
+  // La carte recadrée est déposée à la place de la photo d'origine : c'est elle qui suivra la carte en stock.
+  const stored = page.waitForResponse((r) => r.url().includes("/api/photos") && r.request().method() === "POST");
+  await editor.getByTestId("crop-apply").click();
+  expect((await stored).status()).toBe(201);
+  await expect(editor).toHaveCount(0);
+  await expect(photo).toHaveAttribute("data-crop-source", "manual");
+  await expect(page.getByTestId("photo-cropped")).toHaveText("Carte recadrée à la main");
+  expectWholeCard(await croppedCard(page));
 });
 
 test("stock › fournitures : ajout depuis une suggestion, alerte « à commander », commande, entrée, et journal des mouvements", async ({ page }) => {

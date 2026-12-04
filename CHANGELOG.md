@@ -22,6 +22,15 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+### Ajouté
+- Ajouter une carte : « Ajuster le cadrage » sur l'écran de confirmation rouvre la photo d'origine avec quatre poignées
+  à poser sur les coins de la carte et une loupe sous le doigt ; proposé aussi quand la carte n'a pas été repérée (#214).
+
+### Modifié
+- Photos prises au téléphone : la carte recadrée garde une marge de fond autour d'elle, ses bords et ses quatre angles
+  restent visibles au lieu d'être rognés. Le repérage de la carte tient compte des coins arrondis, d'un doigt posé sur
+  un coin et des fonds colorés, pour une carte vraiment à plat (#214).
+
 ## [0.13.0] — 2026-12-01
 
 La demande d'avis part à l'acheteur par la messagerie eBay. Une vente remboursée n'a plus d'action de suivi, et
