@@ -1,14 +1,14 @@
-import { interfaceLocale } from "@dexlane/shared";
+import { INTERFACE_LOCALES, interfaceLocale } from "@dexlane/shared";
 import { CATEGORIES, type CategoryId } from "./categories";
-import { en } from "./i18n/en";
-import { fr, type Messages } from "./i18n/fr";
+import { TEXTS as MESSAGES, type EmailLocale, type Messages } from "./i18n";
 import { renderHtml, renderText, type Body, type Frame } from "./layout";
 import { safeTimeZone } from "./time";
 
 /** Langues des e-mails ; le français est la langue d'origine, et celle d'un destinataire dont la langue n'est pas connue. */
-export type Locale = "fr" | "en";
-export const EMAIL_LOCALES: Locale[] = ["fr", "en"];
-const MESSAGES: Record<Locale, Messages> = { fr, en };
+export type Locale = EmailLocale;
+export const EMAIL_LOCALES = Object.keys(MESSAGES) as Locale[];
+/** Région des dates, des nombres et des montants d'une langue ; l'anglais s'écrit à la britannique. */
+const INTL = Object.fromEntries(INTERFACE_LOCALES.map((l) => [l.value, l.intl])) as Record<Locale, string>;
 /**
  * La langue d'un e-mail d'après la langue enregistrée d'un utilisateur ; absente : null. Une langue de l'interface
  * dont les e-mails n'ont pas encore les textes (#225) les reçoit en anglais.
@@ -91,7 +91,7 @@ export function helpers(ctx: RenderContext): Helpers {
   const locale = ctx.locale ?? "fr";
   const m = MESSAGES[locale];
   // L'anglais s'écrit à la britannique : « 30 November 2026 » et « 14:05 » se lisent sans ambiguïté partout.
-  const intl = locale === "en" ? "en-GB" : "fr-FR";
+  const intl = INTL[locale];
   const asDate = (v: string | Date) => (v instanceof Date ? v : new Date(v));
   const base = ctx.baseUrl.replace(/\/+$/, "");
   // L'espace fine insécable des nombres français devient une espace insécable, que tous les lecteurs d'e-mails affichent.

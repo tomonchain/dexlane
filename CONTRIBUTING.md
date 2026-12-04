@@ -49,7 +49,8 @@ Le [README](README.md) décrit l'application en détail, écran par écran.
 
 - **Langue** : l'interface, les commentaires, les messages de commit et les issues sont en français. L'interface est
   traduite en anglais : tout texte affiché passe par `t()`, avec sa traduction dans `apps/web/lib/i18n/en` ; un
-  texte d'e-mail s'écrit dans `packages/email/src/i18n/fr.ts` et `en.ts`. La vérification fait partie de `pnpm test`.
+  texte d'e-mail s'écrit dans `packages/email/src/i18n/fr.ts` et dans le fichier de chaque langue (`en.ts`,
+  `de.ts`…). La vérification fait partie de `pnpm test`.
   Une langue de plus : une ligne dans `INTERFACE_LOCALES` (`packages/shared/src/locales.ts`) et son dictionnaire
   (`apps/web/lib/i18n/dictionaries.ts`) ; la vérification liste ce qui lui manque.
 - **Base de données** : on n'édite jamais une migration déjà livrée (`infra/migrations`), on en ajoute une nouvelle.

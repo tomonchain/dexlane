@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { previewEnabled, previewTemplates, renderPreview } from "@/lib/email-preview";
+import { previewEnabled, previewLanguages, previewTemplates, renderPreview } from "@/lib/email-preview";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "E-mails · Dexlane", robots: { index: false, follow: false } };
@@ -19,14 +19,15 @@ export default async function EmailPreviewPage({ searchParams }: { searchParams:
   if (!previewEnabled()) notFound();
   const { id, view, lang } = await searchParams;
   // Langue de l'aperçu, gardée d'un lien à l'autre.
-  const english = lang === "en";
-  const query = (params: Record<string, string | undefined>) => {
-    const q = new URLSearchParams(Object.entries({ ...params, lang: english ? "en" : undefined }).flatMap(([k, v]) => (v ? [[k, v]] : [])));
+  const languages = previewLanguages();
+  const language = languages.find((l) => l.value === lang)?.value ?? "fr";
+  const query = (params: Record<string, string | undefined>, other = language) => {
+    const q = new URLSearchParams(Object.entries({ ...params, lang: other === "fr" ? undefined : other }).flatMap(([k, v]) => (v ? [[k, v]] : [])));
     return q.size ? `?${q}` : "";
   };
   const templates = previewTemplates();
   const current = id && templates.some((t) => t.id === id) ? id : templates[0]!.id;
-  const preview = renderPreview(current, lang)!;
+  const preview = renderPreview(current, language)!;
   const groups = Object.entries(Object.groupBy(templates, (t) => t.category));
 
   return (
@@ -58,7 +59,9 @@ export default async function EmailPreviewPage({ searchParams }: { searchParams:
             <Link className="underline" href={`/dev/emails${query({ id: current })}`}>HTML</Link>
             <Link className="underline" href={`/dev/emails${query({ id: current, view: "text" })}`}>Texte brut</Link>
             <a className="underline" href={`/dev/emails/${current}${query({})}`} target="_blank" rel="noreferrer">Ouvrir seul</a>
-            <Link className="underline" href={`/dev/emails?id=${current}${view === "text" ? "&view=text" : ""}${english ? "" : "&lang=en"}`}>{english ? "Français" : "English"}</Link>
+            {languages.filter((l) => l.value !== language).map((l) => (
+              <Link key={l.value} className="underline" href={`/dev/emails${query({ id: current, view: view === "text" ? "text" : undefined }, l.value)}`}>{l.label}</Link>
+            ))}
             {Object.keys(preview.headers).length > 0 && <span className="text-muted-foreground">En-têtes : {Object.keys(preview.headers).join(", ")}</span>}
           </p>
         </header>

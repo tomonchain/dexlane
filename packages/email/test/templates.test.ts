@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATEGORIES, CORE_TEMPLATES, en, fr, publishFailuresDigest, quotaReached, renderTemplate, twoFactorChanged, maskEmail } from "../src";
-import { textsFor } from "../src/i18n";
-import { emailLocale, messages } from "../src/template";
+import { TEXTS, textsFor } from "../src/i18n";
+import { EMAIL_LOCALES, emailLocale, messages } from "../src/template";
 
 const ctx = { baseUrl: "https://dexlane.example", timeZone: "Europe/Paris", unsubscribeUrl: "https://dexlane.example/email/unsubscribe?t=jeton", publisher: "Éditeur SAS, 1 rue de l'Exemple, 75000 Paris" };
 
@@ -116,15 +116,48 @@ describe("e-mails en anglais (#217)", () => {
     typeof node === "string" ? [[path, node]] : Object.entries(node as object).flatMap(([key, value]) => flatten(value, path ? `${path}.${key}` : key));
   const variables = (text: string) => [...text.matchAll(/\{([a-z0-9_]+)\}/g)].map((m) => m[1]).sort().join(",");
 
-  it("chaque texte a sa traduction, avec les mêmes variables", () => {
-    const french = new Map(flatten(fr));
-    const translated = new Map(flatten(en));
-    expect([...translated.keys()].sort()).toEqual([...french.keys()].sort());
-    for (const [path, text] of french) {
-      expect(variables(translated.get(path)!), path).toBe(variables(text));
-      // Un texte laissé en français se voit : seuls le nom de la marque et quelques mots communs s'écrivent pareil.
-      if (!["common.brand", "categories.service.label", "categories.service.explanation"].includes(path)) expect(translated.get(path), path).not.toBe(text);
-    }
+  // Un texte laissé en français se voit : seuls le nom de la marque et quelques mots communs s'écrivent pareil.
+  const SAME_AS_FRENCH = ["common.brand", "categories.service.label", "categories.service.explanation", "support_request.from"];
+  const translations = EMAIL_LOCALES.filter((locale) => locale !== "fr");
+
+  it("les e-mails existent en anglais, en allemand, en espagnol et en italien (#225)", () => {
+    expect(translations).toEqual(["en", "de", "es", "it"]);
+  });
+
+  for (const locale of translations) {
+    it(`${locale} : chaque texte a sa traduction, avec les mêmes variables`, () => {
+      const french = new Map(flatten(fr));
+      const translated = new Map(flatten(TEXTS[locale]));
+      expect([...translated.keys()].sort()).toEqual([...french.keys()].sort());
+      for (const [path, text] of french) {
+        expect(variables(translated.get(path)!), path).toBe(variables(text));
+        if (!SAME_AS_FRENCH.includes(path)) expect(translated.get(path), path).not.toBe(text);
+      }
+    });
+  }
+
+  for (const locale of translations.filter((l) => l !== "en")) {
+    it(`${locale} : chaque modèle se rend dans sa langue, sans variable oubliée ni texte fixe d'une autre langue`, () => {
+      for (const template of CORE_TEMPLATES) {
+        const out = renderTemplate(template, template.sample, { ...ctx, locale });
+        expect(`${out.subject}\n${out.text}`, template.id).not.toMatch(/\{[a-z0-9_]+\}|undefined|NaN/);
+        expect(out.html, template.id).toContain(`<html lang="${locale}">`);
+        expect(out.text, template.id).not.toMatch(/L'équipe Dexlane|E-mail de service|Se désabonner|Gérer mes notifications|The Dexlane team|Unsubscribe|\d h \d\d(?! min)|1er /);
+      }
+    });
+  }
+
+  it("dates, montants et nombres suivent l'usage de chaque langue (#225)", () => {
+    const changed = CORE_TEMPLATES.find((t) => t.id === "password_changed")!;
+    const at = (locale: "de" | "es" | "it") => renderTemplate(changed, { at: "2026-11-30T23:30:00Z" }, { ...ctx, locale }).text;
+    expect(at("de")).toContain("am 1. Dezember 2026 um 00:30");
+    expect(at("es")).toContain("el 1 de diciembre de 2026 a las 00:30");
+    expect(at("it")).toContain("il 1 dicembre 2026 alle 00:30");
+    const failures = Array.from({ length: 12 }, (_, i) => ({ name: `Karte ${i + 1}`, reason: "MISSING_PHOTO" }));
+    const digest = renderTemplate(publishFailuresDigest, { total: 1250, failures }, { ...ctx, locale: "de" });
+    expect(digest.subject).toBe("1.250 Angebote konnten nicht veröffentlicht werden");
+    expect(digest.text).toContain("- Karte 10: ein Foto fehlt");
+    expect(renderTemplate(quotaReached, quotaReached.sample, { ...ctx, locale: "it" }).text).toMatch(/500 carte .*10,00\u00a0€/);
   });
 
   for (const template of CORE_TEMPLATES) {
@@ -159,13 +192,14 @@ describe("e-mails en anglais (#217)", () => {
     expect(renderTemplate(twoFactorChanged, { enabled: true, at: "2026-11-30T13:05:00Z" }, english).subject).toBe("Two-factor authentication turned on");
   });
 
-  it("writes in English to a user whose interface language has no e-mail texts yet (#225)", () => {
-    expect([emailLocale("fr"), emailLocale("en")]).toEqual(["fr", "en"]);
+  it("writes to each user in their interface language, in English when it has no e-mail texts yet (#225)", () => {
+    expect(["fr", "en", "de", "es", "it"].map(emailLocale)).toEqual(["fr", "en", "de", "es", "it"]);
     // Sans langue connue de l'interface, la langue d'origine : le français.
     expect([emailLocale(null), emailLocale(undefined), emailLocale("xx")]).toEqual([null, null, null]);
     expect(messages(null)).toBe(fr);
     expect(messages("en")).toBe(en);
     expect(textsFor("fr").marketingConsent).toBe(fr.marketingConsent);
+    expect(textsFor("de").marketingConsent).toBe(TEXTS.de.marketingConsent);
     expect(textsFor("ja").marketingConsent).toBe(en.marketingConsent);
   });
 });

@@ -300,6 +300,14 @@ describe("phone notifications", () => {
 
     expect((await pcall("POST", "/api/notifications/test")).json).toEqual({ sent: 2, removed: 0, failed: 0 });
     expect(sent.map((m) => m.body)).toEqual(["Les notifications sont activées sur cet appareil.", "Notifications are on for this device."]);
+    // Un appareil dans une autre langue de l'interface reçoit ses notifications dans cette langue (#225).
+    const tablet = { endpoint: "https://push.example/tablet", keys: { p256dh: "r".repeat(87), auth: "c".repeat(22) }, locale: "de" };
+    expect((await pcall("POST", "/api/notifications/subscriptions", tablet)).json).toEqual({ devices: 3 });
+    expect((await pcall("POST", "/api/notifications/subscriptions", { ...tablet, locale: "xx" })).status).toBe(400);
+    sent.length = 0;
+    await pcall("POST", "/api/notifications/test");
+    expect(sent.map((m) => m.body)).toContain("Benachrichtigungen sind auf diesem Gerät aktiviert.");
+    expect((await pcall("POST", "/api/notifications/subscriptions/remove", { endpoint: tablet.endpoint })).json).toEqual({ devices: 2 });
 
     // Rien de nouveau : pas de notification.
     sent.length = 0;

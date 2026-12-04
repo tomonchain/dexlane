@@ -23,8 +23,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
-- Interface en allemand, en espagnol et en italien (Compte › Langue de l'interface, ou en bas de la page de connexion).
-  Pour ces langues, e-mails et notifications partent en anglais en attendant leurs textes (#225).
+- Allemand, espagnol et italien : l'interface (Compte › Langue de l'interface, ou en bas de la page de connexion), les
+  e-mails et les notifications, avec les dates, les nombres et les montants écrits à la manière de chaque langue (#225).
 - Pays et devise du compte, en accès anticipé (« Autres devises ») : dans Réglages › Boutique et documents, le
   propriétaire choisit le pays de sa boutique et la devise de ses montants (dollar, livre, yen… 27 devises). Prix,
   coûts, frais d'envoi, ventes directes, statistiques, e-mails et variable `{prix}` des annonces suivent, devises sans
