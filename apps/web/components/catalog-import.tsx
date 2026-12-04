@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/misc";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
+import { defaultCardLanguage, languageName } from "@/lib/catalog";
 import { t, tn } from "@/lib/i18n";
 import type { CatalogImportStatus } from "@/lib/types";
 
@@ -47,7 +48,8 @@ export function CatalogImport({ language, onProgress }: { language: string; onPr
     }
   }
 
-  if (!status || language !== "fr") return null;
+  // Seule la langue des cartes du compte s'importe d'elle-même : pour une autre, les séries se choisissent une à une.
+  if (!status || language !== defaultCardLanguage()) return null;
   const done = status.listComplete && status.remaining === 0;
   const percent = status.total > 0 ? Math.round((status.imported / status.total) * 100) : 0;
 
@@ -57,7 +59,8 @@ export function CatalogImport({ language, onProgress }: { language: string; onPr
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="grid gap-0.5">
             <p className="text-sm font-semibold">
-              {done ? t("Catalogue français complet") : t("Catalogue français : {imported} séries sur {total}", { imported: formatNumber(status.imported), total: formatNumber(status.total) })}
+              {done ? t("Catalogue en {langue} complet", { langue: languageName(language) })
+                : t("Catalogue en {langue} : {imported} séries sur {total}", { langue: languageName(language), imported: formatNumber(status.imported), total: formatNumber(status.total) })}
             </p>
             <p className="text-xs text-muted-foreground">
               {tn(status.cards, "{n} carte importée", "{n} cartes importées")}

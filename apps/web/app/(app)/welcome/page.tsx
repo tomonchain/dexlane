@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { moneyInput, parseMoney } from "@/lib/format";
 import { INTAKE, type IntakeMode } from "@/lib/intake";
 import { authMessage } from "@/lib/auth-messages";
+import { defaultCardLanguage } from "@/lib/catalog";
 import { country, t, tn } from "@/lib/i18n";
 import { shippingLabel } from "@/lib/sales";
 import { sourceName } from "@/lib/pricing";
@@ -276,7 +277,7 @@ interface ImportState {
 }
 
 function SeriesStep({ onDone }: { onDone: () => void }) {
-  const [language, setLanguage] = useState("fr");
+  const [language, setLanguage] = useState(defaultCardLanguage);
   const [sets, setSets] = useState<CatalogSet[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");

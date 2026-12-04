@@ -369,8 +369,8 @@ test("vrac : entrée du lot, correction après comptage, extraction d'une carte"
 test("catalogue : onglets, import d'une série, détail, puis recherche par autocomplétion de série", async ({ page }) => {
   await login(page);
   await page.goto("/catalog");
-  // Catalogue français complet : la liste des séries n'a pas encore été lue, il n'est donc pas « complet ».
-  await expect(page.getByTestId("catalog-import")).toContainText(/Catalogue français : \d+ séries sur \d+/);
+  // Catalogue en français : la liste des séries n'a pas encore été lue, il n'est donc pas « complet ».
+  await expect(page.getByTestId("catalog-import")).toContainText(/Catalogue en français : \d+ séries sur \d+/);
   await expect(page.getByTestId("catalog-import").getByRole("button", { name: "Tout importer maintenant" })).toBeVisible();
   await expect(page.getByRole("tab", { name: /^Importées/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: /^Importées/ })).toContainText("2");
@@ -1451,8 +1451,16 @@ test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-
   await expect(page.getByTestId("template-preview-description")).toContainText("Language: French");
   await expect(page.getByTestId("template-preview-description")).toContainText("Condition: Near Mint (NM)");
 
+  // Les cartes de son pays sont en anglais : le catalogue, l'ajout d'une carte et un lot de scan partent de là (#223).
+  await page.goto("/catalog");
+  await expect(page.getByLabel("Langue des cartes")).toHaveValue("en");
+  await expect(page.getByTestId("catalog-import")).toContainText("Catalogue en anglais");
+  await page.goto("/add");
+  await expect(page.getByLabel("Langue par défaut")).toHaveValue("en");
+
   // Une carte entre en stock avec son coût, reçoit son prix : tout se lit en dollars, sans « € » nulle part.
-  const { candidates } = (await (await page.request.get("/api/catalog/cards?name=fouinar")).json()) as { candidates: { variants: { id: string }[] }[] };
+  // Une carte française du catalogue d'essai : sans langue donnée, la recherche se ferait en anglais.
+  const { candidates } = (await (await page.request.get("/api/catalog/cards?name=fouinar&language=fr")).json()) as { candidates: { variants: { id: string }[] }[] };
   await page.request.post("/api/locations", { data: { code: "BOX-USD" } });
   const received = (await (await page.request.post("/api/inventory/receive", {
     data: { variantId: candidates[0]!.variants[0]!.id, condition: "NM", quantity: 2, locationCode: "BOX-USD", unitCostCents: 150 },

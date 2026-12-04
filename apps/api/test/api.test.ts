@@ -622,6 +622,35 @@ describe("full catalog import", () => {
     expect((await call("POST", "/api/catalog/import/next", { body: { language: "fr", budgetSeconds: 30 }, key: null })).json.imported).toEqual([]);
     expect((await call("POST", "/api/catalog/import/next", { body: { language: "fr", budgetSeconds: 1 }, key: null })).status).toBe(400);
   });
+
+  it("works in the card language of the account's country when none is given (#223)", async () => {
+    const asked: string[] = [];
+    tcgdex = fakeClient(["sv03.5-151"].map(card), {
+      listSets: async (language) => { asked.push(language); return [{ id: "sv03.5", name: "151" }] as never; },
+    });
+    const ids = (r: { json: { candidates: { name: string }[] } }) => r.json.candidates.map((c) => c.name);
+    // Un compte français : le français, comme avant.
+    expect((await call("GET", "/api/catalog/import")).json).toMatchObject({ language: "fr", imported: 2 });
+    expect(ids(await call("GET", "/api/catalog/cards?name=Fouinar"))).toContain("Fouinar");
+
+    // Aux États-Unis : l'anglais, pour la recherche, les lots de scan et l'import du catalogue.
+    expect((await call("PUT", "/api/account/market", { body: { country: "US" } })).status).toBe(200);
+    expect((await call("GET", "/api/catalog/import")).json).toMatchObject({ language: "en", imported: 0 });
+    expect(ids(await call("GET", "/api/catalog/cards?name=Fouinar"))).toEqual([]);
+    expect(ids(await call("GET", "/api/catalog/cards?name=Fouinar&language=fr"))).toContain("Fouinar");
+    expect((await call("GET", "/api/catalog/sets")).json.sets).toEqual([]);
+    await call("POST", "/api/locations", { body: { code: "BOX-EN" } });
+    expect((await call("POST", "/api/scan-batches", { body: { locationCode: "BOX-EN" } })).json).toMatchObject({ language: "en" });
+    expect((await call("POST", "/api/scan-batches", { body: { locationCode: "BOX-EN", language: "ja" } })).json).toMatchObject({ language: "ja" });
+
+    // La tâche planifiée ne nomme pas de langue : elle importe celle des cartes de la boutique.
+    const run = (await call("POST", "/api/catalog/import/next", { body: { budgetSeconds: 30 }, key: null })).json;
+    expect(run.languages[0]).toBe("en");
+    expect(run.status).toMatchObject({ language: "en", total: 1, imported: 1, listComplete: true });
+    expect(run.imported.map((x: { setId: string }) => x.setId)).toContain("sv03.5");
+    expect(asked[0]).toBe("en");
+    expect((await call("GET", "/api/catalog/sets")).json.sets.map((x: { id: string }) => x.id)).toEqual(["sv03.5"]);
+  });
 });
 
 describe("set codes", () => {

@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { CARD_LANGUAGES } from "@dexlane/shared";
 
 /**
  * Serveur MCP : ce que les agents peuvent voir et faire dans Dexlane. Chaque outil passe par la même API que
@@ -154,7 +155,7 @@ export function createMcpServer(call: InternalCall): McpServer {
     description: "Find cards in the Pokémon catalog (variants with their ids, used to watch a card or know its market price). Give at least a name, number or set.",
     inputSchema: {
       name: z.string().max(100).optional(), number: z.string().max(30).optional(), set: z.string().max(40).optional(),
-      language: z.enum(["fr", "en", "ja"]).optional().describe("Default fr"),
+      language: z.enum(CARD_LANGUAGES).optional().describe("Card language; defaults to the one of the account's country"),
     },
     annotations: READ,
   }, (a) => run("GET", `/api/catalog/cards${qs({ name: a.name, number: a.number, set: a.set, language: a.language })}`));

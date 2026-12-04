@@ -24,7 +24,7 @@ import { t, tn } from "@/lib/i18n";
 import { CATEGORY_LABEL, CATEGORY_VARIANT, reasonLabel } from "@/lib/pricing";
 import { preloadOpenCv, scanCardPhoto, type CropOutcome, type Quad } from "@/lib/card-scan";
 import { prepareImage } from "@/lib/image";
-import { DEFAULT_SCAN_SESSION, LANGUAGES, SCAN_SESSION_KEY, scanErrorMessage, submitErrorMessage, type ScanSession } from "@/lib/scan";
+import { LANGUAGES, SCAN_SESSION_KEY, defaultScanSession, scanErrorMessage, submitErrorMessage, type ScanSession } from "@/lib/scan";
 import { useStored } from "@/lib/storage";
 import { CONDITIONS, type AcquisitionLot, type Candidate, type CardCondition, type PositionDetail, type Received, type ScanResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -87,7 +87,7 @@ function Step({ n, title, done, aside, children, id, attention = false }: {
 
 function Scanner() {
   const bulkId = useSearchParams().get("bulk");
-  const [session, setSession, sessionReady] = useStored<ScanSession>(SCAN_SESSION_KEY, DEFAULT_SCAN_SESSION);
+  const [session, setSession, sessionReady] = useStored<ScanSession>(SCAN_SESSION_KEY, defaultScanSession());
   const [phase, setPhase] = useState<Phase>("idle");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   /**

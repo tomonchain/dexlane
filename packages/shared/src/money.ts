@@ -111,6 +111,20 @@ export function countryLocale(country: string): string {
   }
 }
 
+/** Langues de cartes qu'un compte peut avoir par défaut : celles que le catalogue et le scan proposent. */
+export const CARD_LANGUAGES = ["fr", "en", "de", "it", "es", "pt", "ja"] as const;
+export type CardLanguage = (typeof CARD_LANGUAGES)[number];
+
+/**
+ * La langue des cartes qu'on vend d'abord dans un pays (#223) : celle du pays quand le catalogue l'a (français en
+ * France, allemand en Allemagne, japonais au Japon), sinon l'anglais. C'est un point de départ : chaque scan, chaque
+ * lot et chaque recherche peut en choisir une autre.
+ */
+export function cardLanguageOf(country: string): CardLanguage {
+  const language = countryLocale(country).slice(0, 2);
+  return CARD_LANGUAGES.find((l) => l === language) ?? "en";
+}
+
 /**
  * Montant converti d'une devise à l'autre, en unités mineures de chacune. `rate` : unités de `to` pour une unité de
  * `from` (1 € = 1,0625 $ → 1.0625).

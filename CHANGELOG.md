@@ -58,6 +58,11 @@ Retiré), avec le numéro de l'issue qu'il traite.
   dans la langue du site eBay du compte — anglais sur eBay.com, .co.uk, .ca et .com.au, allemand, italien, espagnol
   sur eBay.de, .it, .es, français sur eBay.fr. Un modèle modifié par le vendeur reste le sien ; un modèle laissé tel
   quel suit le site. Réglages › Modèle d'annonce et photos nomme la langue des annonces (#223).
+- Langue des cartes selon le pays du compte : l'ajout d'une carte, les lots de scan, le stock en vrac, le catalogue et
+  l'assistant de démarrage partent de la langue des cartes du pays (anglais aux États-Unis ou au Royaume-Uni, allemand
+  en Allemagne, japonais au Japon…), plus du français d'office ; chaque écran permet d'en choisir une autre. Le
+  catalogue s'importe de lui-même dans cette langue, et une demande à l'API sans langue (recherche, scan, séries) la
+  prend aussi. Rien ne change pour un compte en France (#223).
 - Fuseau horaire du compte : les journées de la boutique se comptent dans le fuseau de son propriétaire, plus à l'heure
   de Paris. Mises en ligne planifiées (« aujourd'hui », « demain », le calendrier), activité par jour, jour de la
   semaine et mois des ventes, nom des lots de scan et dates affichées le suivent. Un nouveau compte prend le fuseau de

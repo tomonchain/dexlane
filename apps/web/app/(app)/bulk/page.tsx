@@ -12,19 +12,20 @@ import { Code, PageHeader, Spinner } from "@/components/ui/misc";
 import { Choice, ChoiceGroup } from "@/components/ui/toggle-group";
 import { ApiError, api, createKeyring } from "@/lib/api";
 import { formatMoney, inCurrency, parseMoney } from "@/lib/format";
+import { defaultCardLanguage } from "@/lib/catalog";
 import { t } from "@/lib/i18n";
 import { useStored } from "@/lib/storage";
 import type { AcquisitionLot, ReceivedBulkLot } from "@/lib/types";
 
 const TYPES = ["communes", "peu communes", "rares", "holos", "reverses", "dresseurs", "énergies", "mélange"];
-const LANGUAGES: [string, string][] = [["", "Mélangées / inconnue"], ["fr", "Français"], ["en", "Anglais"], ["de", "Allemand"], ["it", "Italien"], ["es", "Espagnol"], ["ja", "Japonais"]];
+const LANGUAGES: [string, string][] = [["", "Mélangées / inconnue"], ["fr", "Français"], ["en", "Anglais"], ["de", "Allemand"], ["it", "Italien"], ["es", "Espagnol"], ["pt", "Portugais"], ["ja", "Japonais"]];
 
 export default function BulkPage() {
   const [locationCode, setLocationCode] = useStored("dexlane.bulk.location", "");
   const [cardType, setCardType] = useState("communes");
   const [scope, setScope] = useState("");
   const [scopeKind, setScopeKind] = useState<"setId" | "era">("era");
-  const [language, setLanguage] = useState("fr");
+  const [language, setLanguage] = useState(defaultCardLanguage);
   const [quantity, setQuantity] = useState("");
   const [cost, setCost] = useState("0");
   const [lotId, setLotId] = useState("");

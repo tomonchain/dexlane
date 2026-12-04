@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  COUNTRIES, CURRENCIES, amountString, convertAmount, countryLocale, currencyDecimals, currencyOf, currencySymbol, defaultAmount, defaultPriceSource,
+  CARD_LANGUAGES, COUNTRIES, CURRENCIES, amountString, cardLanguageOf, convertAmount, countryLocale, currencyDecimals, currencyOf, currencySymbol, defaultAmount, defaultPriceSource,
   formatAmount, isCountry, isCurrency, parseAmount, toMajor,
 } from "../src";
 
@@ -76,5 +76,17 @@ describe("amounts from one currency to another (#220)", () => {
     expect(CURRENCIES).toHaveLength(27);
     for (const gone of ["TWD", "AED", "IDR"]) expect(isCurrency(gone)).toBe(false);
     expect([currencyOf("TW"), currencyOf("AE"), currencyOf("ID")]).toEqual(["USD", "USD", "USD"]);
+  });
+});
+
+describe("card language of a country (#223)", () => {
+  it("proposes the language of the country when the catalog has it, English otherwise", () => {
+    const of = (countries: string) => countries.split(" ").map(cardLanguageOf);
+    expect(of("FR MC")).toEqual(["fr", "fr"]);
+    expect(of("US GB CA AU IE NZ")).toEqual(["en", "en", "en", "en", "en", "en"]);
+    expect(of("DE AT IT ES MX PT BR JP")).toEqual(["de", "de", "it", "es", "es", "pt", "pt", "ja"]);
+    // Une langue que le catalogue ne propose pas (néerlandais, polonais, coréen), un pays inconnu : l'anglais.
+    expect(of("NL PL KR ZZ")).toEqual(["en", "en", "en", "en"]);
+    for (const country of COUNTRIES) expect(CARD_LANGUAGES).toContain(cardLanguageOf(country));
   });
 });

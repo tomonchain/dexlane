@@ -15,7 +15,7 @@ import { BackLink, Code, EmptyState, Spinner } from "@/components/ui/misc";
 import { SwitchRow } from "@/components/ui/switch";
 import { Pagination, paginate } from "@/components/ui/tabs";
 import { type ApiError, api } from "@/lib/api";
-import { catalogMessage, fold, importedLabel } from "@/lib/catalog";
+import { catalogMessage, defaultCardLanguage, fold, importedLabel } from "@/lib/catalog";
 import { useCardImage } from "@/lib/card-image";
 import { dateFormat, formatDateTime, formatMoney, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
@@ -89,7 +89,7 @@ export default function CatalogSetPage() {
   }
 
   useEffect(() => {
-    setLanguage(new URLSearchParams(window.location.search).get("language") ?? "fr");
+    setLanguage(new URLSearchParams(window.location.search).get("language") ?? defaultCardLanguage());
   }, []);
 
   const load = useCallback(() => {
