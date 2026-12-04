@@ -11,7 +11,7 @@ import { Code, Page, PageHeader, Spinner } from "@/components/ui/misc";
 import { SwitchRow } from "@/components/ui/switch";
 import { Choice, ChoiceGroup } from "@/components/ui/toggle-group";
 import { ApiError, api } from "@/lib/api";
-import { formatDateTime, parseEuros } from "@/lib/format";
+import { formatDateTime, inCurrency, parseMoney } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { AUTOPILOT_KEY, DEFAULT_AUTOPILOT, DEFAULT_SCAN_SESSION, PUBLISH_MODES, SCAN_SESSION_KEY, type AutopilotPrefs, type ScanSession } from "@/lib/scan";
 import { useStored } from "@/lib/storage";
@@ -35,7 +35,7 @@ export default function ScanBatchesPage() {
     api.scanBatches().then((r) => setBatches(r.batches)).catch((e: Error) => setError(e.message));
   }, []);
 
-  const costCents = parseEuros(session.cost);
+  const costCents = parseMoney(session.cost);
   async function create(e: FormEvent) {
     e.preventDefault();
     if (!session.locationCode || costCents === null) return;
@@ -61,7 +61,7 @@ export default function ScanBatchesPage() {
         <h2 className="text-sm font-semibold">{t("Nouveau lot")}</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <LocationField label={t("Boîte de destination")} value={session.locationCode} onChange={(code) => setSession({ ...session, locationCode: code })} />
-          <Field label={t("Coût unitaire (€)")}>
+          <Field label={inCurrency(t("Coût unitaire"))}>
             <Input inputMode="decimal" value={session.cost} onChange={(e) => setSession({ ...session, cost: e.target.value })} aria-invalid={costCents === null} className="tabular" />
           </Field>
         </div>

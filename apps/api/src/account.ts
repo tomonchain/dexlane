@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Hono } from "hono";
-import { OWNER_ACCOUNT_ID, accountTimezone, withTx, type Db } from "@dexlane/db";
-import { FEATURES, type Feature, type PlanRef } from "@dexlane/shared";
-import { detectTimezone, hasBetaAccess } from "@dexlane/insights";
+import { OWNER_ACCOUNT_ID, accountMarket, accountTimezone, withTx, type Db } from "@dexlane/db";
+import { DEFAULT_CURRENCY, FEATURES, type Feature, type PlanRef } from "@dexlane/shared";
+import { detectTimezone, hasBetaAccess, requireBeta } from "@dexlane/insights";
 import { entitlements, planWith, quotaState, requireFeature, scanQuotaState } from "@dexlane/listings";
 import { apiEdition, type EditionAccountContext } from "./edition";
 import type { Env } from "./env";
@@ -57,6 +57,9 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 interface Member { id: string; email: string; name: string; createdAt: Date }
 
 /** Les utilisateurs du compte, le premier inscrit (le propriétaire) en tête. */
+/** Une autre devise que l'euro : en test (accès anticipé, #97) jusqu'aux cotes de référence par marché (#220). */
+const CURRENCIES_FEATURE = "currencies";
+
 const membersOf = (root: Db, accountId: string) =>
   root<Member[]>`select id, email, name, "createdAt" as created_at from auth_users where "accountId" = ${accountId} order by "createdAt", id`;
 
@@ -102,6 +105,8 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
       locale: user?.locale ?? null,
       /** Fuseau horaire du compte (#218) : celui de son propriétaire. Les journées de la boutique s'y comptent. */
       timezone: await accountTimezone(sql),
+      /** Pays et devise du compte (#219) : ses montants sont dans cette devise. */
+      ...(await accountMarket(sql)),
       /** Forfait choisi sur le site avant l'inscription (proposé au changement de forfait). */
       requestedPlan: user?.plan ?? null,
       isOwner: !user || members[0]?.id === user.id || members.length === 0,
@@ -143,7 +148,35 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
     const locale = body.locale ?? user.locale ?? body.device ?? null;
     if (locale && locale !== user.locale) await root`update auth_users set locale = ${locale}, "updatedAt" = now() where id = ${user.id}`;
     await detectTimezone(sql, user.id, body.deviceTimezone);
-    return c.json({ locale, timezone: await accountTimezone(sql) });
+    return c.json({ locale, timezone: await accountTimezone(sql), ...(await accountMarket(sql)) });
+  });
+
+  /**
+   * Pays et devise du compte (#219), par son propriétaire. La devise est celle de tous ses montants (prix, coûts,
+   * ventes directes) : elle ne change plus dès qu'il y en a, faute de quoi 12 € deviendraient 12 $. Une autre devise
+   * que l'euro est en test (`currencies`) tant que les cotes de référence ne suivent pas le marché (#220).
+   */
+  const currencyLocked = async (): Promise<boolean> => {
+    const [amounts] = await sql<{ any: boolean }[]>`
+      select exists (select 1 from orders) or exists (select 1 from offers where target_price_cents is not null)
+          or exists (select 1 from stock_items where unit_cost_cents > 0) as any`;
+    return amounts!.any;
+  };
+  const market = async () => ({ ...(await accountMarket(sql)), currencyLocked: await currencyLocked() });
+
+  app.get("/api/account/market", async (c) => c.json(await market()));
+
+  app.put("/api/account/market", async (c) => {
+    await requireOwner(c);
+    const body = await parseJsonBody(c, s.marketBody);
+    const current = await accountMarket(sql);
+    const next = { ...current, ...body };
+    if (next.currency !== current.currency) {
+      if (next.currency !== DEFAULT_CURRENCY) await requireBeta(sql, CURRENCIES_FEATURE);
+      if (await currencyLocked()) throw new HttpError(409, "CURRENCY_LOCKED", "the currency of an account cannot change once it has prices, costs or sales");
+    }
+    await sql`update accounts set country = ${next.country}, currency = ${next.currency} where id = current_account_id()`;
+    return c.json(await market());
   });
 
   /** Le lien de gestion de l'abonnement (factures, moyen de paiement, résiliation), quand l'édition en gère un. */

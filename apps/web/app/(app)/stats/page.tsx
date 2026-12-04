@@ -17,18 +17,20 @@ import { Field, Input } from "@/components/ui/input";
 import { EmptyState, Page, PageHeader, Spinner } from "@/components/ui/misc";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { ApiError, api } from "@/lib/api";
-import { dateFormat, formatDateTime, formatEuros, formatNumber, parseEuros, variantLabel } from "@/lib/format";
+import { dateFormat, formatDateTime, formatMoney, formatNumber, formatWholeMoney, moneyRange, parseMoney, variantLabel } from "@/lib/format";
 import { intlLocale, t, tn } from "@/lib/i18n";
-import { CATEGORY_LABEL, eurosInput, type Category } from "@/lib/pricing";
+import { CATEGORY_LABEL, moneyInput, type Category } from "@/lib/pricing";
 import type { AlertSettings, Dashboard, PriceMove, PriceMoves, SalesInsights } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DashboardSkeleton, ListSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
 
 const CHANNEL_LABEL: Record<string, string> = { direct: "Vente directe", ebay: "eBay", cardtrader: "CardTrader" };
-const wholeEuros = () => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-const compactEuros = (cents: number) => wholeEuros().format(cents / 100);
-const signed = (cents: number) => `${cents > 0 ? "+" : "−"}${formatEuros(Math.abs(cents))}`;
+/** Tranches de prix des ventes (clés de l'API), en unités mineures de la devise du compte. */
+const PRICE_BANDS: Record<string, [number | undefined, number | undefined]> = {
+  lt1: [undefined, 100], "1-5": [100, 500], "5-10": [500, 1000], "10-20": [1000, 2000], "20-50": [2000, 5000], gte50: [5000, undefined],
+};
+const signed = (cents: number) => `${cents > 0 ? "+" : "−"}${formatMoney(Math.abs(cents))}`;
 const percent = () => new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1, signDisplay: "always" });
 const day = () => dateFormat({ day: "numeric", month: "short" });
 /** « 12 % » en français, « 12% » en anglais. */
@@ -90,7 +92,7 @@ function takeaways(d: SalesInsights): string[] {
   const out: string[] = [];
   const totals = d.totals;
   const band = [...d.byPriceBand].sort((a, b) => b.cards - a.cards)[0];
-  if (band && band.cards > 0) out.push(t("La tranche qui se vend le plus : {band}, {percent} % des cartes vendues.", { band: t(band.label).toLowerCase(), percent: share(band.cards, totals.cards) }));
+  if (band && band.cards > 0) out.push(t("La tranche qui se vend le plus : {band}, {percent} % des cartes vendues.", { band: (PRICE_BANDS[band.key] ? moneyRange(...PRICE_BANDS[band.key]!) : t(band.label)).toLowerCase(), percent: share(band.cards, totals.cards) }));
   const flowing = d.bySet.filter((x) => x.cards >= 3).sort((a, b) => b.sellThroughPercent - a.sellThroughPercent)[0];
   if (flowing) out.push(t("{set} s'écoule le mieux : {percent} % de ce que tu en avais est vendu.", { set: flowing.label, percent: Math.round(flowing.sellThroughPercent) }));
   if (totals.medianDaysToSell !== null) {
@@ -249,11 +251,11 @@ function SalesReport({ data }: { data: SalesInsights }) {
   return (
     <>
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border shadow-xs lg:grid-cols-4">
-        <Kpi label={t("Chiffre d'affaires")} testId="sales-revenue" value={compactEuros(totals.revenueCents)} delta={<Delta now={totals.revenueCents} before={data.previous.revenueCents} />}
-          hint={t("Cartes seules · marge {margin} après coût d'achat", { margin: compactEuros(totals.marginCents) })} />
+        <Kpi label={t("Chiffre d'affaires")} testId="sales-revenue" value={formatWholeMoney(totals.revenueCents)} delta={<Delta now={totals.revenueCents} before={data.previous.revenueCents} />}
+          hint={t("Cartes seules · marge {margin} après coût d'achat", { margin: formatWholeMoney(totals.marginCents) })} />
         <Kpi label={t("Cartes vendues")} testId="sales-cards" value={formatNumber(totals.cards)} delta={<Delta now={totals.cards} before={data.previous.cards} />}
-          hint={tn(totals.orders, "{n} vente · panier moyen {price}", "{n} ventes · panier moyen {price}", { price: formatEuros(totals.averageOrderCents) })} />
-        <Kpi label={t("Prix moyen d'une carte")} value={formatEuros(totals.averageCardCents)} hint={t("Prix de vente, hors port")} />
+          hint={tn(totals.orders, "{n} vente · panier moyen {price}", "{n} ventes · panier moyen {price}", { price: formatMoney(totals.averageOrderCents) })} />
+        <Kpi label={t("Prix moyen d'une carte")} value={formatMoney(totals.averageCardCents)} hint={t("Prix de vente, hors port")} />
         <Kpi label={t("Délai de vente")} value={totals.medianDaysToSell === null ? "—" : t("{n} j", { n: totals.medianDaysToSell })}
           hint={totals.sellThroughPercent === null ? t("Délai médian depuis l'entrée en stock") : t("Délai médian · {percent} % du stock écoulé", { percent: Math.round(totals.sellThroughPercent) })} />
       </div>
@@ -275,13 +277,13 @@ function SalesReport({ data }: { data: SalesInsights }) {
         <Panel title={t("Chiffre d'affaires par mois")} description={t("Prix des cartes vendues, sur douze mois.")}>
           <MonthlyColumns
             label={t("Chiffre d'affaires par mois")}
-            format={compactEuros}
-            data={data.months.map((m) => ({ key: m.month, month: m.month, value: m.revenueCents, details: [[t("Chiffre d'affaires"), formatEuros(m.revenueCents)], [t("Cartes"), formatNumber(m.cards)]] }))}
+            format={formatWholeMoney}
+            data={data.months.map((m) => ({ key: m.month, month: m.month, value: m.revenueCents, details: [[t("Chiffre d'affaires"), formatMoney(m.revenueCents)], [t("Cartes"), formatNumber(m.cards)]] }))}
           />
         </Panel>
         <Panel title={t("À quel prix ça part")} description={t("Cartes vendues par tranche de prix de vente.")}>
           <HorizontalBars format={(n) => formatNumber(n)}
-            data={data.byPriceBand.map((b) => ({ key: b.key, label: t(b.label), value: b.cards, note: b.cards > 0 ? formatEuros(b.revenueCents) : undefined }))} />
+            data={data.byPriceBand.map((b) => ({ key: b.key, label: PRICE_BANDS[b.key] ? moneyRange(...PRICE_BANDS[b.key]!) : t(b.label), value: b.cards, note: b.cards > 0 ? formatMoney(b.revenueCents) : undefined }))} />
         </Panel>
       </div>
 
@@ -295,9 +297,9 @@ function SalesReport({ data }: { data: SalesInsights }) {
             {data.bySet.map((x) => (
               <li key={x.key} className="tabular grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_5rem_6rem_5rem_minmax(8rem,30%)] sm:py-2">
                 <span className="truncate font-medium">{x.label}</span>
-                <span className="text-right text-xs text-muted-foreground sm:hidden">{tn(x.cards, "{n} vendue", "{n} vendues")} · {formatEuros(x.revenueCents)} · {t("{n} en stock", { n: formatNumber(x.inStock) })}</span>
+                <span className="text-right text-xs text-muted-foreground sm:hidden">{tn(x.cards, "{n} vendue", "{n} vendues")} · {formatMoney(x.revenueCents)} · {t("{n} en stock", { n: formatNumber(x.inStock) })}</span>
                 <span className="hidden text-right sm:block">{x.cards}</span>
-                <span className="hidden text-right sm:block">{formatEuros(x.revenueCents)}</span>
+                <span className="hidden text-right sm:block">{formatMoney(x.revenueCents)}</span>
                 <span className="hidden text-right text-muted-foreground sm:block">{x.inStock}</span>
                 <span className="col-span-2 flex items-center gap-2 sm:col-span-1">
                   <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
@@ -313,10 +315,10 @@ function SalesReport({ data }: { data: SalesInsights }) {
 
       <div className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
         <Panel title={t("Par état")} description={t("Cartes vendues selon leur état.")}>
-          <HorizontalBars format={(n) => formatNumber(n)} data={data.byCondition.map((c) => ({ key: c.key, label: `${c.key} · ${c.label}`, value: c.cards, note: formatEuros(c.revenueCents) }))} />
+          <HorizontalBars format={(n) => formatNumber(n)} data={data.byCondition.map((c) => ({ key: c.key, label: `${c.key} · ${c.label}`, value: c.cards, note: formatMoney(c.revenueCents) }))} />
         </Panel>
         <Panel title={t("Par rareté")} description={t("Les raretés qui partent le plus.")}>
-          <HorizontalBars format={(n) => formatNumber(n)} data={data.byRarity.map((r) => ({ key: r.key || "none", label: r.key ? r.label : t("Sans rareté"), value: r.cards, note: formatEuros(r.revenueCents) }))} />
+          <HorizontalBars format={(n) => formatNumber(n)} data={data.byRarity.map((r) => ({ key: r.key || "none", label: r.key ? r.label : t("Sans rareté"), value: r.cards, note: formatMoney(r.revenueCents) }))} />
         </Panel>
         <Panel title={t("Délai de vente")} description={t("Temps entre l'entrée en stock et la vente.")}>
           <HorizontalBars format={(n) => formatNumber(n)} data={data.daysToSell.map((d) => ({ key: d.key, label: t(d.label), value: d.cards, note: d.cards > 0 ? pct(share(d.cards, totals.cards)) : undefined }))} />
@@ -328,7 +330,7 @@ function SalesReport({ data }: { data: SalesInsights }) {
           })} />
         </Panel>
         <Panel title={t("Par canal")} description={t("Où se font les ventes.")}>
-          <HorizontalBars format={formatEuros} data={data.byChannel.map((c) => ({ key: c.key, label: channelLabel(c.key), value: c.revenueCents, note: tn(c.orders, "{n} vente", "{n} ventes") }))} />
+          <HorizontalBars format={formatMoney} data={data.byChannel.map((c) => ({ key: c.key, label: channelLabel(c.key), value: c.revenueCents, note: tn(c.orders, "{n} vente", "{n} ventes") }))} />
         </Panel>
         <Panel title={t("Cartes les plus vendues")} className="md:col-span-2 xl:col-span-1">
           <ol className="grid gap-2 text-sm" data-testid="sales-top-cards">
@@ -337,9 +339,9 @@ function SalesReport({ data }: { data: SalesInsights }) {
                 <span className="tabular w-4 shrink-0 text-xs text-muted-foreground">{i + 1}</span>
                 <span className="grid min-w-0 flex-1">
                   <Link href={`/card/${c.catalogCardId}`} className="truncate font-medium underline-offset-2 hover:underline">{c.name}</Link>
-                  <span className="truncate text-xs text-muted-foreground">{c.setName} · {c.cards > 1 ? t("{cards}, {price} pièce en moyenne", { cards: cardsNote(c.cards), price: formatEuros(c.averageCents) }) : cardsNote(c.cards)}</span>
+                  <span className="truncate text-xs text-muted-foreground">{c.setName} · {c.cards > 1 ? t("{cards}, {price} pièce en moyenne", { cards: cardsNote(c.cards), price: formatMoney(c.averageCents) }) : cardsNote(c.cards)}</span>
                 </span>
-                <span className="tabular font-medium">{formatEuros(c.revenueCents)}</span>
+                <span className="tabular font-medium">{formatMoney(c.revenueCents)}</span>
               </li>
             ))}
           </ol>
@@ -395,10 +397,10 @@ function StockView() {
       {error && <Alert variant="destructive">{error}</Alert>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Tile label={t("Valeur du stock")} value={<span data-testid="stat-value">{compactEuros(stock.marketValueCents)}</span>}>
-          {t("Au prix cible · coût {cost}", { cost: compactEuros(stock.costCents) })}
+        <Tile label={t("Valeur du stock")} value={<span data-testid="stat-value">{formatWholeMoney(stock.marketValueCents)}</span>}>
+          {t("Au prix cible · coût {cost}", { cost: formatWholeMoney(stock.costCents) })}
         </Tile>
-        <Tile label={t("Marge latente")} value={compactEuros(latent)}>
+        <Tile label={t("Marge latente")} value={formatWholeMoney(latent)}>
           {t("Ce que rapporterait le stock vendu à son prix, coût d'achat déduit")}
         </Tile>
         <Tile label={t("Cartes en stock")} value={formatNumber(stock.cards)}>
@@ -410,7 +412,7 @@ function StockView() {
         <div className="grid gap-6 lg:grid-cols-2">
           {dashboard.byCategory.length > 0 ? (
             <HorizontalBars
-              format={compactEuros}
+              format={formatWholeMoney}
               data={dashboard.byCategory.map((c) => ({ key: c.category, label: CATEGORY_LABEL[c.category as Category] ? t(CATEGORY_LABEL[c.category as Category]) : c.category, value: c.valueCents, note: cardsNote(c.cards) }))}
             />
           ) : <p className="text-sm text-muted-foreground">{t("Aucune carte identifiée en stock.")}</p>}
@@ -421,7 +423,7 @@ function StockView() {
                 {dashboard.topOffers.map((o) => (
                   <li key={o.offerSku} className="flex items-baseline justify-between gap-3">
                     <span className="truncate">{o.cardName}{o.quantity > 1 ? ` × ${o.quantity}` : ""}</span>
-                    <span className="tabular font-medium">{formatEuros(o.unitCents)}</span>
+                    <span className="tabular font-medium">{formatMoney(o.unitCents)}</span>
                   </li>
                 ))}
               </ul>
@@ -486,14 +488,14 @@ function MoveRow({ move }: { move: PriceMove }) {
       </div>
       <Sparkline
         values={move.series.map((p) => p.cents)}
-        label={t("Cote de {name} sur 90 jours : de {from} à {to}", { name: move.cardName, from: formatEuros(move.series[0]?.cents ?? move.previousCents), to: formatEuros(move.latestCents) })}
+        label={t("Cote de {name} sur 90 jours : de {from} à {to}", { name: move.cardName, from: formatMoney(move.series[0]?.cents ?? move.previousCents), to: formatMoney(move.latestCents) })}
         className="hidden sm:block"
       />
       <div className="tabular grid justify-items-end gap-0.5 text-sm sm:w-44">
         <span className="flex items-center gap-1.5">
-          <span className="text-muted-foreground">{formatEuros(move.previousCents)}</span>
+          <span className="text-muted-foreground">{formatMoney(move.previousCents)}</span>
           <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden />
-          <span className="font-semibold">{formatEuros(move.latestCents)}</span>
+          <span className="font-semibold">{formatMoney(move.latestCents)}</span>
         </span>
         <span className="text-xs text-muted-foreground">{t("du {from} au {to}", { from: day().format(new Date(move.previousAt)), to: day().format(new Date(move.latestAt)) })}</span>
       </div>
@@ -505,7 +507,7 @@ function MoveRow({ move }: { move: PriceMove }) {
       </div>
       {move.targetPriceCents !== null && (
         <p className={cn("basis-full text-xs sm:w-48 sm:basis-auto sm:text-right", move.targetPriceCents < move.latestCents * 0.9 || move.targetPriceCents > move.latestCents * 1.25 ? "text-warning" : "text-muted-foreground")}>
-          {t("Ton prix : {price}", { price: formatEuros(move.targetPriceCents) })} — <Link href="/pricing" className="font-medium text-primary underline-offset-2 hover:underline">{t("revoir")}</Link>
+          {t("Ton prix : {price}", { price: formatMoney(move.targetPriceCents) })} — <Link href="/pricing" className="font-medium text-primary underline-offset-2 hover:underline">{t("revoir")}</Link>
         </p>
       )}
     </div>

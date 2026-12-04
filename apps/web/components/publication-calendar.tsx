@@ -12,7 +12,7 @@ import { Code, Loading, Spinner } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { api } from "@/lib/api";
 import { useCachedState } from "@/lib/cache";
-import { dateFormat, formatEuros, formatNumber } from "@/lib/format";
+import { dateFormat, formatMoney, formatNumber } from "@/lib/format";
 import { accountToday, t, tn } from "@/lib/i18n";
 import type { ChannelId, ChannelState, PublicationCalendar, PublicationDay } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -211,7 +211,7 @@ function DayDetail({ date, today, channelLabel, onClose, onChanged }: {
                         : <span className="aspect-[63/88] w-9 shrink-0 rounded-[3px] bg-muted ring-1 ring-border" aria-hidden />}
                       <span className="grid min-w-0 flex-1 gap-0.5">
                         <Link href={`/stock?offer=${e.offerId}`} className="truncate text-sm font-medium underline-offset-2 hover:underline">{e.cardName}</Link>
-                        <span className="truncate text-xs text-muted-foreground"><Code>{e.setCode}</Code> · {e.condition} · {channelLabel(e.channel)}{e.priceCents !== null && ` · ${formatEuros(e.priceCents)}`}</span>
+                        <span className="truncate text-xs text-muted-foreground"><Code>{e.setCode}</Code> · {e.condition} · {channelLabel(e.channel)}{e.priceCents !== null && ` · ${formatMoney(e.priceCents)}`}</span>
                         {e.status === "FAILED" && <span className="text-xs text-destructive">{t(PLAN_ERRORS[e.errorCode ?? ""] ?? "erreur du canal")}</span>}
                       </span>
                       <Badge variant={status.variant}>{t(status.label)}</Badge>

@@ -10,13 +10,13 @@ import { z } from "zod";
 /** Appel interne à l'API au nom de l'agent ; une clé d'idempotence est fournie pour chaque écriture (tirée au sort à défaut). */
 export type InternalCall = (method: "GET" | "POST" | "PATCH", path: string, body?: unknown, idempotencyKey?: string) => Promise<{ status: number; json: unknown }>;
 
-const INSTRUCTIONS = `Dexlane is the back office of a Pokémon trading card shop (single owner, France, prices in euro cents).
+const INSTRUCTIONS = `Dexlane is the back office of a Pokémon trading card shop (single owner; amounts in the currency of the shop's account, euros unless it chose another one).
 Concepts:
 - An offer (offerId) is one card to sell: a card variant in a condition (MT, NM, EX, GD, LP, PL, PO), with a target price. Stock statuses: DRAFT (not yet sellable), TO_PRICE (needs a price), READY (priced, not listed), LISTED (published on a channel).
 - Channels: "ebay", "cardtrader"; "direct" sales are recorded by hand. Publications can be planned day by day.
 - Sales (orders) go TO_PREPARE → PACKED → SHIPPED; shipping supplies (sleeves, top-loaders, envelopes) are counted out at each handover and must be reordered when they reach their reorder point.
 - Goal of the shop: list and sell at a balanced, growing pace (sold ÷ listed between 80 % and 125 %).
-All amounts are integer euro cents (150 = 1,50 €). Dates are ISO (YYYY-MM-DD). Start with get_business_overview.`;
+All amounts are integers in the minor unit of that currency: cents (150 = 1,50 € or $1.50), whole yen for a currency without cents; get_business_overview gives the currency. Dates are ISO (YYYY-MM-DD). Start with get_business_overview.`;
 
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
 
@@ -47,17 +47,18 @@ export function createMcpServer(call: InternalCall): McpServer {
     description: "Today's picture of the shop: stock counts by status, sales to prepare, last 30 days of sales vs the previous 30 (cards listed vs sold and their ratio), supplies to reorder, planned and failed publications. Call this first.",
     annotations: READ,
   }, async () => {
-    const [stock, orders, sales, supplies, plan] = await Promise.all([
+    const [stock, orders, sales, supplies, plan, account] = await Promise.all([
       call("GET", "/api/stock?limit=1"), call("GET", "/api/orders?limit=1"), call("GET", "/api/stats/sales?days=30"),
-      call("GET", "/api/supplies"), call("GET", "/api/publications"),
+      call("GET", "/api/supplies"), call("GET", "/api/publications"), call("GET", "/api/account"),
     ]);
-    const failed = [stock, orders, sales, supplies, plan].find((r) => r.status >= 400);
+    const failed = [stock, orders, sales, supplies, plan, account].find((r) => r.status >= 400);
     if (failed) return { ...text(failed.json), isError: true };
     /* eslint-disable @typescript-eslint/no-explicit-any */
-    const s = sales.json as any, st = stock.json as any, o = orders.json as any, sup = supplies.json as any, p = plan.json as any;
+    const s = sales.json as any, st = stock.json as any, o = orders.json as any, sup = supplies.json as any, p = plan.json as any, a = account.json as any;
     /* eslint-enable @typescript-eslint/no-explicit-any */
     const ratio = (sold: number, listed: number) => (listed === 0 ? null : Math.round((sold / listed) * 100));
     return text({
+      currency: a.currency, country: a.country,
       stock: st.counts,
       stockValueCents: st.totals?.valueCents,
       sales: { counts: o.counts, last30Days: o.last30Days },

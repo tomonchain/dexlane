@@ -13,9 +13,9 @@ import { Field, Input } from "@/components/ui/input";
 import { BackLink, Code, Page, PageHeader, Spinner } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
-import { formatEuros, parseEuros } from "@/lib/format";
+import { formatMoney, inCurrency, parseMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { eurosInput } from "@/lib/pricing";
+import { moneyInput } from "@/lib/pricing";
 import { SHIPPING_LABEL } from "@/lib/sales";
 import type { ShippingCosts, ShippingCostsView } from "@/lib/types";
 import { CARRIER_LABEL, SHIPPING_MODES } from "@/lib/sales";
@@ -23,9 +23,9 @@ import { CARRIER_LABEL, SHIPPING_MODES } from "@/lib/sales";
 type PostalMode = keyof ShippingCosts["postage"];
 const POSTAL: PostalMode[] = ["LETTER_UNTRACKED", "LETTER_TRACKED", "PARCEL_TRACKED"];
 const SUPPLIES: [keyof ShippingCosts["supplies"], string, string][] = [
-  ["sleeveCents", "Sleeve (€)", "Par carte"],
-  ["toploaderCents", "Top-loader (€)", "Par carte"],
-  ["envelopeCents", "Enveloppe (€)", "Par envoi postal"],
+  ["sleeveCents", "Sleeve", "Par carte"],
+  ["toploaderCents", "Top-loader", "Par carte"],
+  ["envelopeCents", "Enveloppe", "Par envoi postal"],
 ];
 
 /** Frais d'envoi : ce qu'un envoi coûte, pour que la marge soit la vraie. */
@@ -46,8 +46,8 @@ export default function ShippingCostsPage() {
       .then((c) => {
         setStock(c.stock);
         const loaded: Form = {
-          postage: Object.fromEntries(POSTAL.map((m) => [m, c.postage[m] === null ? "" : eurosInput(c.postage[m]!)])) as Record<PostalMode, string>,
-          supplies: Object.fromEntries(SUPPLIES.map(([k]) => [k, eurosInput(c.supplies[k])])) as Record<keyof ShippingCosts["supplies"], string>,
+          postage: Object.fromEntries(POSTAL.map((m) => [m, c.postage[m] === null ? "" : moneyInput(c.postage[m]!)])) as Record<PostalMode, string>,
+          supplies: Object.fromEntries(SUPPLIES.map(([k]) => [k, moneyInput(c.supplies[k])])) as Record<keyof ShippingCosts["supplies"], string>,
         };
         setForm(loaded);
         setSaved(loaded);
@@ -56,8 +56,8 @@ export default function ShippingCostsPage() {
   }, []);
 
   const parsed = form && {
-    postage: Object.fromEntries(POSTAL.map((m) => [m, form.postage[m].trim() === "" ? null : parseEuros(form.postage[m])])) as Record<PostalMode, number | null>,
-    supplies: Object.fromEntries(SUPPLIES.map(([k]) => [k, parseEuros(form.supplies[k])])) as Record<keyof ShippingCosts["supplies"], number | null>,
+    postage: Object.fromEntries(POSTAL.map((m) => [m, form.postage[m].trim() === "" ? null : parseMoney(form.postage[m])])) as Record<PostalMode, number | null>,
+    supplies: Object.fromEntries(SUPPLIES.map(([k]) => [k, parseMoney(form.supplies[k])])) as Record<keyof ShippingCosts["supplies"], number | null>,
   };
   const invalid = (raw: string, value: number | null) => raw.trim() !== "" && value === null;
   const valid = parsed !== null && POSTAL.every((m) => !invalid(form!.postage[m], parsed.postage[m])) && SUPPLIES.every(([k]) => parsed.supplies[k] !== null);
@@ -97,7 +97,7 @@ export default function ShippingCostsPage() {
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 {POSTAL.map((m) => (
-                  <Field key={m} label={t("{mode} (€)", { mode: t(SHIPPING_LABEL[m]) })}>
+                  <Field key={m} label={inCurrency(t(SHIPPING_LABEL[m]))}>
                     <Input inputMode="decimal" value={form.postage[m]} placeholder="—" aria-invalid={invalid(form.postage[m], parsed!.postage[m])}
                       onChange={(e) => setForm({ ...form, postage: { ...form.postage, [m]: e.target.value } })} className="tabular" />
                   </Field>
@@ -122,14 +122,14 @@ export default function ShippingCostsPage() {
                       <li key={x.name} className="flex items-baseline gap-3 px-3 py-2">
                         <span className="min-w-0 flex-1 truncate font-medium">{x.name}</span>
                         <span className="text-xs text-muted-foreground">{x.usage === "PER_CARD" ? t("par carte") : t("par envoi")}{x.perUse > 1 ? ` × ${x.perUse}` : ""}</span>
-                        <span className={x.unitCostCents === null ? "tabular text-xs text-warning" : "tabular"}>{x.unitCostCents === null ? t("sans prix") : formatEuros(x.unitCostCents)}</span>
+                        <span className={x.unitCostCents === null ? "tabular text-xs text-warning" : "tabular"}>{x.unitCostCents === null ? t("sans prix") : formatMoney(x.unitCostCents)}</span>
                       </li>
                     ))}
                   </ul>
                   <p className="text-xs text-muted-foreground" data-testid="supplies-per-card">
                     {t("Soit {amount} de fournitures par carte, plus par envoi : {modes}.", {
-                      amount: formatEuros(stock.perCardCents),
-                      modes: SHIPPING_MODES.map((m) => `${t(SHIPPING_LABEL[m]).toLowerCase()} ${formatEuros(stock.perShipmentCents[m])}`).join(", "),
+                      amount: formatMoney(stock.perCardCents),
+                      modes: SHIPPING_MODES.map((m) => `${t(SHIPPING_LABEL[m]).toLowerCase()} ${formatMoney(stock.perShipmentCents[m])}`).join(", "),
                     })}
                   </p>
                   <Button asChild variant="outline" size="sm" className="justify-self-start"><Link href="/stock?section=supplies"><PackageOpen /> {t("Gérer les fournitures")}</Link></Button>
@@ -138,13 +138,13 @@ export default function ShippingCostsPage() {
                 <>
                   <div className="grid gap-3 sm:grid-cols-3">
                     {SUPPLIES.map(([k, label, hint]) => (
-                      <Field key={k} label={t(label)} hint={t(hint)}>
+                      <Field key={k} label={inCurrency(t(label))} hint={t(hint)}>
                         <Input inputMode="decimal" value={form.supplies[k]} aria-invalid={parsed!.supplies[k] === null}
                           onChange={(e) => setForm({ ...form, supplies: { ...form.supplies, [k]: e.target.value } })} className="tabular" />
                       </Field>
                     ))}
                   </div>
-                  {perCard !== null && <p className="text-xs text-muted-foreground" data-testid="supplies-per-card">{t("Soit {amount} de fournitures par carte, plus l'enveloppe par envoi.", { amount: formatEuros(perCard) })}</p>}
+                  {perCard !== null && <p className="text-xs text-muted-foreground" data-testid="supplies-per-card">{t("Soit {amount} de fournitures par carte, plus l'enveloppe par envoi.", { amount: formatMoney(perCard) })}</p>}
                   <p className="text-xs text-muted-foreground">{t("Renseigne le prix d'achat de tes fournitures dans Stock › Fournitures : il remplacera ces montants, envoi par envoi.")}</p>
                 </>
               )}

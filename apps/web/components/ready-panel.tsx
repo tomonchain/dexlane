@@ -9,7 +9,7 @@ import { PublishNowModal } from "@/components/publish-now-modal";
 import { ActionBar } from "@/components/ui/action-bar";
 import { Button } from "@/components/ui/button";
 import { Code, EmptyState } from "@/components/ui/misc";
-import { formatEuros, formatNumber } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import type { ChannelState, StockPage, StockRow } from "@/lib/types";
 
@@ -94,7 +94,7 @@ export function ReadyPanel({ page, channels, onMore, onChanged }: {
                 <span className="grid min-w-0 flex-1 gap-0.5">
                   <Link href={`/stock?offer=${row.offerId}`} className="truncate text-sm font-medium underline-offset-2 outline-none hover:underline focus-visible:underline">{row.name}</Link>
                   <span className="truncate text-xs text-muted-foreground">
-                    <Code>{row.setCode}</Code> · {row.condition}{row.targetPriceCents !== null && ` · ${formatEuros(row.targetPriceCents)}`}
+                    <Code>{row.setCode}</Code> · {row.condition}{row.targetPriceCents !== null && ` · ${formatMoney(row.targetPriceCents)}`}
                   </span>
                   {missing.length > 0 && (
                     <span className="text-xs text-warning">{t("Pour publier, il manque {list}.", { list: missing.map((m) => t(m)).join(t(" et ")) })}</span>

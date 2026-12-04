@@ -89,16 +89,27 @@ export const SETTINGS: Record<string, string> = {
   "Affranchissement habituel": "Usual postage",
   "Prérempli à la remise, modifiable vente par vente. Laisse vide un mode que tu n'utilises pas.":
     "Prefilled at handover, editable sale by sale. Leave empty any method you do not use.",
-  "{mode} (€)": "{mode} (€)",
   "Lettre non suivie": "Untracked letter",
   "Lettre suivie": "Tracked letter",
   "Colis suivi": "Tracked parcel",
   "Fournitures": "Supplies",
   "Sleeve et top-loader pour chaque carte vendue, une enveloppe par envoi postal (pas pour une remise en main propre).":
     "Sleeve and top-loader for each card sold, one envelope per postal shipment (not for an in-person handover).",
-  "Sleeve (€)": "Sleeve (€)",
-  "Top-loader (€)": "Top-loader (€)",
-  "Enveloppe (€)": "Envelope (€)",
+  // Pays et devise (#219)
+  "Pays et devise": "Country and currency",
+  "Pays et devise enregistrés": "Country and currency saved",
+  "Tes prix, tes coûts et tes ventes sont dans cette devise. Les cotes de référence restent celles de Cardmarket, en euros : elles ne sont pas encore converties.":
+    "Your prices, costs and sales are in this currency. Reference prices remain Cardmarket's, in euros: they are not converted yet.",
+  "Pays de la boutique": "Shop country",
+  "Devise": "Currency",
+  "Elle ne se change plus une fois que le compte a des prix, des coûts ou des ventes.": "It can no longer be changed once the account has prices, costs or sales.",
+  "Elle ne se change plus : le compte a des prix, des coûts ou des ventes.": "It can no longer be changed: the account has prices, costs or sales.",
+  "Seul le propriétaire du compte peut la changer.": "Only the account owner can change it.",
+  "La devise ne se change plus une fois que le compte a des prix, des coûts ou des ventes : 12 € deviendraient 12 $.":
+    "The currency can no longer be changed once the account has prices, costs or sales: €12 would become $12.",
+  "Sleeve": "Sleeve",
+  "Top-loader": "Top-loader",
+  "Enveloppe": "Envelope",
   "Par carte": "Per card",
   "Par envoi postal": "Per postal shipment",
   "Soit {amount} de fournitures par carte, plus l'enveloppe par envoi.": "That is {amount} of supplies per card, plus the envelope per shipment.",

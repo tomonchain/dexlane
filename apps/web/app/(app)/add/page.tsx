@@ -19,7 +19,7 @@ import { Code, PageHeader, Spinner } from "@/components/ui/misc";
 import { SwitchRow } from "@/components/ui/switch";
 import { Choice, ChoiceGroup } from "@/components/ui/toggle-group";
 import { api, createKeyring } from "@/lib/api";
-import { formatEuros, parseEuros, reviewReason, variantLabel } from "@/lib/format";
+import { formatMoney, inCurrency, parseMoney, reviewReason, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { CATEGORY_LABEL, CATEGORY_VARIANT, reasonLabel } from "@/lib/pricing";
 import { preloadOpenCv, scanCardPhoto, type CropOutcome, type Quad } from "@/lib/card-scan";
@@ -160,7 +160,7 @@ function Scanner() {
 
   const card = candidates.find((c) => c.catalogCardId === cardId) ?? null;
   const variant = card?.variants.find((v) => v.id === variantId) ?? null;
-  const costCents = parseEuros(session.cost);
+  const costCents = parseMoney(session.cost);
   // Ce qui manque pour valider, avec l'étape où le compléter.
   const gaps = ([
     !card && { label: t("la carte"), step: "etape-carte" },
@@ -404,7 +404,7 @@ function Scanner() {
       <LocationField value={session.locationCode} onChange={(code) => setSession({ ...session, locationCode: code })} />
       {!bulkId && (
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t("Coût unitaire (€)")}>
+          <Field label={inCurrency(t("Coût unitaire"))}>
             <Input
               inputMode="decimal"
               value={session.cost}
@@ -496,7 +496,7 @@ function Scanner() {
                 <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="entry-pricing">
                   <Badge variant={CATEGORY_VARIANT[latestSaved.received.pricing.category]}>{t(CATEGORY_LABEL[latestSaved.received.pricing.category])}</Badge>
                   {latestSaved.received.pricing.targetPriceCents !== null
-                    ? <span>{t("Prix cible")} <strong className="tabular font-semibold">{formatEuros(latestSaved.received.pricing.targetPriceCents)}</strong></span>
+                    ? <span>{t("Prix cible")} <strong className="tabular font-semibold">{formatMoney(latestSaved.received.pricing.targetPriceCents)}</strong></span>
                     : <span className="text-muted-foreground">
                         {latestSaved.received.pricing.reasons[0] ? t(reasonLabel(latestSaved.received.pricing.reasons[0])) : t("Prix à décider")} —{" "}
                         <Link href="/pricing" className="font-medium text-primary underline-offset-2 hover:underline">{t("décider dans Prix")}</Link>

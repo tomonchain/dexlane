@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { useTestDb } from "@dexlane/db/testing";
+import { setTestMarket, useTestDb } from "@dexlane/db/testing";
 import { attachPhotos, createDirectSale, createLocation, getOrderDetail, receiveCard, recordPhoto } from "@dexlane/inventory";
 import {
-  endListing, ingestChannelOrder, listChannels, listListingOffers, publishListing, setChannelMode, simulateOrder, syncChannels, syncQuantities,
+  DEFAULT_LISTING_SETTINGS, endListing, ingestChannelOrder, listChannels, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder, syncChannels, syncQuantities,
   type ChannelAdapter, type ChannelOrder, type PublishInput,
 } from "../src";
 
@@ -158,6 +158,25 @@ describe("orders coming from a channel", () => {
     const detail = await getOrderDetail(sql, row!.id);
     expect(detail).toMatchObject({ channel: "ebay", externalId: "EB-1001", stage: "TO_PREPARE", oversold: false, grossCents: 3200, buyerName: "Camille", shippingMode: "LETTER_TRACKED" });
     expect((await listChannels(sql, live))[0]!.lastSyncedAt).toBeInstanceOf(Date);
+  });
+
+  it("records a sale in the currency of the channel order, the one of the account when the channel gives none (#219)", async () => {
+    const o = await offer({ quantity: 3 });
+    const currencyOf = async (orderId: string) => (await sql<{ currency: string }[]>`select currency from orders where id = ${orderId}`)[0]!.currency;
+    expect(await currencyOf((await ingestChannelOrder(sql, "ebay", order(o.sku, 1, "EB-3001"), ACTOR)).orderId)).toBe("EUR");
+    await setTestMarket(sql, "US", "USD");
+    expect(await currencyOf((await ingestChannelOrder(sql, "ebay", order(o.sku, 1, "EB-3002"), ACTOR)).orderId)).toBe("USD");
+    expect(await currencyOf((await ingestChannelOrder(sql, "ebay", { ...order(o.sku, 1, "EB-3003"), currency: "GBP" }, ACTOR)).orderId)).toBe("GBP");
+  });
+
+  it("lists an offer in the currency of the account, and writes its price the way its country reads it (#219)", async () => {
+    await setTestMarket(sql, "US", "USD");
+    await setChannelMode(sql, {}, "cardtrader", "SIMULATION", ACTOR);
+    const o = await offer({ price: 1250 });
+    await saveListingSettings(sql, { ...DEFAULT_LISTING_SETTINGS, titleTemplate: "{nom} {prix}", descriptionTemplate: "{prix}" }, ACTOR);
+    expect((await listListingOffers(sql, { offerId: o.id })).items[0]!.text).toMatchObject({ title: expect.stringMatching(/ \$12\.50$/), description: "$12.50" });
+    const listing = await publishListing(sql, {}, { offerId: o.id, channel: "cardtrader", actor: ACTOR });
+    expect((await sql<{ currency: string }[]>`select currency from listings where id = ${listing.id}`)[0]!.currency).toBe("USD");
   });
 
   it("flags an oversold channel order instead of refusing it", async () => {

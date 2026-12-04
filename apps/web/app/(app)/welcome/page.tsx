@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/misc";
 import { api } from "@/lib/api";
-import { parseEuros } from "@/lib/format";
+import { moneyInput, parseMoney } from "@/lib/format";
 import { INTAKE, type IntakeMode } from "@/lib/intake";
 import { authMessage } from "@/lib/auth-messages";
 import { t, tn } from "@/lib/i18n";
@@ -491,7 +491,7 @@ const POSTAGE: { mode: keyof ShippingCosts["postage"]; label: string }[] = [
   { mode: "LETTER_TRACKED", label: "Lettre suivie" },
   { mode: "PARCEL_TRACKED", label: "Colis suivi" },
 ];
-const euros = (cents: number | null) => (cents === null ? "" : (cents / 100).toFixed(2).replace(".", ","));
+const euros = (cents: number | null) => (cents === null ? "" : moneyInput(cents));
 
 /** Ce que coûte un envoi (il entre dans la marge de chaque vente) et la façon de fixer les prix. */
 function PricingStep({ onDone }: { onDone: () => void }) {
@@ -518,7 +518,7 @@ function PricingStep({ onDone }: { onDone: () => void }) {
     const parsed = {} as ShippingCosts["postage"];
     for (const { mode, label } of POSTAGE) {
       const text = (postage[mode] ?? "").trim();
-      const cents = text === "" ? null : parseEuros(text);
+      const cents = text === "" ? null : parseMoney(text);
       if (text !== "" && cents === null) return setError(t("{label} : montant invalide.", { label: t(label) }));
       parsed[mode] = cents;
     }

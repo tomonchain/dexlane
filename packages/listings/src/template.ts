@@ -1,4 +1,5 @@
 import type { CardCondition } from "@dexlane/inventory";
+import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, countryLocale, formatAmount } from "@dexlane/shared";
 
 /** Longueur maximale d'un titre d'annonce (limite eBay, la plus stricte des canaux visés). */
 export const TITLE_MAX = 80;
@@ -106,6 +107,9 @@ export interface ListingSubject {
   condition: CardCondition;
   offerSku: string;
   targetPriceCents: number | null;
+  /** Devise et pays du compte (#219) : le prix s'écrit dans cette devise, comme on l'écrit dans ce pays. Sans eux : euros, France. */
+  currency?: string;
+  country?: string;
   /** Carte gradée : société de gradation et note (« PSA », « 10 »). */
   grader?: string | null;
   grade?: string | null;
@@ -124,7 +128,11 @@ export function variantName(v: Pick<ListingSubject, "finish" | "edition" | "subt
   ].filter(Boolean).join(" ");
 }
 
-const euros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
+/** « 250 € », « 12,50 € », « $250 » : le prix cible, sans décimales quand il est rond. */
+const priceText = (s: Pick<ListingSubject, "targetPriceCents" | "currency" | "country">) =>
+  s.targetPriceCents === null
+    ? ""
+    : formatAmount(s.targetPriceCents, s.currency ?? DEFAULT_CURRENCY, countryLocale(s.country ?? DEFAULT_COUNTRY), { trailingZeroDisplay: "stripIfInteger" } as Intl.NumberFormatOptions);
 
 export function variablesOf(s: ListingSubject): Record<VariableKey, string> {
   // « 4/102 » quand le numéro et le total imprimé sont numériques ; les numéros spéciaux (TG05, SWSH123) restent seuls.
@@ -141,7 +149,7 @@ export function variablesOf(s: ListingSubject): Record<VariableKey, string> {
     langue_nom: LANGUAGE_NAMES[s.language] ?? s.language.toUpperCase(),
     etat: s.condition,
     etat_nom: CONDITION_NAMES[s.condition],
-    prix: s.targetPriceCents === null ? "" : euros.format(s.targetPriceCents / 100).replace(/,00(?=\s)/, ""),
+    prix: priceText(s),
     sku: s.offerSku,
     gradation: gradingLabel(s),
   };

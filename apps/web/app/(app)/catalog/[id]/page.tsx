@@ -17,7 +17,7 @@ import { Pagination, paginate } from "@/components/ui/tabs";
 import { type ApiError, api } from "@/lib/api";
 import { catalogMessage, fold, importedLabel } from "@/lib/catalog";
 import { useCardImage } from "@/lib/card-image";
-import { dateFormat, formatDateTime, formatEuros, variantLabel } from "@/lib/format";
+import { dateFormat, formatDateTime, formatMoney, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { CONFIDENCE_LABEL } from "@/lib/pricing";
 import type { CatalogSetCard, CatalogSetDetail } from "@/lib/types";
@@ -50,7 +50,7 @@ function CardTile({ card }: { card: CatalogSetCard }) {
                 className={v.estimate && !v.estimate.sales ? "tabular shrink-0 text-muted-foreground" : "tabular shrink-0 font-medium"}
                 title={v.estimate ? `${v.estimate.sales ? t("Ventes réussies Cardmarket ({confidence})", { confidence: t(CONFIDENCE_LABEL[v.estimate.sales.confidence]) }) : t("Aucune vente récente : tendance des annonces Cardmarket")}, ${t("relevé du {date}", { date: formatDateTime(v.estimate.observedAt) })}${v.estimate.variantAmbiguous ? ` — ${t("partagé avec une autre variante")}` : ""}` : undefined}
               >
-                {v.estimate === null ? "—" : `${v.estimate.variantAmbiguous || !v.estimate.sales ? "≈ " : ""}${formatEuros(v.estimate.cents)}`}
+                {v.estimate === null ? "—" : `${v.estimate.variantAmbiguous || !v.estimate.sales ? "≈ " : ""}${formatMoney(v.estimate.cents)}`}
               </span>
             </li>
           ))}

@@ -13,7 +13,7 @@ import { Input, Select } from "@/components/ui/input";
 import { Code, EmptyState, Skeleton } from "@/components/ui/misc";
 import { api } from "@/lib/api";
 import { useCachedState } from "@/lib/cache";
-import { LIFECYCLE, formatEuros, formatNumber, positionSubtitle, positionTitle } from "@/lib/format";
+import { LIFECYCLE, formatMoney, formatNumber, positionSubtitle, positionTitle } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import type { InventoryPage, InventorySummary, Position } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -107,8 +107,8 @@ export function StockPositions({ header, initialLocation = "" }: { header: (meta
             <Stat
               icon={<CircleDollarSign />}
               label={t("Valeur estimée")}
-              value={formatEuros(summary.marketValueCents)}
-              hint={`${t("coût d'achat {amount}", { amount: formatEuros(summary.costCents) })}${summary.unpricedCards > 0 ? ` · ${t("{n} sans prix", { n: formatNumber(summary.unpricedCards) })}` : ""}`}
+              value={formatMoney(summary.marketValueCents)}
+              hint={`${t("coût d'achat {amount}", { amount: formatMoney(summary.costCents) })}${summary.unpricedCards > 0 ? ` · ${t("{n} sans prix", { n: formatNumber(summary.unpricedCards) })}` : ""}`}
             />
             <Stat
               icon={<FileClock />}
@@ -183,7 +183,7 @@ export function StockPositions({ header, initialLocation = "" }: { header: (meta
                 <Code className="hidden text-[13px] text-muted-foreground md:block">{p.unitSku}</Code>
                 <Code className="hidden truncate text-[13px] md:block">{p.locationCode}</Code>
                 <span className="hidden md:block"><StatusBadge p={p} /></span>
-                <span className="tabular hidden text-right text-sm text-muted-foreground md:block">{p.offer?.targetPriceCents != null ? formatEuros(p.offer.targetPriceCents) : "—"}</span>
+                <span className="tabular hidden text-right text-sm text-muted-foreground md:block">{p.offer?.targetPriceCents != null ? formatMoney(p.offer.targetPriceCents) : "—"}</span>
                 <span className="tabular text-right text-base font-semibold md:text-sm" title={t("En stock")}>{formatNumber(p.onHand)}</span>
                 <ChevronRight className="hidden size-4 text-muted-foreground md:block" aria-hidden />
               </Link>

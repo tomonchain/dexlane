@@ -12,9 +12,9 @@ import { Field, Input, Textarea } from "@/components/ui/input";
 import { BackLink, Code, EmptyState, Loading, Page, PageHeader, Spinner } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { api } from "@/lib/api";
-import { formatEuros, formatNumber, parseEuros } from "@/lib/format";
+import { formatMoney, formatNumber, inCurrency, parseMoney } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { eurosInput } from "@/lib/pricing";
+import { moneyInput } from "@/lib/pricing";
 import type { ChannelState, ListingOffer, SaleLot } from "@/lib/types";
 
 const STATUS: Record<SaleLot["status"], { label: string; variant: "success" | "warning" | "neutral" | "outline" }> = {
@@ -84,11 +84,11 @@ export default function LotsPage() {
                   <div className="grid min-w-0 flex-1 gap-1">
                     <h2 className="text-[15px] font-semibold [overflow-wrap:anywhere]">{lot.title}</h2>
                     <p className="text-[13px] text-muted-foreground">
-                      <Code>{lot.offerSku}</Code> · {tn(lot.cards, "{n} carte", "{n} cartes")} · {t("coût {cost}", { cost: formatEuros(lot.costCents) })}
+                      <Code>{lot.offerSku}</Code> · {tn(lot.cards, "{n} carte", "{n} cartes")} · {t("coût {cost}", { cost: formatMoney(lot.costCents) })}
                       {lot.locationCode && <> · <Code>{lot.locationCode}</Code></>}
                     </p>
                   </div>
-                  <span className="tabular text-lg font-semibold">{lot.priceCents === null ? "—" : formatEuros(lot.priceCents)}</span>
+                  <span className="tabular text-lg font-semibold">{lot.priceCents === null ? "—" : formatMoney(lot.priceCents)}</span>
                   <Badge variant={status.variant}>{t(status.label)}</Badge>
                 </div>
                 <ul className="flex flex-wrap gap-2">
@@ -153,9 +153,9 @@ export default function LotsPage() {
 function LotEditor({ lot, onClose, onSaved }: { lot: SaleLot; onClose: () => void; onSaved: () => void }) {
   const [title, setTitle] = useState(lot.title);
   const [description, setDescription] = useState(lot.description ?? "");
-  const [price, setPrice] = useState(lot.priceCents === null ? "" : eurosInput(lot.priceCents));
+  const [price, setPrice] = useState(lot.priceCents === null ? "" : moneyInput(lot.priceCents));
   const [busy, setBusy] = useState(false);
-  const cents = parseEuros(price);
+  const cents = parseMoney(price);
   async function save() {
     if (cents === null) return;
     setBusy(true);
@@ -174,7 +174,7 @@ function LotEditor({ lot, onClose, onSaved }: { lot: SaleLot; onClose: () => voi
         <Field label={t("Titre de l'annonce")} hint={t("{n} / 80 caractères", { n: formatNumber(title.length) })}>
           <Input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
         </Field>
-        <Field label={t("Prix du lot (€)")}>
+        <Field label={inCurrency(t("Prix du lot"))}>
           <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} aria-invalid={cents === null} className="tabular" />
         </Field>
         <Field label={t("Texte en tête de description")} hint={t("La liste des cartes suit toujours.")}>

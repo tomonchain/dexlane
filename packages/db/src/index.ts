@@ -50,6 +50,12 @@ export async function accountTimezone(sql: Db): Promise<string> {
   return row!.timezone;
 }
 
+/** Pays (ISO 3166-1 alpha-2) et devise (ISO 4217) du compte en cours (#219) : ses montants sont dans cette devise. */
+export async function accountMarket(sql: Db): Promise<{ country: string; currency: string }> {
+  const [row] = await sql<{ country: string; currency: string }[]>`select country, currency from accounts where id = current_account_id()`;
+  return row ?? { country: "FR", currency: "EUR" };
+}
+
 // `migrate` vit dans "@dexlane/db/migrate" : il lit des fichiers .sql sur disque et ne doit pas
 // être embarqué dans un bundle applicatif (Next).
 export * from "./events";

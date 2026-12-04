@@ -48,8 +48,8 @@ async function login(page: Page) {
  * Ouvre ou ferme l'accès anticipé du compte (fonctionnalités en test, #97 : Achats…), par l'API de test (e2e/harness.ts).
  * À appeler avant de charger une page : l'interface le lit une fois par chargement.
  */
-async function earlyAccess(page: Page, beta: boolean) {
-  expect((await page.request.post(`http://127.0.0.1:${E2E_API_PORT}/__test/beta`, { data: { beta } })).ok()).toBe(true);
+async function earlyAccess(page: Page, beta: boolean, accountId?: string) {
+  expect((await page.request.post(`http://127.0.0.1:${E2E_API_PORT}/__test/beta`, { data: { beta, accountId } })).ok()).toBe(true);
 }
 // Chaque parcours part sans accès anticipé, même si le précédent l'a ouvert puis s'est arrêté en route.
 test.afterEach(async ({ page }) => earlyAccess(page, false));
@@ -1384,6 +1384,85 @@ test.describe("navigateur à New York", () => {
     await page.getByRole("tab", { name: "Calendrier" }).click();
     await expect(calendar.locator('[aria-current="date"]')).toHaveAttribute("data-testid", `calendar-day-${dayIn(far)}`);
   });
+});
+
+test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-Unis et au dollar, saisit et lit ses montants en dollars ; la devise se fige au premier prix", async ({ page }) => {
+  const account = async () => (await (await page.request.get("/api/account")).json()) as { accountId: string; country: string; currency: string };
+  const cookie = async (name: string) => (await page.context().cookies()).find((c) => c.name === name)?.value ?? "";
+  // Un compte neuf : la devise ne se choisit qu'avant le premier prix, le premier coût ou la première vente.
+  const email = `dollars-${Date.now()}@example.com`;
+  await page.goto("/signup");
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel(/^Mot de passe/).fill("un-bon-mot-de-passe-de-vendeur");
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page.getByTestId("signup-sent")).toBeVisible();
+  await page.goto((await lastMail(page, email)).path);
+  await page.waitForURL(/\/welcome$/);
+  expect((await page.request.put("/api/app-settings", { data: { onboardingDone: true } })).ok()).toBe(true);
+  const { accountId } = await account();
+  expect(await account()).toMatchObject({ country: "FR", currency: "EUR" });
+
+  // Sans accès anticipé, le réglage n'est pas proposé et l'API refuse une autre devise.
+  await page.goto("/settings/shop");
+  await expect(page.getByLabel("Nom de la boutique")).toBeVisible();
+  await expect(page.getByTestId("market-card")).toHaveCount(0);
+  expect((await page.request.put("/api/account/market", { data: { country: "US", currency: "USD" } })).status()).toBe(403);
+
+  // Avec : le pays propose sa devise ; enregistrés, l'appareil les retient et les écrans suivent.
+  await earlyAccess(page, true, accountId);
+  await page.reload();
+  await expect(page.getByTestId("market-country")).toHaveValue("FR");
+  await expect(page.getByTestId("market-currency")).toHaveValue("EUR");
+  await page.getByTestId("market-country").selectOption("US");
+  await expect(page.getByTestId("market-currency")).toHaveValue("USD");
+  await page.getByTestId("market-save").click();
+  await expect.poll(() => cookie("dexlane-currency")).toBe("USD");
+  await expect.poll(() => cookie("dexlane-country")).toBe("US");
+  expect(await account()).toMatchObject({ country: "US", currency: "USD" });
+
+  // Les frais d'envoi se saisissent en dollars.
+  await page.goto("/settings/shipping");
+  await page.getByLabel("Lettre suivie ($US)").fill("1,29");
+  await expect(page.locator("main")).not.toContainText("€");
+
+  // Une carte entre en stock avec son coût, reçoit son prix : tout se lit en dollars, sans « € » nulle part.
+  const { candidates } = (await (await page.request.get("/api/catalog/cards?name=fouinar")).json()) as { candidates: { variants: { id: string }[] }[] };
+  await page.request.post("/api/locations", { data: { code: "BOX-USD" } });
+  const received = (await (await page.request.post("/api/inventory/receive", {
+    data: { variantId: candidates[0]!.variants[0]!.id, condition: "NM", quantity: 2, locationCode: "BOX-USD", unitCostCents: 150 },
+    headers: { "Idempotency-Key": `e2e-dollars-${Date.now()}` },
+  })).json()) as { offer: { id: string; offerSku: string } };
+  // Le coût de la carte fige déjà la devise.
+  expect(((await (await page.request.get("/api/account/market")).json()) as { currencyLocked: boolean }).currencyLocked).toBe(true);
+  expect((await page.request.post(`/api/pricing/offers/${received.offer.id}/price`, {
+    data: { targetPriceCents: 1250 }, headers: { "Idempotency-Key": `e2e-dollars-prix-${Date.now()}` },
+  })).ok()).toBe(true);
+  await page.goto("/stock");
+  await expect(page.getByTestId(`stock-${received.offer.offerSku}`)).toContainText("12,50 $US");
+  await expect(page.locator("main")).not.toContainText("€");
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("€");
+
+  // Une vente directe s'encaisse en dollars.
+  const order = (await (await page.request.post("/api/orders", {
+    data: { lines: [{ offerId: received.offer.id, qty: 1, unitPriceCents: 1250 }], shippingMode: "HAND_DELIVERY" },
+    headers: { "Idempotency-Key": `e2e-dollars-vente-${Date.now()}` },
+  })).json()) as { id: string };
+  await page.goto(`/sales/${order.id}`);
+  await expect(page.locator("main")).toContainText("12,50 $US");
+  await expect(page.locator("main")).not.toContainText("€");
+
+  // Le compte a maintenant des montants : sa devise ne change plus, son pays si.
+  await page.goto("/settings/shop");
+  await expect(page.getByTestId("market-currency")).toBeDisabled();
+  await expect(page.getByTestId("market-card")).toContainText("Elle ne se change plus : le compte a des prix, des coûts ou des ventes.");
+  expect((await page.request.put("/api/account/market", { data: { currency: "EUR" } })).status()).toBe(409);
+  await page.getByTestId("market-country").selectOption("CA");
+  await expect(page.getByTestId("market-currency")).toHaveValue("USD");
+  await page.getByTestId("market-save").click();
+  await expect.poll(() => cookie("dexlane-country")).toBe("CA");
+  expect(await account()).toMatchObject({ country: "CA", currency: "USD" });
 });
 
 test("invitation : sans compte, la connexion propose d'en créer un, et la vérification de l'adresse ramène à l'invitation", async ({ page }) => {

@@ -23,6 +23,12 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Pays et devise du compte, en accès anticipé (« Autres devises ») : dans Réglages › Boutique et documents, le
+  propriétaire choisit le pays de sa boutique et la devise de ses montants (dollar, livre, yen… 30 devises). Prix,
+  coûts, frais d'envoi, ventes directes, statistiques, e-mails et variable `{prix}` des annonces suivent, devises sans
+  centimes comprises ; une commande eBay garde sa devise réelle. La devise ne change plus une fois que le compte a des
+  prix, des coûts ou des ventes, et un compte ne publie pas sur un site eBay d'une autre devise. Les cotes de référence
+  restent celles de Cardmarket, en euros, sans conversion. Un compte existant reste en France et en euros (#219).
 - Fuseau horaire du compte : les journées de la boutique se comptent dans le fuseau de son propriétaire, plus à l'heure
   de Paris. Mises en ligne planifiées (« aujourd'hui », « demain », le calendrier), activité par jour, jour de la
   semaine et mois des ventes, nom des lots de scan et dates affichées le suivent. Un nouveau compte prend le fuseau de

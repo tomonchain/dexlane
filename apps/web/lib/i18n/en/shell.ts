@@ -219,11 +219,8 @@ export const SHELL: Record<string, string> = {
     "At the price the card has sold for: the month's sales, adjusted by the week's.",
   "Marge maximale": "Maximum margin",
   "Au haut des ventes réussies : plus de marge, vente plus lente.": "At the high end of completed sales: more margin, slower sale.",
-  "8,10 €": "€8.10",
-  "9,70 €": "€9.70",
-  "10 €": "€10",
-  "Exemple pour une carte dont l'annonce la moins chère est à 8 €, les ventes récentes à 9 € et le plus haut prix soutenu à 10,40 €.":
-    "Example for a card whose lowest listing is €8, recent sales €9 and highest sustained price €10.40.",
+  "Exemple pour une carte dont l'annonce la moins chère est à {low}, les ventes récentes à {sold} et le plus haut prix soutenu à {high}.":
+    "Example for a card whose lowest listing is {low}, recent sales {sold} and highest sustained price {high}.",
   "Dans tous les cas, le prix ne descend jamais sous ton prix d'achat.": "In every case, the price never goes below your purchase price.",
 
   // Compte

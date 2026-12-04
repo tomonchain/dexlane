@@ -29,6 +29,12 @@ export const BETA_FEATURES: BetaFeature[] = [
     description: "Les cartes à surveiller avant d'acheter, avec un prix cible, et les bonnes affaires du moment sur les cartes de plus de 10 €.",
     since: "2026-12-01",
   },
+  {
+    id: "currencies",
+    name: "Autres devises",
+    description: "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Les cotes de référence restent celles de Cardmarket, en euros : elles ne sont pas encore converties.",
+    since: "2026-12-04",
+  },
 ];
 
 export const betaFeature = (id: string): BetaFeature | undefined => BETA_FEATURES.find((f) => f.id === id);

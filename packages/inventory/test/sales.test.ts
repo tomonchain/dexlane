@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setTestMarket } from "@dexlane/db/testing";
 import {
   cancelOrder, createDirectSale, getShippingCosts, saveShippingCosts, createLocation, getOfferAvailability, getOrderDetail, listOrders, listPreparation, markSlipsPrinted, packOrder, pickAllocation,
   receiveCard, searchSellableOffers, shipOrder,
@@ -46,6 +47,14 @@ describe("direct sale", () => {
       allocations: [{ status: "RESERVED", qty: 2, unitSku: pika.stockItem.unitSku, locationCode: "BOX-01/ROW-02" }],
     });
     expect((await listOrders(sql)).counts).toEqual({ TO_PREPARE: 1, PACKED: 0, SHIPPED: 0, CANCELLED: 0, REVIEW_DUE: 0 });
+  });
+
+  it("records the sale in the currency of the account (#219)", async () => {
+    const pika = await stocked("Pikachu", 2, 100);
+    const currencyOf = async (orderId: string) => (await sql<{ currency: string }[]>`select currency from orders where id = ${orderId}`)[0]!.currency;
+    expect(await currencyOf((await sale([{ offerId: pika.offer.id, qty: 1, unitPriceCents: 500 }])).orderId)).toBe("EUR");
+    await setTestMarket(sql, "GB", "GBP");
+    expect(await currencyOf((await sale([{ offerId: pika.offer.id, qty: 1, unitPriceCents: 500 }])).orderId)).toBe("GBP");
   });
 
   it("lists what to prepare for the daily shipping run, oldest first, and remembers what was printed", async () => {

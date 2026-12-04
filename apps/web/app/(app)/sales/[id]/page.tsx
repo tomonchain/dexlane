@@ -16,9 +16,9 @@ import { ActionBar } from "@/components/ui/action-bar";
 import { ActionsMenu, type MenuAction } from "@/components/ui/actions-menu";
 import type { ApiError } from "@/lib/api";
 import { api } from "@/lib/api";
-import { formatDateTime, formatEuros, parseEuros, variantLabel } from "@/lib/format";
+import { formatDateTime, formatMoney, inCurrency, parseMoney, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { eurosInput } from "@/lib/pricing";
+import { moneyInput } from "@/lib/pricing";
 import { CARRIERS, CARRIER_LABEL, SHIPPING_LABEL, STAGE_LABEL, STAGE_VARIANT, detectCarrier, needsTracking, salesMessage } from "@/lib/sales";
 import type { Carrier, OrderDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -132,7 +132,7 @@ export default function SalePage() {
                 {order.lines.map((l) => (
                   <li key={l.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                     <span className="min-w-0"><span className="block truncate font-medium">{l.card.name}</span><span className="text-xs text-muted-foreground">{l.condition} × {l.qty}</span></span>
-                    <span className="tabular font-medium">{formatEuros(l.unitPriceCents * l.qty)}</span>
+                    <span className="tabular font-medium">{formatMoney(l.unitPriceCents * l.qty)}</span>
                   </li>
                 ))}
               </ul>
@@ -150,17 +150,17 @@ export default function SalePage() {
           <CardContent className="grid gap-3">
             <Eyebrow>{t("Résultat")}</Eyebrow>
             <dl className="tabular grid gap-1.5 text-sm">
-              <div className="flex justify-between"><dt className="text-muted-foreground">{t("Cartes")}</dt><dd>{formatEuros(order.totals.itemsCents)}</dd></div>
-              {order.totals.shippingChargedCents > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">{t("Port facturé")}</dt><dd>{formatEuros(order.totals.shippingChargedCents)}</dd></div>}
-              <div className="flex justify-between font-medium"><dt>{t("Encaissé")}</dt><dd>{formatEuros(order.totals.grossCents)}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted-foreground">{t("Coût des cartes")}</dt><dd>− {formatEuros(order.totals.costCents)}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted-foreground">{t("Affranchissement")}</dt><dd>− {formatEuros(order.totals.postageCents)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">{t("Cartes")}</dt><dd>{formatMoney(order.totals.itemsCents)}</dd></div>
+              {order.totals.shippingChargedCents > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">{t("Port facturé")}</dt><dd>{formatMoney(order.totals.shippingChargedCents)}</dd></div>}
+              <div className="flex justify-between font-medium"><dt>{t("Encaissé")}</dt><dd>{formatMoney(order.totals.grossCents)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">{t("Coût des cartes")}</dt><dd>− {formatMoney(order.totals.costCents)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">{t("Affranchissement")}</dt><dd>− {formatMoney(order.totals.postageCents)}</dd></div>
               {(order.totals.feesCents > 0 || !order.totals.feesKnown) && (
                 <div className="flex justify-between"><dt className="text-muted-foreground">{t("Frais eBay")}</dt>
-                  <dd data-testid="order-fees">{order.totals.feesKnown ? `− ${formatEuros(order.totals.feesCents)}` : t("pas encore connus")}</dd></div>
+                  <dd data-testid="order-fees">{order.totals.feesKnown ? `− ${formatMoney(order.totals.feesCents)}` : t("pas encore connus")}</dd></div>
               )}
-              <div className="flex justify-between"><dt className="text-muted-foreground">{t("Fournitures")} <span className="text-xs">({inPerson ? t("sleeve, top-loader") : t("sleeve, top-loader, enveloppe")})</span></dt><dd data-testid="order-supplies">− {formatEuros(order.totals.suppliesCents)}</dd></div>
-              <div className="flex justify-between border-t pt-2 text-base font-semibold"><dt>{order.totals.estimated ? t("Marge estimée") : t("Marge")}</dt><dd data-testid="order-margin" className={order.totals.marginCents < 0 ? "text-destructive" : undefined}>{formatEuros(order.totals.marginCents)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">{t("Fournitures")} <span className="text-xs">({inPerson ? t("sleeve, top-loader") : t("sleeve, top-loader, enveloppe")})</span></dt><dd data-testid="order-supplies">− {formatMoney(order.totals.suppliesCents)}</dd></div>
+              <div className="flex justify-between border-t pt-2 text-base font-semibold"><dt>{order.totals.estimated ? t("Marge estimée") : t("Marge")}</dt><dd data-testid="order-margin" className={order.totals.marginCents < 0 ? "text-destructive" : undefined}>{formatMoney(order.totals.marginCents)}</dd></div>
             </dl>
             {order.totals.estimated && (
               <p className="text-xs text-muted-foreground">
@@ -255,8 +255,8 @@ function HandoverModal({ order, busy, onClose, onSubmit }: {
   const [tracking, setTracking] = useState("");
   const [carrier, setCarrier] = useState<Carrier | "">("");
   // Préremplie avec l'affranchissement habituel de ce mode (Réglages → Frais d'envoi), à corriger au besoin.
-  const [postage, setPostage] = useState(eurosInput(order.totals.postageCents));
-  const postageCents = parseEuros(postage);
+  const [postage, setPostage] = useState(moneyInput(order.totals.postageCents));
+  const postageCents = parseMoney(postage);
 
   return (
     <Modal
@@ -285,7 +285,7 @@ function HandoverModal({ order, busy, onClose, onSubmit }: {
           </div>
         )}
         {!inPerson && (
-          <Field label={t("Affranchissement payé (€)")} hint={t("Déduit de la marge, avec les fournitures.")}>
+          <Field label={inCurrency(t("Affranchissement payé"))} hint={t("Déduit de la marge, avec les fournitures.")}>
             <Input inputMode="decimal" value={postage} onChange={(e) => setPostage(e.target.value)} onFocus={(e) => e.target.select()} aria-invalid={postageCents === null} className="tabular" />
           </Field>
         )}

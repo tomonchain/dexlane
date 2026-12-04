@@ -138,7 +138,7 @@ export const ACCOUNT: Record<string, string> = {
   "Modifier le lot": "Edit the lot",
   "Titre de l'annonce": "Listing title",
   "{n} / 80 caractères": "{n} / 80 characters",
-  "Prix du lot (€)": "Lot price (€)",
+  "Prix du lot": "Lot price",
   "Texte en tête de description": "Opening text of the description",
   "La liste des cartes suit toujours.": "The list of cards always follows.",
   "Lot enregistré": "Lot saved",

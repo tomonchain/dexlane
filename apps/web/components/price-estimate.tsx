@@ -3,7 +3,7 @@
 import { TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { formatEuros } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { CATEGORY_LABEL, CATEGORY_VARIANT, reasonLabel } from "@/lib/pricing";
 import type { CardCondition, VariantQuote } from "@/lib/types";
@@ -52,7 +52,7 @@ export function PriceEstimate({ variantId, condition, unique }: { variantId: str
           <>
             <div className="grid gap-0.5">
               <span className="text-xs text-muted-foreground">{t("Prix estimé pour cet état")}</span>
-              <span className="tabular text-2xl leading-none font-semibold tracking-tight">{quote.suggestedCents === null ? "—" : formatEuros(quote.suggestedCents)}</span>
+              <span className="tabular text-2xl leading-none font-semibold tracking-tight">{quote.suggestedCents === null ? "—" : formatMoney(quote.suggestedCents)}</span>
             </div>
             {quote.reference && <SalesBasis reference={quote.reference} sales={quote.sales} className="text-[13px] text-muted-foreground" />}
             {quote.reasons.length > 0 && (

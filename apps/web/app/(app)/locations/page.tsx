@@ -13,7 +13,7 @@ import { BackLink, Code, EmptyState, PageHeader } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { ApiError, api, createKeyring } from "@/lib/api";
-import { formatEuros, parseEuros } from "@/lib/format";
+import { formatMoney, inCurrency, parseMoney } from "@/lib/format";
 import { accountToday, t, tn } from "@/lib/i18n";
 import { useStored } from "@/lib/storage";
 import type { AcquisitionLot, Location } from "@/lib/types";
@@ -228,9 +228,9 @@ export default function StoragePage() {
                 <div key={l.id} className="flex min-h-12 items-center gap-3 px-4 py-2.5 text-sm sm:px-5">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{l.sourceType}{l.sellerRef ? ` · ${l.sellerRef}` : ""}</span>
-                    <span className="block text-xs text-muted-foreground">{l.purchaseDate}{l.shippingCostCents ? ` · ${t("port {amount}", { amount: formatEuros(l.shippingCostCents) })}` : ""}</span>
+                    <span className="block text-xs text-muted-foreground">{l.purchaseDate}{l.shippingCostCents ? ` · ${t("port {amount}", { amount: formatMoney(l.shippingCostCents) })}` : ""}</span>
                   </span>
-                  <span className="tabular font-semibold">{formatEuros(l.totalCostCents)}</span>
+                  <span className="tabular font-semibold">{formatMoney(l.totalCostCents)}</span>
                 </div>
               ))}
             </div>
@@ -380,8 +380,8 @@ function NewLot({ onClose, onCreated }: { onClose: () => void; onCreated: () => 
   const [error, setError] = useState<string | null>(null);
   const keyring = useRef(createKeyring());
 
-  const totalCents = parseEuros(total);
-  const shippingCents = parseEuros(shipping);
+  const totalCents = parseMoney(total);
+  const shippingCents = parseMoney(shipping);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -419,11 +419,11 @@ function NewLot({ onClose, onCreated }: { onClose: () => void; onCreated: () => 
           <Field label={t("Date d'achat")}>
             <Input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} required />
           </Field>
-          <Field label={t("Coût total (€)")}>
+          <Field label={inCurrency(t("Coût total"))}>
             <Input inputMode="decimal" value={total} onChange={(e) => setTotal(e.target.value)} aria-invalid={total !== "" && totalCents === null} required className="tabular" />
           </Field>
         </div>
-        <Field label={t("Frais de port (€)")}>
+        <Field label={inCurrency(t("Frais de port"))}>
           <Input inputMode="decimal" value={shipping} onChange={(e) => setShipping(e.target.value)} aria-invalid={shippingCents === null} className="tabular" />
         </Field>
         {error && <Alert variant="destructive">{error}</Alert>}

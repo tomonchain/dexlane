@@ -32,13 +32,13 @@ export const viewport: Viewport = {
 };
 
 export default async function AuthRootLayout({ children }: { children: ReactNode }) {
-  const { locale, intl, timeZone } = await requestLocale();
-  setRequestLocale(locale, intl, timeZone);
+  const { locale, intl, timeZone, currency, country } = await requestLocale();
+  setRequestLocale(locale, intl, { timeZone, currency, country });
   return (
     // suppressHydrationWarning : la classe de thème est posée avant l'hydratation par next-themes.
     <html lang={locale} className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <body>
-        <I18nProvider locale={locale} intl={intl} timeZone={timeZone}>
+        <I18nProvider locale={locale} intl={intl} timeZone={timeZone} currency={currency} country={country}>
           <ThemeProvider>
             <main>{children}</main>
           </ThemeProvider>

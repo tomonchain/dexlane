@@ -1,4 +1,4 @@
-import { recordEvent, withTx, type Db } from "@dexlane/db";
+import { accountMarket, recordEvent, withTx, type Db } from "@dexlane/db";
 import { allocateOrder, cancelOrder, createShipment, importOrder, refundOrder, setOrderFees, type CardCondition, type ShippingMode } from "@dexlane/inventory";
 import { DomainError } from "@dexlane/shared";
 import { listListingOffers, listingBlockers, listingColumns, promoPhotoUrl, type ListingState } from "./store";
@@ -38,6 +38,8 @@ export interface ChannelOrder {
   shipBy?: Date;
   /** Pays de livraison (code ISO à deux lettres), quand le canal le donne. */
   countryCode?: string | null;
+  /** Devise dans laquelle l'acheteur a payé (#219), quand le canal la donne ; sinon celle du compte. */
+  currency?: string | null;
 }
 
 /** L'état d'une commande sur le canal, après son import. */
@@ -198,9 +200,9 @@ export async function publishListing(
                  last_synced_at = now(), updated_at = now()
            where id = ${existing.id} returning ${listingColumns(tx)}`
       : await tx<ListingState[]>`
-          insert into listings (offer_id, channel, external_id, url, title, price_cents, status, quantity_sent, simulated, last_synced_at)
+          insert into listings (offer_id, channel, external_id, url, title, price_cents, currency, status, quantity_sent, simulated, last_synced_at)
           values (${offer.offerId}, ${input.channel}, ${published.externalId}, ${published.url}, ${offer.text.title}, ${offer.targetPriceCents},
-                  'ACTIVE', ${offer.available}, ${simulated}, now())
+                  ${(await accountMarket(tx)).currency}, 'ACTIVE', ${offer.available}, ${simulated}, now())
           returning ${listingColumns(tx)}`;
     if (quota.count) await recordPublication(tx, { offerId: offer.offerId, channel: input.channel, overQuota: quota.overQuota });
     // Publiée avant son jour (à la main, ou « Publier maintenant » depuis les mises en ligne) : la mise en ligne
@@ -318,7 +320,7 @@ export function ingestChannelOrder(sql: Db, channel: ChannelId, order: ChannelOr
       externalId: order.externalId,
       paymentStatus: "PAID",
       grossCents: order.lines.reduce((sum, l) => sum + l.qty * l.unitPriceCents, 0) + order.shippingChargedCents,
-      currency: "EUR",
+      currency: order.currency ?? (await accountMarket(tx)).currency,
       orderedAt: order.orderedAt,
       shipBy: order.shipBy,
       shippingAddress: order.buyerName || order.addressLines?.length || order.countryCode

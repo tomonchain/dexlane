@@ -17,9 +17,9 @@ import { EmptyState, PageHeader, Spinner } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { ApiError, api } from "@/lib/api";
-import { formatEuros, formatNumber, parseEuros, variantLabel } from "@/lib/format";
+import { formatMoney, formatNumber, formatRoundMoney, moneySymbol, parseMoney, variantLabel } from "@/lib/format";
 import { intlLocale, t, tn } from "@/lib/i18n";
-import { CONFIDENCE_HINT, CONFIDENCE_LABEL, age, eurosInput } from "@/lib/pricing";
+import { CONFIDENCE_HINT, CONFIDENCE_LABEL, age, moneyInput } from "@/lib/pricing";
 import type { CatalogHit, Deal, DealList, EbayDeals, TopCard, WatchedCard } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCachedState } from "@/lib/cache";
@@ -30,7 +30,9 @@ type Prices = Pick<WatchedCard, "cardmarket" | "tcgplayer">;
 
 const dollars = () => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "USD" });
 /** Montant rond sans décimales nulles : « 10 € », « €10 ». */
-const roundEuros = (cents: number) => formatEuros(cents).replace(/[.,]00(?=\D|$)/, "");
+const roundEuros = formatRoundMoney;
+/** Les relevés quotidiens et les cartes en hausse ne portent que sur les cartes au-dessus de ce montant. */
+const TRACKED_FROM_CENTS = 1000;
 const DOT = { HIGH: "bg-success", MEDIUM: "bg-warning", LOW: "bg-muted-foreground/50" } as const;
 const MIN_VALUES = [1000, 2500, 5000, 10000];
 const MIN_DISCOUNTS = [20, 25, 35, 50];
@@ -82,12 +84,12 @@ function PlatformCells({ prices }: { prices: Prices }) {
         {cardmarket.sales ? (
           <span className="inline-flex items-center gap-1.5" title={t(CONFIDENCE_HINT[cardmarket.sales.confidence])}>
             <span className={cn("size-1.5 rounded-full", DOT[cardmarket.sales.confidence])} aria-hidden />
-            <span className="font-medium">{formatEuros(cardmarket.sales.cents)}</span>
+            <span className="font-medium">{formatMoney(cardmarket.sales.cents)}</span>
             <span className="sr-only">({t(CONFIDENCE_LABEL[cardmarket.sales.confidence])})</span>
           </span>
-        ) : <span className="text-muted-foreground">{cardmarket.trendCents !== null ? `≈ ${formatEuros(cardmarket.trendCents)}` : "—"}</span>}
+        ) : <span className="text-muted-foreground">{cardmarket.trendCents !== null ? `≈ ${formatMoney(cardmarket.trendCents)}` : "—"}</span>}
       </Cell>
-      <Cell label={t("Annonce dès")}>{cardmarket.lowCents !== null ? formatEuros(cardmarket.lowCents) : "—"}</Cell>
+      <Cell label={t("Annonce dès")}>{cardmarket.lowCents !== null ? formatMoney(cardmarket.lowCents) : "—"}</Cell>
       <Cell label="TCGplayer" className="hidden sm:grid">{tcgplayer ? dollars().format(tcgplayer.marketCents / 100) : "—"}</Cell>
     </>
   );
@@ -110,15 +112,15 @@ function InlineLinks({ card }: { card: Card }) {
 // ───────────────────────── Cartes suivies ─────────────────────────
 
 function TargetInput({ item, onSaved }: { item: WatchedCard; onSaved: () => void }) {
-  const [value, setValue] = useState(item.targetCents === null ? "" : eurosInput(item.targetCents));
-  const cents = value.trim() === "" ? null : parseEuros(value);
+  const [value, setValue] = useState(item.targetCents === null ? "" : moneyInput(item.targetCents));
+  const cents = value.trim() === "" ? null : parseMoney(value);
   const changed = cents !== item.targetCents && !(value.trim() !== "" && cents === null);
   async function save(e?: FormEvent) {
     e?.preventDefault();
     if (!changed || (cents !== null && cents <= 0)) return;
     try {
       await api.updateWatched(item.id, { targetCents: cents });
-      toast.success(cents === null ? t("Prix cible retiré") : t("Prix cible : {price}", { price: formatEuros(cents) }));
+      toast.success(cents === null ? t("Prix cible retiré") : t("Prix cible : {price}", { price: formatMoney(cents) }));
       onSaved();
     } catch (err) {
       toast.error((err as Error).message);
@@ -139,7 +141,7 @@ function TargetInput({ item, onSaved }: { item: WatchedCard; onSaved: () => void
           aria-label={t("Prix cible pour {name}", { name: item.card.name })}
           className="tabular h-8 w-24 rounded-md border border-input bg-card pr-6 pl-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/15 aria-invalid:border-destructive"
         />
-        <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs text-muted-foreground">€</span>
+        <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs text-muted-foreground">{moneySymbol()}</span>
       </span>
     </form>
   );
@@ -287,18 +289,18 @@ function WatchModal({ onClose, onWatched }: { onClose: () => void; onWatched: ()
             <div className="grid gap-0.5 px-1">
               <h3 className="text-xs font-medium text-muted-foreground">{t("Les plus demandées en ce moment")}</h3>
               <p className="text-[11px] text-muted-foreground">
-                {t("Cartes de plus de 10 € de tes séries importées, vendues hier sur Cardmarket et dont le prix de vente monte le plus cette semaine : la demande dépasse l'offre.")}{" "}
+                {t("Cartes de plus de {montant} de tes séries importées, vendues hier sur Cardmarket et dont le prix de vente monte le plus cette semaine : la demande dépasse l'offre.", { montant: roundEuros(TRACKED_FROM_CENTS) })}{" "}
                 {t("Cardmarket ne publie pas le nombre de recherches ; c'est l'indice le plus proche.")}
               </p>
             </div>
             {!top ? <ListSkeleton count={5} thumb label={t("Chargement des cartes demandées")} /> : top.length === 0 ? (
               <p className="rounded-lg border border-dashed px-4 py-6 text-center text-[13px] text-muted-foreground">
-                {t("Aucune carte de plus de 10 € en hausse dans tes séries importées. Importe d'autres séries dans le catalogue, ou actualise les prix.")}
+                {t("Aucune carte de plus de {montant} en hausse dans tes séries importées. Importe d'autres séries dans le catalogue, ou actualise les prix.", { montant: roundEuros(TRACKED_FROM_CENTS) })}
               </p>
             ) : (
               <ul className="divide-y overflow-hidden rounded-lg border bg-card">
                 {top.map((c) => (
-                  <PickRow key={c.variantId} card={c.card} price={formatEuros(c.sales.cents)} trend={c.trendPercent}
+                  <PickRow key={c.variantId} card={c.card} price={formatMoney(c.sales.cents)} trend={c.trendPercent}
                     watchedId={followed[c.variantId] ?? c.watchedId} onWatch={watch(c.variantId, c.card.name)} />
                 ))}
               </ul>
@@ -316,7 +318,7 @@ function WatchModal({ onClose, onWatched }: { onClose: () => void; onWatched: ()
                 card={{ ...h, catalogCardId: h.catalogCardId }}
                 price={h.estimate
                   ? <span title={h.estimate.variantAmbiguous ? t("Cote partagée avec une autre variante") : h.estimate.sales ? t("Ventes réussies Cardmarket") : t("Aucune vente récente : tendance des annonces")}>
-                      {h.estimate.sales && !h.estimate.variantAmbiguous ? "" : "≈ "}{formatEuros(h.estimate.cents)}
+                      {h.estimate.sales && !h.estimate.variantAmbiguous ? "" : "≈ "}{formatMoney(h.estimate.cents)}
                     </span>
                   : <span className="text-muted-foreground">—</span>}
                 watchedId={followed[h.variantId] ?? h.watchedId}
@@ -400,7 +402,7 @@ function DealRow({ deal, onWatched }: { deal: Deal; onWatched: () => void }) {
       <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
         <PlatformCells prices={deal} />
         <Cell label={t("Décote")}><span className="font-semibold text-success">−{t("{percent} %", { percent: deal.discountPercent })}</span></Cell>
-        <Cell label={t("Écart")}><span className="font-medium">{formatEuros(deal.gainCents)}</span></Cell>
+        <Cell label={t("Écart")}><span className="font-medium">{formatMoney(deal.gainCents)}</span></Cell>
         <span className="flex items-center gap-1">
           {deal.watchedId
             ? <Badge variant="outline"><Star /> {t("Suivie")}</Badge>
@@ -441,7 +443,7 @@ function Deals({ onWatched }: { onWatched: () => void }) {
       {!data && !error ? <ListSkeleton count={5} thumb label={t("Recherche des bonnes affaires")} /> : data && data.deals.length === 0 ? (
         <EmptyState icon={<Search />} title={t("Aucune bonne affaire pour ces critères")}>
           {data.examined === 0
-            ? t("Aucune carte de cette valeur n'a été relevée récemment. Importe des séries dans le catalogue, puis actualise les prix : les cartes de plus de 10 € sont relevées chaque jour.")
+            ? t("Aucune carte de cette valeur n'a été relevée récemment. Importe des séries dans le catalogue, puis actualise les prix : les cartes de plus de {montant} sont relevées chaque jour.", { montant: roundEuros(TRACKED_FROM_CENTS) })
             : t("Baisse la valeur ou la décote minimale, ou reviens après le prochain relevé quotidien.")}
         </EmptyState>
       ) : data && (
@@ -456,7 +458,7 @@ function Deals({ onWatched }: { onWatched: () => void }) {
 // ───────────────────────── Page ─────────────────────────
 
 const pageTitle = () => t("Achats");
-const pageDescription = () => t("Les cartes à surveiller avant d'acheter, et les bonnes affaires du moment sur les cartes de plus de 10 €.");
+const pageDescription = () => t("Les cartes à surveiller avant d'acheter, et les bonnes affaires du moment sur les cartes de plus de {montant}.", { montant: roundEuros(TRACKED_FROM_CENTS) });
 
 /**
  * Achats est en test (#185) : la page s'ouvre aux comptes en accès anticipé, avec un bandeau qui le dit. Les autres y

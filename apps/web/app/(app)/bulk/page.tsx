@@ -11,7 +11,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { Code, PageHeader, Spinner } from "@/components/ui/misc";
 import { Choice, ChoiceGroup } from "@/components/ui/toggle-group";
 import { ApiError, api, createKeyring } from "@/lib/api";
-import { formatEuros, parseEuros } from "@/lib/format";
+import { formatMoney, inCurrency, parseMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { useStored } from "@/lib/storage";
 import type { AcquisitionLot, ReceivedBulkLot } from "@/lib/types";
@@ -39,9 +39,9 @@ export default function BulkPage() {
   }, []);
 
   const count = /^\d{1,7}$/.test(quantity.trim()) ? Number(quantity) : 0;
-  const totalCents = parseEuros(cost);
+  const totalCents = parseMoney(cost);
   const ready = count > 0 && totalCents !== null && locationCode !== "";
-  const unitPreview = ready ? formatEuros(Math.round(totalCents! / count)) : null;
+  const unitPreview = ready ? formatMoney(Math.round(totalCents! / count)) : null;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -82,7 +82,7 @@ export default function BulkPage() {
               <p className="font-mono text-3xl font-semibold tracking-tight">{done.stockItem.unitSku}</p>
             </div>
             <p className="text-sm"><strong className="font-semibold">{done.descriptor.label}</strong> × {done.stockItem.onHand}, {t("rangé en")} <Code>{done.locationCode}</Code></p>
-            <p className="text-sm text-muted-foreground">{t("Coût unitaire retenu : {cost} (arrondi au centime).", { cost: formatEuros(done.stockItem.unitCostCents) })}</p>
+            <p className="text-sm text-muted-foreground">{t("Coût unitaire retenu : {cost} (arrondi au centime).", { cost: formatMoney(done.stockItem.unitCostCents) })}</p>
             <Button variant="link" size="sm" asChild className="justify-self-start">
               <Link href={`/inventory/${done.stockItem.unitSku}`}>{t("Voir la fiche")} <ArrowRight /></Link>
             </Button>
@@ -122,7 +122,7 @@ export default function BulkPage() {
             <Field label={t("Nombre de cartes")}>
               <Input inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="1000" required className="tabular" />
             </Field>
-            <Field label={t("Coût total du lot (€)")} hint={unitPreview ? t("soit {price} par carte", { price: unitPreview }) : undefined}>
+            <Field label={inCurrency(t("Coût total du lot"))} hint={unitPreview ? t("soit {price} par carte", { price: unitPreview }) : undefined}>
               <Input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} onFocus={(e) => e.target.select()} aria-invalid={totalCents === null} className="tabular" />
             </Field>
           </div>

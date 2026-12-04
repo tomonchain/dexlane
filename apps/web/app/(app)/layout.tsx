@@ -35,14 +35,14 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // La racine du site est publique pour un visiteur, et l'accueil de l'application pour le propriétaire connecté.
   const signedIn = hasSessionCookie(await cookies());
-  const { locale, intl, timeZone } = await requestLocale();
+  const { locale, intl, timeZone, currency, country } = await requestLocale();
   // Les composants serveur de cette requête (squelettes de chargement) traduisent dans sa langue.
-  setRequestLocale(locale, intl, timeZone);
+  setRequestLocale(locale, intl, { timeZone, currency, country });
   return (
     // suppressHydrationWarning : la classe de thème est posée avant l'hydratation par next-themes.
     <html lang={locale} className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <body>
-        <I18nProvider locale={locale} intl={intl} timeZone={timeZone}>
+        <I18nProvider locale={locale} intl={intl} timeZone={timeZone} currency={currency} country={country}>
           {/* La langue suit la personne : l'appareil et le compte s'accordent à l'ouverture (#217). */}
           {signedIn && <LocaleSync />}
           <ThemeProvider>

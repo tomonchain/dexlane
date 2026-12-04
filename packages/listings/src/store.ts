@@ -143,8 +143,9 @@ export async function listListingOffers(
            c.name, c.local_number, c.set_id, c.language, c.rarity, c.image_url,
            v.finish, v.edition, v.subtype, v.stamp, (v.incomplete and o.variant_confirmed_at is null) as variant_incomplete,
            s.name as set_name, s.serie_name, s.card_count_official as official_count,
-           stock.available, count(*) over ()::int as total
+           stock.available, count(*) over ()::int as total, a.currency, a.country
       from offers o
+      join accounts a on a.id = current_account_id()
       join card_variants v on v.id = o.variant_id
       join catalog_cards c on c.id = v.catalog_card_id
       left join catalog_sets s on s.id = c.set_id and s.language = c.language

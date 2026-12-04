@@ -15,9 +15,9 @@ import { Modal } from "@/components/ui/modal";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { useCachedState } from "@/lib/cache";
-import { formatEuros, formatNumber, parseEuros } from "@/lib/format";
+import { formatMoney, formatNumber, inCurrency, parseMoney } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { eurosInput } from "@/lib/pricing";
+import { moneyInput } from "@/lib/pricing";
 import { SHIPPING_LABEL, SHIPPING_MODES } from "@/lib/sales";
 import type { ShippingMode, Supply, SupplyInput, SupplyList, SupplyUsage } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -155,7 +155,7 @@ export function SuppliesView({ header }: { header: (meta: ReactNode, actions: Re
         valid && valid.supplies.length > 0 && (
           <span className="tabular" data-testid="supplies-totals">
             {tn(valid.totals.items, "{n} article", "{n} articles")} · {tn(valid.totals.units, "{n} unité", "{n} unités")}
-            {valid.totals.valueCents > 0 && ` · ${formatEuros(valid.totals.valueCents)}`}
+            {valid.totals.valueCents > 0 && ` · ${formatMoney(valid.totals.valueCents)}`}
           </span>
         ),
         <Button onClick={() => setDialog({ kind: "edit", supply: null })} data-testid="supply-add"><Plus /> {t("Ajouter une fourniture")}</Button>,
@@ -223,7 +223,7 @@ export function SuppliesView({ header }: { header: (meta: ReactNode, actions: Re
                         <span className="text-[11px] text-muted-foreground sm:hidden">{s.orderedAt ? t("Commandé") : s.status === "OUT" ? t("Épuisé") : s.status === "LOW" ? t("À commander") : ""}</span>
                       </td>
                       <td className="hidden px-3 md:table-cell">{s.locationCode ? <Code className="text-xs">{s.locationCode}</Code> : <span className="text-muted-foreground">—</span>}</td>
-                      <td className={cn("tabular hidden px-3 text-right text-muted-foreground", current ? "2xl:table-cell" : "lg:table-cell")}>{s.unitCostCents === null ? "—" : formatEuros(s.valueCents)}</td>
+                      <td className={cn("tabular hidden px-3 text-right text-muted-foreground", current ? "2xl:table-cell" : "lg:table-cell")}>{s.unitCostCents === null ? "—" : formatMoney(s.valueCents)}</td>
                       <td className="hidden px-3 sm:table-cell"><StatusBadge s={s} /></td>
                     </tr>
                   ))}
@@ -301,8 +301,8 @@ function SupplyInspector({ s, version, busy, onClose, onReceive, onCount, onEdit
         <Gauge s={s} />
         <dl className="mt-1 grid grid-cols-3 gap-3">
           <Figure label={t("Seuil de commande")}>{formatNumber(s.reorderPoint)}</Figure>
-          <Figure label={t("Prix d'achat unitaire")}>{s.unitCostCents === null ? "—" : formatEuros(s.unitCostCents)}</Figure>
-          <Figure label={t("Valeur")}>{s.unitCostCents === null ? "—" : formatEuros(s.valueCents)}</Figure>
+          <Figure label={t("Prix d'achat unitaire")}>{s.unitCostCents === null ? "—" : formatMoney(s.unitCostCents)}</Figure>
+          <Figure label={t("Valeur")}>{s.unitCostCents === null ? "—" : formatMoney(s.valueCents)}</Figure>
           <Figure label={t("Emplacement")}>{s.locationCode ? <Code className="text-xs">{s.locationCode}</Code> : "—"}</Figure>
           <Figure label={t("30 derniers jours")}>{t("{n} utilisés", { n: formatNumber(s.used30Days) })}</Figure>
           <Figure label={t("Commande habituelle")}>{s.reorderQuantity === null ? "—" : formatNumber(s.reorderQuantity)}</Figure>
@@ -353,14 +353,14 @@ function SupplyForm({ supply, preset, onClose, onSaved }: { supply: Supply | nul
   const [perUse, setPerUse] = useState(String(base.perUse));
   const [modes, setModes] = useState<ShippingMode[]>(base.modes);
   const [onHand, setOnHand] = useState(supply ? "" : String(base.onHand));
-  const [unitCost, setUnitCost] = useState(base.unitCostCents === null ? "" : eurosInput(base.unitCostCents));
+  const [unitCost, setUnitCost] = useState(base.unitCostCents === null ? "" : moneyInput(base.unitCostCents));
   const [location, setLocation] = useState(base.locationCode ?? "");
   const [reorderPoint, setReorderPoint] = useState(String(base.reorderPoint));
   const [reorderQuantity, setReorderQuantity] = useState(base.reorderQuantity === null ? "" : String(base.reorderQuantity));
   const [supplierUrl, setSupplierUrl] = useState(base.supplierUrl ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cost = unitCost.trim() ? parseEuros(unitCost) : null;
+  const cost = unitCost.trim() ? parseMoney(unitCost) : null;
 
   const changeUsage = (next: SupplyUsage) => {
     setUsage(next);
@@ -436,7 +436,7 @@ function SupplyForm({ supply, preset, onClose, onSaved }: { supply: Supply | nul
         )}
         <div className="grid grid-cols-2 gap-3">
           {!supply && <Field label={t("En stock")}><Input inputMode="numeric" value={onHand} onChange={digits(setOnHand)} /></Field>}
-          <Field label={t("Prix d'achat unitaire (€)")} hint={t("Compté dans la marge des ventes")}><Input inputMode="decimal" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} placeholder="0,05" aria-invalid={unitCost.trim() !== "" && cost === null} /></Field>
+          <Field label={inCurrency(t("Prix d'achat unitaire"))} hint={t("Compté dans la marge des ventes")}><Input inputMode="decimal" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} placeholder="0,05" aria-invalid={unitCost.trim() !== "" && cost === null} /></Field>
           <Field label={t("Seuil de commande")} hint={t("Alerte à ce niveau")}><Input inputMode="numeric" value={reorderPoint} onChange={digits(setReorderPoint)} /></Field>
           <Field label={t("Quantité commandée")} hint={t("Proposée à l'entrée")}><Input inputMode="numeric" value={reorderQuantity} onChange={digits(setReorderQuantity)} /></Field>
         </div>

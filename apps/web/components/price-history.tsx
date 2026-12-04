@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { api } from "@/lib/api";
-import { dateFormat, formatEuros, formatNumber } from "@/lib/format";
-import { intlLocale, t, timeZone } from "@/lib/i18n";
+import { dateFormat, formatMoney, formatNumber, formatWholeMoney, isWholeMoney } from "@/lib/format";
+import { t, timeZone } from "@/lib/i18n";
 import type { PriceHistory as History } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ChartSkeleton } from "./skeletons";
@@ -23,7 +23,6 @@ const HEIGHT = 176;
 const MARGIN = { top: 10, right: 12, bottom: 22, left: 46 };
 /** Largeur de l'infobulle : fixe, pour la garder entière dans un panneau étroit. */
 const TOOLTIP_WIDTH = 216;
-const wholeEuros = () => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const shortDay = () => dateFormat({ day: "numeric", month: "short", timeZone: timeZone() });
 const longDay = () => dateFormat({ day: "numeric", month: "long", year: "numeric", timeZone: timeZone() });
 
@@ -119,7 +118,7 @@ export function PriceHistory({ variantId, className, title = t("Évolution du pr
 
   const activeTime = model && active !== null ? model.times[active]! : null;
   // Axe : des euros ronds sans centimes quand toutes les graduations tombent juste.
-  const axisLabel = model && model.scale.ticks.every((tick) => tick % 100 === 0) ? (cents: number) => wholeEuros().format(cents / 100) : formatEuros;
+  const axisLabel = model && model.scale.ticks.every(isWholeMoney) ? formatWholeMoney : formatMoney;
   const since = history?.since ? new Date(history.since) : null;
   const shortHistory = since !== null && Date.now() - since.getTime() < (days - 1) * 86_400_000;
   // Graduations de dates : les extrémités, plus le milieu quand la place le permet.
@@ -153,7 +152,7 @@ export function PriceHistory({ variantId, className, title = t("Évolution du pr
             <li key={s.type} className="flex items-center gap-1.5">
               <span className="h-0.5 w-3 rounded-full" style={{ background: SERIES[s.type].color }} aria-hidden />
               <span className="text-muted-foreground">{t(SERIES[s.type].label)}</span>
-              <span className="tabular font-medium text-foreground">{formatEuros(s.points.at(-1)!.cents)}</span>
+              <span className="tabular font-medium text-foreground">{formatMoney(s.points.at(-1)!.cents)}</span>
             </li>
           ))}
         </ul>
@@ -170,7 +169,7 @@ export function PriceHistory({ variantId, className, title = t("Évolution du pr
             role="img"
             aria-label={[
               t("Évolution du prix sur {range}, du {from} au {to}.", { range: t(RANGES.find((r) => r.days === days)!.label), from: shortDay().format(model.times[0]), to: shortDay().format(model.times.at(-1)) }),
-              `${model.series.map((s) => t("{label} : {value}", { label: t(SERIES[s.type].label), value: formatEuros(s.points.at(-1)!.cents) })).join(", ")}.`,
+              `${model.series.map((s) => t("{label} : {value}", { label: t(SERIES[s.type].label), value: formatMoney(s.points.at(-1)!.cents) })).join(", ")}.`,
               t("Flèches gauche et droite pour parcourir les relevés."),
             ].join(" ")}
             onKeyDown={onKey}
@@ -224,7 +223,7 @@ export function PriceHistory({ variantId, className, title = t("Évolution du pr
                     return (
                       <div key={s.type} className="contents">
                         <span className="h-0.5 w-3 rounded-full" style={{ background: SERIES[s.type].color }} aria-hidden />
-                        <dd className="tabular font-semibold">{point ? formatEuros(point.cents) : "—"}</dd>
+                        <dd className="tabular font-semibold">{point ? formatMoney(point.cents) : "—"}</dd>
                         <dt className="text-muted-foreground">{t(SERIES[s.type].label)}</dt>
                       </div>
                     );
@@ -259,7 +258,7 @@ export function PriceHistory({ variantId, className, title = t("Évolution du pr
                       <td className="px-2 py-1 whitespace-nowrap">{shortDay().format(time)}</td>
                       {model.series.map((s) => {
                         const point = s.points.find((p) => p.t === time);
-                        return <td key={s.type} className="px-2 py-1 text-right">{point ? formatEuros(point.cents) : "—"}</td>;
+                        return <td key={s.type} className="px-2 py-1 text-right">{point ? formatMoney(point.cents) : "—"}</td>;
                       })}
                     </tr>
                   ))}

@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { DEFAULT_TIMEZONE, todayIn } from "@dexlane/shared";
+import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, DEFAULT_TIMEZONE, isCountry, isCurrency, todayIn } from "@dexlane/shared";
 import { EDITION } from "../config/edition";
 import { EN } from "./i18n/en";
 
@@ -20,6 +20,10 @@ export const LOCALES: { value: Locale; label: string }[] = [
 export const LOCALE_COOKIE = "dexlane-locale";
 /** Fuseau horaire du compte, tel que le serveur l'a donné à cet appareil (#218) : l'affichage des dates le suit. */
 export const TIMEZONE_COOKIE = "dexlane-tz";
+/** Devise du compte, telle que le serveur l'a donnée à cet appareil (#219) : les montants s'affichent et se saisissent dans celle-ci. */
+export const CURRENCY_COOKIE = "dexlane-currency";
+/** Pays du compte (#219), donné de la même façon : le prix d'une annonce s'écrit comme dans ce pays. */
+export const COUNTRY_COOKIE = "dexlane-country";
 
 /**
  * Langue en cours. Dans le navigateur, et pendant le rendu serveur des composants client, c'est celle que pose
@@ -30,21 +34,31 @@ export const TIMEZONE_COOKIE = "dexlane-tz";
 let current: Locale = "fr";
 let currentIntl = "fr-FR";
 let currentTimeZone = DEFAULT_TIMEZONE;
-const request = cache((): { locale: Locale | null; intl: string | null; timeZone: string | null } => ({ locale: null, intl: null, timeZone: null }));
+let currentCurrency: string = DEFAULT_CURRENCY;
+let currentCountry: string = DEFAULT_COUNTRY;
+const request = cache((): { locale: Locale | null; intl: string | null; timeZone: string | null; currency: string | null; country: string | null } =>
+  ({ locale: null, intl: null, timeZone: null, currency: null, country: null }));
+
+/** Ce que le compte fixe pour l'affichage, en plus de la langue : son fuseau horaire (#218), sa devise et son pays (#219). */
+export interface AccountFormats { timeZone?: string; currency?: string; country?: string }
 
 export const getLocale = (): Locale => request().locale ?? current;
-/** Pose la langue, la région de ses formats si elle est connue (`en-US`, `fr-CA`) et le fuseau horaire du compte. */
-export function setCurrentLocale(locale: Locale, intl: string = DEFAULT_INTL[locale], zone: string = DEFAULT_TIMEZONE) {
+/** Pose la langue, la région de ses formats si elle est connue (`en-US`, `fr-CA`), le fuseau horaire et la devise du compte. */
+export function setCurrentLocale(locale: Locale, intl: string = DEFAULT_INTL[locale], account: AccountFormats = {}) {
   current = locale;
   currentIntl = intl;
-  currentTimeZone = zone;
+  currentTimeZone = account.timeZone ?? DEFAULT_TIMEZONE;
+  currentCurrency = account.currency ?? DEFAULT_CURRENCY;
+  currentCountry = account.country ?? DEFAULT_COUNTRY;
 }
 /** Langue de la requête en cours, pour les composants serveur ; à appeler dans leur layout. */
-export function setRequestLocale(locale: Locale, intl: string = DEFAULT_INTL[locale], zone: string = DEFAULT_TIMEZONE) {
+export function setRequestLocale(locale: Locale, intl: string = DEFAULT_INTL[locale], account: AccountFormats = {}) {
   const store = request();
   store.locale = locale;
   store.intl = intl;
-  store.timeZone = zone;
+  store.timeZone = account.timeZone ?? DEFAULT_TIMEZONE;
+  store.currency = account.currency ?? DEFAULT_CURRENCY;
+  store.country = account.country ?? DEFAULT_COUNTRY;
 }
 /**
  * Formats de nombres, de montants et de dates quand la région n'est pas connue. L'anglais s'écrit alors à la
@@ -59,6 +73,16 @@ export const intlLocale = () => request().intl ?? currentIntl;
  * cet appareil, c'est l'heure de Paris.
  */
 export const timeZone = () => request().timeZone ?? currentTimeZone;
+/**
+ * Devise du compte (#219) : tous ses montants (prix, coûts, ventes) sont dans celle-ci. Tant que le serveur ne l'a pas
+ * donnée à cet appareil, l'euro.
+ */
+export const currency = () => request().currency ?? currentCurrency;
+/** Une devise lue dans un cookie : gardée si un compte peut l'avoir. */
+export const resolveCurrency = (value: string | undefined): string => (isCurrency(value) ? value : DEFAULT_CURRENCY);
+/** Pays du compte (#219), « FR », « US » ; la France tant que le serveur ne l'a pas donné à cet appareil. */
+export const country = () => request().country ?? currentCountry;
+export const resolveCountry = (value: string | undefined): string => (isCountry(value) ? value : DEFAULT_COUNTRY);
 /** La date du jour pour le compte, « 2026-11-18 ». */
 export const accountToday = () => todayIn(timeZone());
 

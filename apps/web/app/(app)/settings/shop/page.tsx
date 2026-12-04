@@ -7,10 +7,15 @@ import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { BackLink, Loading, Page, PageHeader } from "@/components/ui/misc";
-import { api } from "@/lib/api";
-import { t } from "@/lib/i18n";
+import { COUNTRIES, CURRENCIES, currencyOf } from "@dexlane/shared";
+import { Beta, BetaBadge } from "@/components/beta";
+import { syncDevice } from "@/components/i18n-provider";
+import { useAccount } from "@/components/plan";
+import { Button } from "@/components/ui/button";
+import { ApiError, api } from "@/lib/api";
+import { intlLocale, t } from "@/lib/i18n";
 import { reviewMessage } from "@/lib/sales";
-import type { AppSettings } from "@/lib/types";
+import type { AccountMarket, AppSettings } from "@/lib/types";
 
 type Form = Pick<AppSettings, "seller" | "slipPaper" | "reviewMessage">;
 const PAPERS: { value: AppSettings["slipPaper"]; label: string }[] = [
@@ -112,6 +117,89 @@ export default function ShopSettingsPage() {
           )}
         </form>
       )}
+      <Beta feature="currencies"><MarketCard /></Beta>
     </Page>
+  );
+}
+
+/**
+ * Pays et devise du compte (#219) : tous ses montants (prix, coûts, ventes directes) sont dans cette devise, et le prix
+ * d'une annonce s'écrit comme dans ce pays. Réservé au propriétaire ; la devise ne change plus dès que le compte a des
+ * montants. Après l'enregistrement, l'appareil reprend la devise du compte et la page se recharge.
+ */
+function MarketCard() {
+  const { account } = useAccount();
+  const [market, setMarket] = useState<AccountMarket | null>(null);
+  const [country, setCountry] = useState("");
+  const [money, setMoney] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void api.market().then((m) => {
+      setMarket(m);
+      setCountry(m.country);
+      setMoney(m.currency);
+    }).catch((e: Error) => setError(e.message));
+  }, []);
+  if (!account || !market) return null;
+
+  const regions = new Intl.DisplayNames([intlLocale()], { type: "region" });
+  const currencies = new Intl.DisplayNames([intlLocale()], { type: "currency" });
+  const countries = COUNTRIES.map((code) => ({ code, name: regions.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name, intlLocale()));
+  const changed = country !== market.country || money !== market.currency;
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await api.saveMarket({ country, currency: money });
+      setMarket(saved);
+      toast.success(t("Pays et devise enregistrés"));
+      // L'appareil reprend le pays et la devise du compte : la page se recharge s'ils ont changé.
+      await syncDevice();
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "CURRENCY_LOCKED") {
+        // Un prix posé entre-temps : le pays reste à enregistrer seul, la devise revient à celle du compte.
+        setMarket({ ...market!, currencyLocked: true });
+        setMoney(market!.currency);
+        setError(t("La devise ne se change plus une fois que le compte a des prix, des coûts ou des ventes : 12 € deviendraient 12 $."));
+      } else setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card data-testid="market-card">
+      <CardContent className="grid gap-4">
+        <div className="grid gap-1">
+          <CardTitle className="flex items-center gap-2">{t("Pays et devise")} <BetaBadge /></CardTitle>
+          <CardDescription>{t("Tes prix, tes coûts et tes ventes sont dans cette devise. Les cotes de référence restent celles de Cardmarket, en euros : elles ne sont pas encore converties.")}</CardDescription>
+        </div>
+        <Field label={t("Pays de la boutique")}>
+          <Select value={country} disabled={!account.isOwner} data-testid="market-country"
+            onChange={(e) => {
+              setCountry(e.target.value);
+              // La devise du pays est proposée tant que celle du compte peut encore changer.
+              if (!market.currencyLocked) setMoney(currencyOf(e.target.value));
+            }}>
+            {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+          </Select>
+        </Field>
+        <Field label={t("Devise")} hint={!account.isOwner ? t("Seul le propriétaire du compte peut la changer.")
+          : market.currencyLocked ? t("Elle ne se change plus : le compte a des prix, des coûts ou des ventes.")
+          : t("Elle ne se change plus une fois que le compte a des prix, des coûts ou des ventes.")}>
+          <Select value={money} disabled={!account.isOwner || market.currencyLocked} onChange={(e) => setMoney(e.target.value)} data-testid="market-currency">
+            {CURRENCIES.map((code) => <option key={code} value={code}>{`${code} · ${currencies.of(code) ?? code}`}</option>)}
+          </Select>
+        </Field>
+        {error && <Alert variant="destructive">{error}</Alert>}
+        {changed && account.isOwner && (
+          <div className="flex justify-end">
+            <Button onClick={() => void save()} disabled={saving} data-testid="market-save">{t("Enregistrer")}</Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
