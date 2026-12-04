@@ -19,9 +19,10 @@ import { catalogMessage, fold, importedLabel } from "@/lib/catalog";
 import { useCardImage } from "@/lib/card-image";
 import { dateFormat, formatDateTime, formatMoney, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { CONFIDENCE_LABEL } from "@/lib/pricing";
+import { CONFIDENCE_LABEL, sourceName, sourceNote } from "@/lib/pricing";
 import type { CatalogSetCard, CatalogSetDetail } from "@/lib/types";
 import { PageSkeleton } from "@/components/skeletons";
+import { useAccount } from "@/components/plan";
 
 const PAGE_SIZE = 24;
 
@@ -48,7 +49,7 @@ function CardTile({ card }: { card: CatalogSetCard }) {
               <span className="min-w-0 truncate text-muted-foreground">{variantLabel(v)}{v.incomplete ? ` ${t("(à confirmer)")}` : ""}</span>
               <span
                 className={v.estimate && !v.estimate.sales ? "tabular shrink-0 text-muted-foreground" : "tabular shrink-0 font-medium"}
-                title={v.estimate ? `${v.estimate.sales ? t("Ventes réussies Cardmarket ({confidence})", { confidence: t(CONFIDENCE_LABEL[v.estimate.sales.confidence]) }) : t("Aucune vente récente : tendance des annonces Cardmarket")}, ${t("relevé du {date}", { date: formatDateTime(v.estimate.observedAt) })}${v.estimate.variantAmbiguous ? ` — ${t("partagé avec une autre variante")}` : ""}` : undefined}
+                title={v.estimate ? `${v.estimate.sales ? t("Ventes réussies {source} ({confidence})", { source: sourceNote(v.estimate), confidence: t(CONFIDENCE_LABEL[v.estimate.sales.confidence]) }) : t("Aucune vente récente : tendance des annonces {source}", { source: sourceNote(v.estimate) })}, ${t("relevé du {date}", { date: formatDateTime(v.estimate.observedAt) })}${v.estimate.variantAmbiguous ? ` — ${t("partagé avec une autre variante")}` : ""}` : undefined}
               >
                 {v.estimate === null ? "—" : `${v.estimate.variantAmbiguous || !v.estimate.sales ? "≈ " : ""}${formatMoney(v.estimate.cents)}`}
               </span>
@@ -62,6 +63,7 @@ function CardTile({ card }: { card: CatalogSetCard }) {
 }
 
 export default function CatalogSetPage() {
+  const { account } = useAccount();
   const { id } = useParams<{ id: string }>();
   const setId = decodeURIComponent(id);
   const [language, setLanguage] = useState<string | null>(null);
@@ -219,7 +221,7 @@ export default function CatalogSetPage() {
             <SwitchRow label={t("En stock seulement")} checked={ownedOnly} onCheckedChange={(v) => { setOwnedOnly(v); setPage(1); }} />
           </div>
           <p className="tabular text-sm text-muted-foreground" role="status">
-            {tn(matching.length, "{n} carte", "{n} cartes")}. {t("Prix estimés d'après les ventes réussies sur Cardmarket, toutes langues et tous états confondus ; « ≈ » quand rien ne s'est vendu récemment.")}
+            {tn(matching.length, "{n} carte", "{n} cartes")}. {t("Prix estimés d'après les ventes réussies sur {source}, toutes langues et tous états confondus ; « ≈ » quand rien ne s'est vendu récemment.", { source: sourceName(account?.priceSource) })}
           </p>
 
           {view.items.length > 0 ? (

@@ -86,7 +86,11 @@ export type Received = Json<ReceivedPosition> & { pricing: OfferPricing | null }
 export type ReceivedBulkLot = Json<ReceivedBulk>;
 export type CatalogSet = Json<CatalogSetSummary>;
 /** Prix du marché d'une variante : d'après les ventes réussies, ou les annonces quand `sales` est null. */
-export interface VariantEstimate { cents: number; sales: SalesEstimate | null; observedAt: string; variantAmbiguous: boolean }
+export interface VariantEstimate { cents: number; sales: SalesEstimate | null; observedAt: string; variantAmbiguous: boolean; source: PriceSourceId; rateDay: string | null }
+/** Source des cotes d'un compte (#220) : Cardmarket (euros) ou TCGplayer (dollars). */
+export type PriceSourceId = "cardmarket" | "tcgplayer";
+/** La cote qui fonde un prix, dans la devise du compte ; `rateDay` : jour du taux quand elle a été convertie. */
+export interface PriceBasis { quoteType: string; amountCents: number; observedAt: string; source?: PriceSourceId; rateDay?: string | null }
 type SetCardJson = Json<SetCard>;
 export type CatalogSetCard = Omit<SetCardJson, "variants"> & { variants: (SetCardJson["variants"][number] & { estimate: VariantEstimate | null })[] };
 export type CatalogSetDetail = Omit<Json<SetDetail>, "cards"> & { cards: CatalogSetCard[] };
@@ -261,6 +265,13 @@ export interface AccountMarket {
   country: string;
   currency: string;
   currencyLocked: boolean;
+  /** Source des cotes (#220) : `priceSourceByDefault` quand c'est celle du pays ; ses cotes sont en `priceSourceCurrency`. */
+  priceSource: PriceSourceId;
+  priceSourceByDefault: boolean;
+  priceSourceCurrency: string;
+  /** Unités de la devise du compte pour une unité de celle de la source : 1 sans conversion, null si aucun taux n'est connu. */
+  rate: number | null;
+  rateDay: string | null;
 }
 
 export interface AccountSummary {
@@ -274,6 +285,8 @@ export interface AccountSummary {
   /** Pays (ISO 3166-1 alpha-2) et devise (ISO 4217) du compte (#219) : ses montants sont dans cette devise. */
   country: string;
   currency: string;
+  /** Source des cotes du compte (#220). */
+  priceSource: PriceSourceId;
   /** Forfait choisi sur le site avant l'inscription. */
   requestedPlan: string | null;
   isOwner: boolean;
@@ -368,7 +381,7 @@ export interface StockSuggestions {
   price: {
     currentCents: number | null;
     suggestedCents: number | null;
-    reference: { quoteType: string; amountCents: number; observedAt: string } | null;
+    reference: PriceBasis | null;
     sales: { cents: number; confidence: "HIGH" | "MEDIUM" | "LOW" } | null;
     reasons: string[];
   };

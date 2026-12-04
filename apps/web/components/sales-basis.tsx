@@ -1,17 +1,18 @@
 import { formatMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { CONFIDENCE_HINT, CONFIDENCE_LABEL, age, quoteLabel } from "@/lib/pricing";
-import type { SalesEstimate } from "@/lib/types";
+import { CONFIDENCE_HINT, CONFIDENCE_LABEL, age, quoteLabel, sourceNote } from "@/lib/pricing";
+import type { PriceBasis, SalesEstimate } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const DOT: Record<SalesEstimate["confidence"], string> = { HIGH: "bg-success", MEDIUM: "bg-warning", LOW: "bg-muted-foreground/50" };
 
 /**
  * D'où vient le prix estimé d'une carte : les ventes réussies relevées (semaine, mois, veille) et leur fiabilité,
- * ou, faute de vente récente, la cote d'annonces qui sert de repère.
+ * ou, faute de vente récente, la cote d'annonces qui sert de repère. La source (Cardmarket ou TCGplayer) est nommée,
+ * avec le jour du taux quand la cote a été convertie dans la devise du compte (#220).
  */
 export function SalesBasis({ reference, sales, className }: {
-  reference: { quoteType: string; amountCents: number; observedAt: string } | null;
+  reference: PriceBasis | null;
   sales: SalesEstimate | null;
   className?: string;
 }) {
@@ -19,7 +20,7 @@ export function SalesBasis({ reference, sales, className }: {
   if (!sales) {
     return (
       <p className={className} data-testid="sales-basis">
-        {t("Aucune vente récente.")} {t("{source} des annonces Cardmarket", { source: quoteLabel(reference.quoteType) })}{" "}
+        {t("Aucune vente récente.")} {t("{quote} des annonces {source}", { quote: quoteLabel(reference.quoteType), source: sourceNote(reference) })}{" "}
         <span className="tabular font-medium text-foreground">{formatMoney(reference.amountCents)}</span>{t(", relevée {age}.", { age: age(reference.observedAt) })}
       </p>
     );
@@ -34,7 +35,7 @@ export function SalesBasis({ reference, sales, className }: {
         </span>
       </p>
       <p className="tabular text-xs">
-        {sales.sales.map((s) => `${quoteLabel(s.quoteType)} ${formatMoney(s.amountCents)}`).join(" · ")} — {t("Cardmarket, relevées {age}", { age: age(reference.observedAt) })}
+        {sales.sales.map((s) => `${quoteLabel(s.quoteType)} ${formatMoney(s.amountCents)}`).join(" · ")} — {t("{source}, relevées {age}", { source: sourceNote(reference), age: age(reference.observedAt) })}
       </p>
     </div>
   );

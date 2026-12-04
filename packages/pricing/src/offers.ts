@@ -1,9 +1,10 @@
-import { withTx, type Db } from "@dexlane/db";
+import { accountMarket, withTx, type Db } from "@dexlane/db";
 import { getShippingCosts, stockSupplyCosts, stockSuppliesFor, suppliesFor, type CardCondition } from "@dexlane/inventory";
 import { DomainError } from "@dexlane/shared";
+import { priceReference, toAccountCurrency, type PriceSourceId, type SourceRate } from "./reference";
 import {
-  BLOCKING_REASONS, DEFAULT_SETTINGS, QUOTE_TYPES, computePricing, floorFor, pickReference, salesEstimate, tierOf, validateSettings,
-  type OfferCategory, type PriceReason, type PriceSource, type PricingResult, type PricingSettings, type Quote, type ReferenceType,
+  BLOCKING_REASONS, CARDMARKET_QUOTES, computePricing, defaultSettings, floorFor, pickReference, salesEstimate, tierOf, validateSettings,
+  type OfferCategory, type PriceReason, type PriceSource, type PricingResult, type PricingSettings, type Quote, type QuoteType, type ReferenceType,
   type SalesEstimate,
 } from "./rules";
 
@@ -13,11 +14,13 @@ export async function getPricingSettings(sql: Db): Promise<PricingSettings> {
   const [row] = await sql<{ settings: Partial<PricingSettings> & { basis?: unknown } }[]>`select settings from pricing_settings`;
   // « basis » (cote de référence au choix) n'existe plus : l'estimation part toujours des ventes réussies.
   const { basis: _retired, ...saved } = row?.settings ?? {};
-  // Fusion avec les valeurs par défaut : une règle ajoutée plus tard n'invalide pas des réglages déjà enregistrés.
+  // Fusion avec les valeurs par défaut, à l'ordre de grandeur de la devise du compte (#220) : une règle ajoutée plus
+  // tard n'invalide pas des réglages déjà enregistrés.
+  const defaults = defaultSettings((await accountMarket(sql)).currency);
   return {
-    ...DEFAULT_SETTINGS,
+    ...defaults,
     ...saved,
-    conditionPercent: { ...DEFAULT_SETTINGS.conditionPercent, ...saved.conditionPercent },
+    conditionPercent: { ...defaults.conditionPercent, ...saved.conditionPercent },
   };
 }
 
@@ -54,16 +57,48 @@ export async function savePricingSettings(sql: Db, settings: PricingSettings, ac
 
 // ───────────────────────── Cotations ─────────────────────────
 
-/** Dernière cotation connue par variante et par type (cotations toutes conditions confondues). */
-export async function latestQuotes(sql: Db, variantIds: string[]): Promise<Map<string, Quote[]>> {
+/** Les cotes qu'une source publie, et leur devise. */
+const SOURCE_QUOTES: Record<PriceSourceId, { types: QuoteType[]; currency: string }> = {
+  cardmarket: { types: CARDMARKET_QUOTES, currency: "EUR" },
+  tcgplayer: { types: ["MARKET"], currency: "USD" },
+};
+
+/** Dernière cotation connue d'une source par variante et par type, dans la devise de la source (toutes conditions confondues). */
+async function sourceQuotes(sql: Db, source: PriceSourceId, variantIds: string[]): Promise<Map<string, Quote[]>> {
   const byVariant = new Map<string, Quote[]>();
   if (variantIds.length === 0) return byVariant;
+  const { types, currency } = SOURCE_QUOTES[source];
   const rows = await sql<(Quote & { variantId: string })[]>`
     select distinct on (variant_id, quote_type) variant_id, quote_type, amount_cents, observed_at, variant_ambiguous
       from price_snapshots
-     where variant_id in ${sql(variantIds)} and quote_type in ${sql(QUOTE_TYPES)} and condition is null
+     where variant_id in ${sql(variantIds)} and quote_type in ${sql(types)} and currency = ${currency} and condition is null
      order by variant_id, quote_type, observed_at desc`;
   for (const { variantId, ...quote } of rows) byVariant.set(variantId, [...(byVariant.get(variantId) ?? []), quote]);
+  return byVariant;
+}
+
+/** Dernières cotes Cardmarket par variante et par type, en euros (ce que comparent les Achats et les bonnes affaires). */
+export const latestQuotes = (sql: Db, variantIds: string[]): Promise<Map<string, Quote[]>> => sourceQuotes(sql, "cardmarket", variantIds);
+
+/**
+ * Les cotes qui fondent les prix du compte (#220) : celles de sa source, dans sa devise — converties au dernier taux
+ * connu quand la source cote dans une autre. Une carte que TCGplayer ne cote pas se rabat sur Cardmarket. Sans taux
+ * connu pour la conversion, pas de cote : mieux vaut « à revoir » qu'un prix dans la mauvaise monnaie.
+ */
+export async function referenceQuotes(sql: Db, variantIds: string[]): Promise<Map<string, Quote[]>> {
+  const byVariant = new Map<string, Quote[]>();
+  if (variantIds.length === 0) return byVariant;
+  const reference = await priceReference(sql);
+  const take = async (from: SourceRate, ids: string[]) => {
+    if (from.rate === null || ids.length === 0) return;
+    for (const [variantId, quotes] of await sourceQuotes(sql, from.source, ids)) {
+      byVariant.set(variantId, quotes.map((q) => ({
+        ...q, amountCents: toAccountCurrency(q.amountCents, from, reference.currency), source: from.source, rateDay: from.rateDay,
+      })));
+    }
+  };
+  await take(reference, variantIds);
+  if (reference.fallback) await take(reference.fallback, variantIds.filter((id) => !byVariant.has(id)));
   return byVariant;
 }
 
@@ -76,7 +111,7 @@ export interface VariantQuote extends PricingResult {
 export async function quoteVariant(sql: Db, variantId: string, condition: CardCondition, isUnique = false): Promise<VariantQuote> {
   const [variant] = await sql<{ incomplete: boolean }[]>`select incomplete from card_variants where id = ${variantId}`;
   if (!variant) throw new DomainError("VARIANT_NOT_FOUND", `card variant ${variantId} does not exist`);
-  const quotes = (await latestQuotes(sql, [variantId])).get(variantId) ?? [];
+  const quotes = (await referenceQuotes(sql, [variantId])).get(variantId) ?? [];
   const { settings, saleCost } = await pricingContext(sql);
   const result = computePricing(
     { condition, isUnique, variantIncomplete: variant.incomplete, averageCostCents: 0, quotes, current: { priceSource: "NONE", targetPriceCents: null }, now: new Date(), saleCostCents: saleCost },
@@ -92,23 +127,25 @@ export interface VariantEstimate {
   sales: SalesEstimate | null;
   observedAt: Date;
   variantAmbiguous: boolean;
+  source: PriceSourceId;
+  rateDay: string | null;
 }
 
 /** Prix du marché de plusieurs variantes d'un coup (liste d'une série du catalogue). */
 export async function estimateVariants(sql: Db, variantIds: string[]): Promise<Map<string, VariantEstimate>> {
   const estimates = new Map<string, VariantEstimate>();
   const now = new Date();
-  for (const [variantId, quotes] of await latestQuotes(sql, variantIds)) {
+  for (const [variantId, quotes] of await referenceQuotes(sql, variantIds)) {
     const reference = pickReference(quotes, now);
     if (reference) {
-      estimates.set(variantId, { cents: reference.amountCents, sales: salesEstimate(quotes), observedAt: reference.observedAt, variantAmbiguous: reference.variantAmbiguous });
+      estimates.set(variantId, { cents: reference.amountCents, sales: salesEstimate(quotes), observedAt: reference.observedAt, variantAmbiguous: reference.variantAmbiguous, source: reference.source, rateDay: reference.rateDay });
     }
   }
   return estimates;
 }
 
-/** Séries suivies dans le temps : moyennes des ventes, tendance des annonces et annonce la moins chère. */
-export const HISTORY_QUOTES = ["SOLD_AVG_7D", "SOLD_AVG_30D", "LISTED_TREND", "LISTED_LOW"] as const;
+/** Séries suivies dans le temps : moyennes des ventes, tendance des annonces et annonce la moins chère ; chez TCGplayer, son prix du marché. */
+export const HISTORY_QUOTES = ["SOLD_AVG_7D", "SOLD_AVG_30D", "MARKET", "LISTED_TREND", "LISTED_LOW"] as const;
 export type HistoryQuote = (typeof HISTORY_QUOTES)[number];
 
 export interface PriceHistory {
@@ -116,25 +153,40 @@ export interface PriceHistory {
   series: { quoteType: HistoryQuote; points: { at: Date; cents: number }[] }[];
   /** Premier relevé connu pour cette carte, toutes périodes confondues : l'historique ne remonte pas plus loin. */
   since: Date | null;
+  /** D'où viennent les relevés ; convertis, ils le sont tous au dernier taux connu (`rateDay`), pour lire la cote, pas le change. */
+  source: PriceSourceId;
+  rateDay: string | null;
 }
 
-/** Relevés de prix d'une variante sur les `days` derniers jours (toutes langues et tous états confondus). */
+/** Relevés de prix d'une variante sur les `days` derniers jours (toutes langues et tous états confondus), dans la devise du compte. */
 export async function priceHistory(sql: Db, variantId: string, days: number): Promise<PriceHistory> {
   const [variant] = await sql`select 1 from card_variants where id = ${variantId}`;
   if (!variant) throw new DomainError("VARIANT_NOT_FOUND", `card variant ${variantId} does not exist`);
-  const rows = await sql<{ quoteType: HistoryQuote; at: Date; cents: number }[]>`
-    select quote_type, observed_at as at, amount_cents as cents from price_snapshots
-     where variant_id = ${variantId} and condition is null and quote_type in ${sql(HISTORY_QUOTES)} and amount_cents > 0
-       and observed_at >= now() - make_interval(days => ${days})
-     order by observed_at`;
-  const [first] = await sql<{ since: Date | null }[]>`
-    select min(observed_at) as since from price_snapshots where variant_id = ${variantId} and condition is null and quote_type in ${sql(HISTORY_QUOTES)}`;
+  const reference = await priceReference(sql);
+  const read = async (from: SourceRate) => {
+    const { types, currency } = SOURCE_QUOTES[from.source];
+    const kept = (HISTORY_QUOTES as readonly QuoteType[]).filter((q) => types.includes(q));
+    const rows = from.rate === null ? [] : await sql<{ quoteType: HistoryQuote; at: Date; cents: number }[]>`
+      select quote_type, observed_at as at, amount_cents as cents from price_snapshots
+       where variant_id = ${variantId} and condition is null and quote_type in ${sql(kept)} and currency = ${currency} and amount_cents > 0
+         and observed_at >= now() - make_interval(days => ${days})
+       order by observed_at`;
+    const [first] = await sql<{ since: Date | null }[]>`
+      select min(observed_at) as since from price_snapshots
+       where variant_id = ${variantId} and condition is null and quote_type in ${sql(kept)} and currency = ${currency}`;
+    return { from, rows, since: first?.since ?? null };
+  };
+  let history = await read(reference);
+  // Une carte que la source du compte ne cote pas : l'historique de l'autre, comme pour son prix.
+  if (history.since === null && reference.fallback) history = await read(reference.fallback);
   return {
     series: HISTORY_QUOTES.flatMap((quoteType) => {
-      const points = rows.filter((r) => r.quoteType === quoteType).map(({ at, cents }) => ({ at, cents }));
+      const points = history.rows.filter((r) => r.quoteType === quoteType).map(({ at, cents }) => ({ at, cents: toAccountCurrency(cents, history.from, reference.currency) }));
       return points.length ? [{ quoteType, points }] : [];
     }),
-    since: first?.since ?? null,
+    since: history.since,
+    source: history.from.source,
+    rateDay: history.from.rateDay,
   };
 }
 
@@ -172,6 +224,7 @@ async function applyPricing(tx: Db, initial: OfferState, quotes: Quote[], { sett
   const observed = tx`
     suggested_price_cents = ${result.suggestedCents}, reference_price_cents = ${result.reference?.amountCents ?? null},
     reference_quote_type = ${result.reference?.quoteType ?? null}, reference_observed_at = ${result.reference?.observedAt ?? null},
+    reference_source = ${result.reference?.source ?? null}, reference_rate_day = ${result.reference?.rateDay ?? null},
     sales_estimate = ${result.sales ? tx.json(result.sales as never) : null},
     price_reasons = ${tx.json(result.reasons)}, priced_at = now(), version = version + 1, updated_at = now()`;
 
@@ -214,7 +267,7 @@ export function refreshOfferPricing(sql: Db, offerId: string): Promise<PricingRe
   return withTx(sql, async (tx) => {
     const [offer] = await offerState(tx, tx`o.id = ${offerId}`);
     if (!offer) throw new DomainError("OFFER_NOT_FOUND", "offer not found");
-    const quotes = (await latestQuotes(tx, [offer.variantId])).get(offer.variantId) ?? [];
+    const quotes = (await referenceQuotes(tx, [offer.variantId])).get(offer.variantId) ?? [];
     return applyPricing(tx, offer, quotes, await pricingContext(tx));
   });
 }
@@ -226,7 +279,7 @@ export function refreshPricing(sql: Db, scope: { setId?: string; language?: stri
       tx,
       scope.setId ? tx`c.set_id = ${scope.setId} and c.language = ${scope.language ?? "fr"}` : tx`true`,
     );
-    const quotes = await latestQuotes(tx, [...new Set(offers.map((o) => o.variantId))]);
+    const quotes = await referenceQuotes(tx, [...new Set(offers.map((o) => o.variantId))]);
     const context = await pricingContext(tx);
     for (const offer of offers) await applyPricing(tx, offer, quotes.get(offer.variantId) ?? [], context);
     return offers.length;
@@ -266,7 +319,7 @@ export async function setOfferPrice(sql: Db, input: SetOfferPriceInput): Promise
       insert into audit_events (actor, action, entity, entity_id, before, after)
       values (${input.actor}, 'offer_price_set', 'offer', ${offer.id}, ${tx.json(before as never)},
               ${tx.json({ targetPriceCents: input.targetPriceCents, floorPriceCents: floor, category })})`;
-    const quotes = (await latestQuotes(tx, [offer.variantId])).get(offer.variantId) ?? [];
+    const quotes = (await referenceQuotes(tx, [offer.variantId])).get(offer.variantId) ?? [];
     await applyPricing(tx, { ...offer, priceSource: "MANUAL", targetPriceCents: input.targetPriceCents }, quotes, context);
     return (await listOfferPricing(tx, { offerId: offer.id, status: "ALL", includeEmpty: true })).items[0]!;
   });
@@ -285,7 +338,8 @@ export interface OfferPricing {
   suggestedPriceCents: number | null;
   priceSource: PriceSource;
   reasons: PriceReason[];
-  reference: { quoteType: ReferenceType; amountCents: number; observedAt: Date } | null;
+  /** La cote qui fonde le prix suggéré, dans la devise du compte ; `rateDay` : jour du taux quand elle a été convertie. */
+  reference: { quoteType: ReferenceType; amountCents: number; observedAt: Date; source: PriceSourceId; rateDay: string | null } | null;
   /** Estimation d'après les ventes réussies ; null sans vente récente (le prix vient alors des annonces). */
   sales: SalesEstimate | null;
   pricedAt: Date | null;
@@ -344,7 +398,8 @@ export async function listOfferPricing(
       select o.id as offer_id, o.offer_sku, o.condition, o.is_unique, o.category, o.target_price_cents, o.floor_price_cents,
              o.suggested_price_cents, o.price_source, o.price_reasons as reasons, o.priced_at,
              case when o.reference_price_cents is null then null else jsonb_build_object(
-               'quoteType', o.reference_quote_type, 'amountCents', o.reference_price_cents, 'observedAt', o.reference_observed_at) end as reference,
+               'quoteType', o.reference_quote_type, 'amountCents', o.reference_price_cents, 'observedAt', o.reference_observed_at,
+               'source', coalesce(o.reference_source, 'cardmarket'), 'rateDay', to_char(o.reference_rate_day, 'YYYY-MM-DD')) end as reference,
              o.sales_estimate as sales, st.on_hand, st.average_cost_cents,
              jsonb_build_object('variantId', v.id, 'name', c.name, 'setId', c.set_id, 'localNumber', c.local_number,
                'language', c.language, 'imageUrl', c.image_url, 'finish', v.finish, 'edition', v.edition) as card

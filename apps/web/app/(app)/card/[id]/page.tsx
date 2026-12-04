@@ -16,7 +16,7 @@ import { BackLink, Code, EmptyState, Spinner } from "@/components/ui/misc";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { ApiError, api } from "@/lib/api";
 import { useCardImage } from "@/lib/card-image";
-import { formatDateTime, formatMoney, formatNumber, variantLabel } from "@/lib/format";
+import { formatDateTime, formatIn, formatMoney, formatNumber, variantLabel } from "@/lib/format";
 import { intlLocale, t, tn } from "@/lib/i18n";
 import { CONFIDENCE_HINT, CONFIDENCE_LABEL } from "@/lib/pricing";
 import type { CardPage } from "@/lib/types";
@@ -26,7 +26,6 @@ import { useCachedState } from "@/lib/cache";
 type Variant = CardPage["variants"][number];
 type Offer = CardPage["offers"][number];
 
-const dollars = () => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "USD" });
 const DOT = { HIGH: "bg-success", MEDIUM: "bg-warning", LOW: "bg-muted-foreground/50" } as const;
 const STATUS: Record<string, { label: string; dot: string }> = {
   TO_PRICE: { label: "À tarifer", dot: "bg-brand" },
@@ -83,19 +82,19 @@ function VariantRow({ variant, selected, onChart, onWatch }: { variant: Variant;
             {cardmarket.sales ? (
               <span className="inline-flex items-center gap-1.5" title={t(CONFIDENCE_HINT[cardmarket.sales.confidence])}>
                 <span className={cn("size-1.5 rounded-full", DOT[cardmarket.sales.confidence])} aria-hidden />
-                <span className="font-medium">{cardmarket.ambiguous ? "≈ " : ""}{formatMoney(cardmarket.sales.cents)}</span>
+                <span className="font-medium">{cardmarket.ambiguous ? "≈ " : ""}{formatIn(cardmarket.sales.cents, "EUR")}</span>
                 <span className="sr-only">({t(CONFIDENCE_LABEL[cardmarket.sales.confidence])})</span>
               </span>
-            ) : cardmarket.trendCents !== null ? `≈ ${formatMoney(cardmarket.trendCents)}` : "—"}
+            ) : cardmarket.trendCents !== null ? `≈ ${formatIn(cardmarket.trendCents, "EUR")}` : "—"}
           </span>
         </span>
         <span className="grid gap-0.5">
           <span className="text-[11px] text-muted-foreground">{t("Annonce dès")}</span>
-          <span className="tabular text-sm">{cardmarket.lowCents !== null ? formatMoney(cardmarket.lowCents) : "—"}</span>
+          <span className="tabular text-sm">{cardmarket.lowCents !== null ? formatIn(cardmarket.lowCents, "EUR") : "—"}</span>
         </span>
         <span className="grid gap-0.5">
           <span className="text-[11px] text-muted-foreground">TCGplayer</span>
-          <span className="tabular text-sm">{tcgplayer ? dollars().format(tcgplayer.marketCents / 100) : "—"}</span>
+          <span className="tabular text-sm">{tcgplayer ? formatIn(tcgplayer.marketCents, "USD") : "—"}</span>
         </span>
         <span className="flex items-center gap-1">
           <Button variant={selected ? "secondary" : "outline"} size="sm" onClick={onChart} aria-pressed={selected}>{t("Courbe")}</Button>

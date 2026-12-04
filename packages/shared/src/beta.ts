@@ -32,7 +32,7 @@ export const BETA_FEATURES: BetaFeature[] = [
   {
     id: "currencies",
     name: "Autres devises",
-    description: "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Les cotes de référence restent celles de Cardmarket, en euros : elles ne sont pas encore converties.",
+    description: "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Les prix suggérés partent des cotes de Cardmarket ou de TCGplayer, converties au taux du jour.",
     since: "2026-12-04",
   },
 ];

@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
- * Tâche quotidienne (Vercel Cron, voir vercel.json), pour chaque compte actif : relève les cotations des cartes en stock,
+ * Tâche quotidienne (Vercel Cron, voir vercel.json). D'abord, une fois pour l'installation, les taux de change du jour
+ * (#220). Puis, pour chaque compte actif : relève les cotations des cartes en stock,
  * publie les annonces planifiées pour aujourd'hui, synchronise les canaux de vente, suit les colis en route et rappelle
  * les avis à demander, recalcule la progression (ventes confirmées, niveau, succès) et génère les récaps dus, met en file
  * les e-mails du jour, puis envoie le résumé du matin sur les téléphones abonnés. Enfin, une fois pour l'installation, le rapport anonyme du jour (#131,
@@ -40,6 +41,9 @@ export async function GET(req: NextRequest): Promise<Response> {
     await recordCronRun("daily", startedAt, false, { error: "could not list accounts" });
     return Response.json({ error: { code: "API_UNREACHABLE", message: "could not list accounts" } }, { status: 502 });
   }
+  // Les taux de change d'abord : les prix des comptes hors de la devise de leur source en dépendent. Un échec laisse
+  // les derniers taux connus en place et ne fait pas échouer la tâche.
+  const rates = await run("/api/system/rates/refresh");
   const accounts = [];
   for (const accountId of accountIds) {
     const prices = await run("/api/prices/refresh", accountId);
@@ -67,6 +71,6 @@ export async function GET(req: NextRequest): Promise<Response> {
   // Le passage, pour la surveillance : combien de comptes, et lesquels ont eu une étape en erreur (sans autre détail).
   const failed = accounts.filter((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.emails, a.notifications].some((r) => r.status !== 200));
   const telemetryOutcome = (telemetry.body as { outcome?: string } | null)?.outcome ?? `HTTP ${telemetry.status}`;
-  await recordCronRun("daily", startedAt, ok, { accounts: accounts.length, failedAccounts: failed.length, telemetry: telemetryOutcome, retention: retention.body });
-  return Response.json({ accounts, retention: retention.body, telemetry: telemetry.body }, { status: ok ? 200 : 502 });
+  await recordCronRun("daily", startedAt, ok, { accounts: accounts.length, failedAccounts: failed.length, telemetry: telemetryOutcome, retention: retention.body, rates: rates.status === 200 ? rates.body : `HTTP ${rates.status}` });
+  return Response.json({ accounts, retention: retention.body, telemetry: telemetry.body, rates: rates.body }, { status: ok ? 200 : 502 });
 }

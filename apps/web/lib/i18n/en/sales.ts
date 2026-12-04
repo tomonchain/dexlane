@@ -232,7 +232,7 @@ export const SALES: Record<string, string> = {
   "Aucune carte ne correspond. Seules les séries importées dans le catalogue sont cherchées.": "No cards match. Only sets imported into the catalog are searched.",
   "Résultats": "Results",
   "Cote partagée avec une autre variante": "Market price shared with another variant",
-  "Ventes réussies Cardmarket": "Cardmarket completed sales",
+  "Ventes réussies {source}": "{source} completed sales",
   "Aucune vente récente : tendance des annonces": "No recent sales: listing trend",
   "Terminé": "Done",
   "{n} carte suivie, relevée chaque jour.": "{n} watched card, price checked daily.",

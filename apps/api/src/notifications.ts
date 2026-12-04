@@ -1,6 +1,7 @@
 import type { Db } from "@dexlane/db";
 import { hasBetaAccess } from "@dexlane/insights";
 import { listWatched } from "@dexlane/pricing";
+import { formatAmount } from "@dexlane/shared";
 import * as webpush from "web-push";
 
 /**
@@ -271,15 +272,16 @@ export function quotaMessage(level: 80 | 100, used: number, limit: number, local
 }
 
 /** Bonnes affaires eBay sur les cartes suivies (#128) : une notification par passage, chaque annonce une seule fois. */
-export function ebayDealsMessage(deals: { cardName: string; totalCents: number; discountPercent: number; url: string }[], locale: PushLocale): PushMessage {
-  const euros = (cents: number) => new Intl.NumberFormat(locale === "en" ? "en-GB" : "fr-FR", { style: "currency", currency: "EUR" }).format(cents / 100);
+export function ebayDealsMessage(deals: { cardName: string; totalCents: number; currency: string; discountPercent: number; url: string }[], locale: PushLocale): PushMessage {
   if (deals.length === 1) {
     const [d] = deals;
+    // Le prix d'une annonce se lit dans sa devise, celle du site eBay relevé (#220).
+    const total = formatAmount(d!.totalCents, d!.currency, locale === "en" ? "en-GB" : "fr-FR");
     return {
       title: locale === "en" ? "eBay deal" : "Bonne affaire eBay",
       body: locale === "en"
-        ? `${d!.cardName}: ${euros(d!.totalCents)} with shipping, ${d!.discountPercent}% below its sale price.`
-        : `${d!.cardName} : ${euros(d!.totalCents)} port compris, ${d!.discountPercent} % sous son prix de vente.`,
+        ? `${d!.cardName}: ${total} with shipping, ${d!.discountPercent}% below its sale price.`
+        : `${d!.cardName} : ${total} port compris, ${d!.discountPercent} % sous son prix de vente.`,
       url: "/buying",
       tag: "ebay-deals",
     };

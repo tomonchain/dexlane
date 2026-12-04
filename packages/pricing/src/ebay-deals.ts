@@ -101,6 +101,8 @@ export interface NewDeal {
   title: string;
   url: string;
   totalCents: number;
+  /** Devise de l'annonce : celle du site eBay relevé. */
+  currency: string;
   thresholdCents: number;
   discountPercent: number;
 }
@@ -229,7 +231,7 @@ export async function scanEbayDeals(sql: Db, source: DealSource, opts: ScanOptio
         if (verdict.isDeal && !previous?.notifiedAt) {
           cardDeals.push({
             watchedId: row.id, itemId: listing.itemId, cardName: row.name, title: listing.title, url: listing.url,
-            totalCents: listing.priceCents + listing.shippingCents!, thresholdCents: verdict.thresholdCents!, discountPercent: verdict.discountPercent!,
+            totalCents: listing.priceCents + listing.shippingCents!, currency: listing.currency, thresholdCents: verdict.thresholdCents!, discountPercent: verdict.discountPercent!,
           });
         }
       }

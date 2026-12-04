@@ -24,9 +24,9 @@ import { Modal } from "@/components/ui/modal";
 import { Pagination, SegmentedTabs } from "@/components/ui/tabs";
 import { ApiError, api } from "@/lib/api";
 import { useCardImage } from "@/lib/card-image";
-import { dayLabel, formatMoney, formatNumber, inCurrency, moneyRange, moneySymbol, parseMoney, variantLabel } from "@/lib/format";
+import { dayLabel, formatMoney, formatNumber, inCurrency, moneyRange, moneySymbol, parseMoney, scaledAmount, variantLabel } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { CONFIDENCE_LABEL, age, moneyInput, quoteLabel, reasonLabel } from "@/lib/pricing";
+import { CONFIDENCE_LABEL, age, moneyInput, quoteLabel, reasonLabel, sourceNote } from "@/lib/pricing";
 import { CONDITIONS, type AccountSummary, type ChannelState, type ListingBlocker, type StockDetail, type StockFacets, type StockPage, type StockRow, type StockStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { composeMissingVisuals } from "@/lib/visuals";
@@ -143,7 +143,7 @@ const FILTERS: Filter[] = ["ALL", "TO_PRICE", "READY", "LISTED", "DRAFT"];
 
 interface Filters { setId: string; location: string; condition: string; price: string }
 const NO_FILTERS: Filters = { setId: "", location: "", condition: "", price: "" };
-/** Fourchettes de prix : prix fixé, sinon prix suggéré. */
+/** Fourchettes de prix : prix fixé, sinon prix suggéré. Bornes pensées en euros, lues à l'échelle de la devise du compte. */
 const PRICE_RANGES: { value: string; min?: number; max?: number }[] = [
   { value: "lt1", max: 100 },
   { value: "1-10", min: 100, max: 1000 },
@@ -151,6 +151,10 @@ const PRICE_RANGES: { value: string; min?: number; max?: number }[] = [
   { value: "50-200", min: 5000, max: 20000 },
   { value: "gte200", min: 20000 },
 ];
+const priceRange = (value: string) => {
+  const range = PRICE_RANGES.find((r) => r.value === value);
+  return range && { min: scaledAmount(range.min), max: scaledAmount(range.max) };
+};
 
 const SORTS: { value: Sort; label: string }[] = [
   { value: "recent", label: "Plus récentes" },
@@ -180,7 +184,7 @@ function activeFilters(filters: Filters, facets: StockFacets): { key: keyof Filt
   if (filters.location) out.push({ key: "location", label: t("Boîte"), value: filters.location });
   if (filters.condition) out.push({ key: "condition", label: t("État"), value: CONDITIONS.find((c) => c.code === filters.condition)?.label ?? filters.condition });
   if (filters.price) {
-    const range = PRICE_RANGES.find((r) => r.value === filters.price);
+    const range = priceRange(filters.price);
     out.push({ key: "price", label: t("Prix"), value: range ? moneyRange(range.min, range.max) : filters.price });
   }
   return out;
@@ -225,7 +229,7 @@ function FiltersPopover({ facets, filters, onChange, onClear, sort, onSort, desk
         </>
       )}
       <FilterSelect label={t("Prix")} value={filters.price} onChange={(v) => onChange("price", v)} all={t("Tous les prix")}
-        options={PRICE_RANGES.map((r) => ({ value: r.value, label: moneyRange(r.min, r.max) }))} />
+        options={PRICE_RANGES.map((r) => ({ value: r.value, label: moneyRange(scaledAmount(r.min), scaledAmount(r.max)) }))} />
       <div className="flex items-center justify-between gap-2 border-t pt-3">
         <Button variant="ghost" size={desktop ? "sm" : "default"} onClick={onClear} disabled={active === 0}>{t("Effacer")}</Button>
         {close}
@@ -404,7 +408,7 @@ function Stock({ tabs }: { tabs: ReactNode }) {
   const latest = useRef(0);
   const load = useCallback(() => {
     const request = ++latest.current;
-    const price = PRICE_RANGES.find((r) => r.value === filters.price);
+    const price = priceRange(filters.price);
     api.stock({
       q: query.trim() || undefined, status: filter, sort, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE,
       setId: filters.setId || undefined, location: filters.location || undefined, condition: filters.condition || undefined,
@@ -686,8 +690,8 @@ function Stock({ tabs }: { tabs: ReactNode }) {
                         {row.locations.length > 1 && <span className="text-xs text-muted-foreground"> +{row.locations.length - 1}</span>}
                       </td>
                       <td className={cn("tabular hidden px-3 text-right text-muted-foreground", selected ? "2xl:table-cell" : "lg:table-cell")} title={row.reference ? (row.sales
-                        ? t("Ventes réussies Cardmarket ({confidence}), relevées {age}", { confidence: t(CONFIDENCE_LABEL[row.sales.confidence]), age: age(row.reference.observedAt) })
-                        : t("Aucune vente récente : {quote} des annonces Cardmarket, relevée {age}", { quote: quoteLabel(row.reference.quoteType).toLowerCase(), age: age(row.reference.observedAt) })) : undefined}>
+                        ? t("Ventes réussies {source} ({confidence}), relevées {age}", { source: sourceNote(row.reference), confidence: t(CONFIDENCE_LABEL[row.sales.confidence]), age: age(row.reference.observedAt) })
+                        : t("Aucune vente récente : {quote} des annonces {source}, relevée {age}", { source: sourceNote(row.reference), quote: quoteLabel(row.reference.quoteType).toLowerCase(), age: age(row.reference.observedAt) })) : undefined}>
                         {row.reference ? `${row.sales ? "" : "≈ "}${formatMoney(row.reference.amountCents)}` : "—"}
                       </td>
                       <td className="px-3 text-right" onClick={(e) => e.stopPropagation()}>

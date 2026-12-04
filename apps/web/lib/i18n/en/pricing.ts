@@ -21,6 +21,8 @@ export const PRICING: Record<string, string> = {
   "veille": "previous day",
   "Tendance": "Trend",
   "Prix le plus bas": "Lowest price",
+  "Prix du marché": "Market price",
+  "{source}, au taux du {date}": "{source}, at the {date} rate",
   "fiable": "reliable",
   "prix en mouvement": "price moving",
   "peu de ventes": "few sales",
@@ -80,7 +82,7 @@ export const PRICING: Record<string, string> = {
   "Évolution du prix sur {range}, du {from} au {to}.": "Price history over {range}, from {from} to {to}.",
   "Flèches gauche et droite pour parcourir les relevés.": "Use the left and right arrows to browse the price checks.",
   "Un seul relevé pour l'instant, le {date} : la courbe se dessine au fil des relevés quotidiens.": "Only one price check so far, on {date}: the chart fills in with daily price checks.",
-  "{n} relevés Cardmarket, toutes langues et tous états confondus.": "{n} Cardmarket price checks, all languages and conditions combined.",
+  "{n} relevés {source}, toutes langues et tous états confondus.": "{n} price checks from {source}, all languages and conditions combined.",
   "Suivi depuis le {date}.": "Tracked since {date}.",
   "Tableau des valeurs": "Data table",
   "Relevé": "Price check",
@@ -88,9 +90,9 @@ export const PRICING: Record<string, string> = {
   // Base de l'estimation (components/sales-basis.tsx)
   "Aucune cote connue pour cette carte.": "No known market price for this card.",
   "Aucune vente récente.": "No recent sales.",
-  "{source} des annonces Cardmarket": "Cardmarket listings {source}",
+  "{quote} des annonces {source}": "{quote} of listings on {source}",
   ", relevée {age}.": ", checked {age}.",
-  "Cardmarket, relevées {age}": "Cardmarket, checked {age}",
+  "{source}, relevées {age}": "{source}, checked {age}",
 
   // Estimation (components/price-estimate.tsx)
   "Estimation": "Estimate",
@@ -143,6 +145,8 @@ export const PRICING: Record<string, string> = {
   "Stratégie": "Strategy",
   "Où placer le prix dans la fourchette du marché : plus bas pour vendre vite, plus haut pour la marge.": "Where to set the price within the market range: lower to sell fast, higher for margin.",
   "Le prix part des ventes réalisées sur Cardmarket : celles du mois donnent la base, celles de la semaine la direction. Sans vente récente, la tendance des annonces sert de repère.": "The price starts from completed sales on Cardmarket: this month's give the base, this week's the direction. With no recent sales, the listing trend is used as a guide.",
+  "Le prix part du prix du marché de TCGplayer, que la plateforme calcule d'après ses ventes récentes. Une carte que TCGplayer ne cote pas prend les ventes de Cardmarket, converties.":
+    "The price starts from TCGplayer's market price, which the platform works out from its recent sales. A card TCGplayer does not price takes Cardmarket's sales, converted.",
   "Ancienneté maximale (jours)": "Maximum age (days)",
   "Au-delà, le relevé est jugé périmé et l'offre part en revue.": "Beyond this, the price check is considered stale and the offer goes to review.",
   "Part du prix des ventes selon l'état (%)": "Share of the sales price by condition (%)",
@@ -282,6 +286,7 @@ export const PRICING: Record<string, string> = {
   "Cartes les plus chères": "Most expensive cards",
   "Variations de prix": "Price changes",
   "Cote tendance Cardmarket des cartes en stock": "Cardmarket trend price of cards in stock",
+  "Prix du marché TCGplayer des cartes en stock": "TCGplayer market price of cards in stock",
   ", dernier relevé le {date}": ", last price check on {date}",
   "Alertes": "Alerts",
   "Alerte": "Alert",
@@ -318,8 +323,8 @@ export const PRICING: Record<string, string> = {
   // Achats : bonnes affaires eBay (en test, #128)
   "Bonnes affaires eBay": "eBay deals",
   "Autres devises": "Other currencies",
-  "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Les cotes de référence restent celles de Cardmarket, en euros : elles ne sont pas encore converties.":
-    "The account's country and currency: prices, costs and sales in a currency other than the euro. Reference prices remain Cardmarket's, in euros: they are not converted yet.",
+  "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Les prix suggérés partent des cotes de Cardmarket ou de TCGplayer, converties au taux du jour.":
+    "The account's country and currency: prices, costs and sales in a currency other than the euro. Suggested prices start from Cardmarket or TCGplayer prices, converted at the day's rate.",
   "Les annonces eBay des cartes suivies, comparées au prix de vente de leur état : une alerte dès qu'une carte est assez sous ce prix.": "eBay listings of watched cards, compared with the sale price for their condition: an alert as soon as a card is far enough below it.",
   "{n} affaire eBay": "{n} eBay deal",
   "{n} affaires eBay": "{n} eBay deals",

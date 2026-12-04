@@ -6,6 +6,7 @@ import { RecognitionError, type CardReadingRaw, type CardRecognizer } from "@dex
 import { card, fakeClient } from "../../../packages/catalog/test/fixtures";
 import { DomainError, UNLIMITED, type Entitlements, type Feature } from "@dexlane/shared";
 import type { EntitlementsSource } from "@dexlane/listings";
+import type { RatesSource } from "@dexlane/pricing";
 import { createApp } from "../src/app";
 import type { Mail } from "../src/mailer";
 import { createMemoryPhotoStore } from "../src/photos";
@@ -46,13 +47,16 @@ const reading: CardReadingRaw = {
 let recognize: CardRecognizer["recognize"];
 const errors: unknown[] = [];
 let tcgdex: TcgdexClient;
+/** Taux de change relevés par les tests (#220) : jamais ceux de la Banque centrale européenne. */
+let rates: RatesSource;
 const app = createApp({
   sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), tcgdex: () => tcgdex, photos: createMemoryPhotoStore(),
-  onError: (e) => errors.push(e),
+  rates: () => rates(), onError: (e) => errors.push(e),
 });
 
 beforeEach(async () => {
   errors.length = 0;
+  rates = async () => ({ day: "2026-12-03", rates: { USD: 1.25, GBP: 0.8 } });
   recognize = async () => ({
     reading, model: "claude-opus-5-5", servedBy: "claude-opus-5-5",
     usage: { inputTokens: 1000, outputTokens: 200, costUsd: 0.008 }, latencyMs: 900,
@@ -103,7 +107,7 @@ describe("country and currency of the account (#219)", () => {
 
   it("starts in France and in euros; the country changes freely, another currency opens with early access", async () => {
     expect((await call("GET", "/api/account")).json).toMatchObject({ country: "FR", currency: "EUR" });
-    expect((await call("GET", "/api/account/market")).json).toEqual({ country: "FR", currency: "EUR", currencyLocked: false });
+    expect((await call("GET", "/api/account/market")).json).toMatchObject({ country: "FR", currency: "EUR", currencyLocked: false });
     expect((await market({ country: "DE" })).json).toMatchObject({ country: "DE", currency: "EUR" });
     expect((await market({ country: "XX" })).status).toBe(400);
     expect((await market({ currency: "XXX" })).status).toBe(400);
@@ -132,7 +136,7 @@ describe("country and currency of the account (#219)", () => {
     expect((await market({ country: "GB", currency: "GBP" })).json).toMatchObject({ country: "GB", currency: "GBP" });
 
     await sql`update offers set target_price_cents = 1250 where id = ${received.offer.id}`;
-    expect((await call("GET", "/api/account/market")).json).toEqual({ country: "GB", currency: "GBP", currencyLocked: true });
+    expect((await call("GET", "/api/account/market")).json).toMatchObject({ country: "GB", currency: "GBP", currencyLocked: true });
     const locked = await market({ country: "US", currency: "USD" });
     expect([locked.status, locked.json.error.code]).toEqual([409, "CURRENCY_LOCKED"]);
     expect((await call("GET", "/api/account")).json).toMatchObject({ country: "GB", currency: "GBP" });
@@ -150,6 +154,118 @@ describe("country and currency of the account (#219)", () => {
     expect(sale.status).toBe(201);
     expect((await sql<{ currency: string }[]>`select currency from orders`)[0]!.currency).toBe("USD");
     expect((await market({ currency: "EUR" })).json.error.code).toBe("CURRENCY_LOCKED");
+  });
+});
+
+describe("price reference of the account (#220)", () => {
+  const market = (body: Record<string, unknown>) => call("PUT", "/api/account/market", { body });
+  const tcgplayer = (variantId: string, cents: number) => sql`
+    insert into price_snapshots (variant_id, source, quote_type, currency, amount_cents, observed_at)
+    values (${variantId}, 'tcgplayer_via_tcgdex', 'MARKET', 'USD', ${cents}, now() - interval '1 day')`;
+  const cardmarket = (variantId: string, cents: number) => sql`
+    insert into price_snapshots (variant_id, source, quote_type, currency, amount_cents, observed_at)
+    values (${variantId}, 'cardmarket_via_tcgdex', 'SOLD_AVG_30D', 'EUR', ${cents}, now() - interval '1 hour')`;
+
+  it("reads Cardmarket in euros by default; TCGplayer and its dollars open with early access", async () => {
+    expect((await call("GET", "/api/account/market")).json).toEqual({
+      country: "FR", currency: "EUR", currencyLocked: false, priceSource: "cardmarket", priceSourceByDefault: true, priceSourceCurrency: "EUR", rate: 1, rateDay: null,
+    });
+    expect((await call("GET", "/api/account")).json).toMatchObject({ priceSource: "cardmarket" });
+    expect((await market({ priceSource: "ebay" })).status).toBe(400);
+    const refused = await market({ priceSource: "tcgplayer" });
+    expect([refused.status, refused.json.error.code, refused.json.error.details.feature]).toEqual([403, "BETA_ONLY", "currencies"]);
+    // Choisir Cardmarket, ou revenir à la source du pays, ne demande rien.
+    expect((await market({ priceSource: "cardmarket" })).json).toMatchObject({ priceSource: "cardmarket", priceSourceByDefault: false });
+    expect((await market({ priceSource: null })).json).toMatchObject({ priceSource: "cardmarket", priceSourceByDefault: true });
+
+    // Un compte en euros qui lit TCGplayer : les taux, encore inconnus de l'installation, sont relevés tout de suite.
+    await setBeta(true);
+    expect((await market({ priceSource: "tcgplayer" })).json).toMatchObject({
+      currency: "EUR", priceSource: "tcgplayer", priceSourceByDefault: false, priceSourceCurrency: "USD", rate: 0.8, rateDay: "2026-12-03",
+    });
+    expect(await count("exchange_rates")).toBe(2);
+    // Aux États-Unis, TCGplayer est la source du pays.
+    expect((await market({ country: "US", currency: "USD", priceSource: null })).json).toMatchObject({
+      country: "US", currency: "USD", priceSource: "tcgplayer", priceSourceByDefault: true, priceSourceCurrency: "USD", rate: 1, rateDay: null,
+    });
+    expect((await call("GET", "/api/account")).json).toMatchObject({ priceSource: "tcgplayer" });
+    expect((await market({ priceSource: "cardmarket" })).json).toMatchObject({ priceSource: "cardmarket", priceSourceCurrency: "EUR", rate: 1.25, rateDay: "2026-12-03" });
+  });
+
+  it("suggests prices in the currency of the account from its source, and reprices when the source changes", async () => {
+    await setBeta(true);
+    const variantId = await fouinarReverse();
+    await sql`delete from price_snapshots where variant_id = ${variantId}`;
+    await cardmarket(variantId, 4000);
+    await tcgplayer(variantId, 5600);
+    await call("POST", "/api/locations", { body: { code: "BOX-01" } });
+    const received = (await call("POST", "/api/inventory/receive", { body: { variantId, condition: "NM", quantity: 1, locationCode: "BOX-01", unitCostCents: 0 } })).json;
+    const offer = async () => (await call("GET", "/api/pricing/offers")).json.items.find((o: { offerId: string }) => o.offerId === received.offer.id);
+    expect(await offer()).toMatchObject({ targetPriceCents: 4000, priceSource: "AUTO", reference: { amountCents: 4000, source: "cardmarket", rateDay: null } });
+
+    // Le compte passe à la livre : le prix suggéré, pas encore repris à la main, suit au taux relevé à ce moment-là.
+    await sql`update offers set target_price_cents = null`;
+    expect((await market({ country: "GB", currency: "GBP" })).json).toMatchObject({ priceSource: "cardmarket", rate: 0.8, rateDay: "2026-12-03" });
+    expect(await offer()).toMatchObject({ targetPriceCents: 3200, reference: { amountCents: 3200, source: "cardmarket", rateDay: "2026-12-03" } });
+    const quoted = (await call("GET", `/api/pricing/variants/${variantId}?condition=NM`)).json;
+    expect(quoted).toMatchObject({ suggestedCents: 3200, reference: { source: "cardmarket", rateDay: "2026-12-03" } });
+    const history = (await call("GET", `/api/pricing/variants/${variantId}/history?days=30`)).json;
+    expect(history).toMatchObject({ source: "cardmarket", rateDay: "2026-12-03", series: [{ quoteType: "SOLD_AVG_30D", points: [{ cents: 3200 }] }] });
+
+    // Il choisit TCGplayer : 56 $ à 0,64 £ le dollar. Le prix déjà posé ne bouge pas tout seul, le prix suggéré suit.
+    expect((await market({ priceSource: "tcgplayer" })).json).toMatchObject({ priceSource: "tcgplayer", rate: 0.64 });
+    expect(await offer()).toMatchObject({ targetPriceCents: 3200, suggestedPriceCents: 3600, reference: { amountCents: 3584, source: "tcgplayer", rateDay: "2026-12-03" } });
+
+    // Le relevé quotidien des cotes apporte celle de TCGplayer pour cette carte, lue au même taux.
+    expect((await call("POST", "/api/prices/refresh")).json.pricesInserted).toBeGreaterThan(0);
+    const usd = (await sql<{ usd: number }[]>`
+      select amount_cents as usd from price_snapshots where variant_id = ${variantId} and source = 'tcgplayer_via_tcgdex' order by observed_at desc limit 1`)[0]!.usd;
+    expect(await offer()).toMatchObject({ targetPriceCents: 3200, reference: { amountCents: Math.round(usd * 0.64), source: "tcgplayer", rateDay: "2026-12-03" } });
+    // Le lendemain, un nouveau taux : les prix suggérés sont recalculés même sans nouvelle cote.
+    rates = async () => ({ day: "2026-12-04", rates: { USD: 1.25, GBP: 1 } });
+    expect((await call("POST", "/api/system/rates/refresh")).json).toEqual({ day: "2026-12-04", currencies: 2 });
+    expect((await call("POST", "/api/prices/refresh")).json).toMatchObject({ pricesInserted: 0, repriced: 1 });
+    expect(await offer()).toMatchObject({ targetPriceCents: 3200, reference: { amountCents: Math.round(usd * 0.8), source: "tcgplayer", rateDay: "2026-12-04" } });
+    // Le relevé des taux n'est jamais relayé depuis un navigateur.
+    expect((await call("POST", "/api/system/rates/refresh", { headers: { "X-Dexlane-Browser": "1" } })).status).toBeGreaterThanOrEqual(401);
+  });
+
+  it("reads the rate of the fallback source as soon as a dollar account opens", async () => {
+    await setBeta(true);
+    expect(await count("exchange_rates")).toBe(0);
+    expect((await market({ country: "US", currency: "USD" })).json).toMatchObject({ priceSource: "tcgplayer", rate: 1, rateDay: null });
+    // Sans ce relevé, une carte que TCGplayer ne cote pas attendrait le lendemain pour lire Cardmarket en dollars.
+    expect(await count("exchange_rates")).toBe(2);
+    const variantId = await fouinarReverse();
+    await sql`delete from price_snapshots where variant_id = ${variantId}`;
+    await cardmarket(variantId, 4000);
+    const quoted = (await call("GET", `/api/pricing/variants/${variantId}?condition=NM`)).json;
+    expect(quoted).toMatchObject({ suggestedCents: 5000, reference: { source: "cardmarket", rateDay: "2026-12-03" } });
+  });
+
+  it("sorts the sales into price bands at the scale of the currency", async () => {
+    await setBeta(true);
+    expect((await market({ country: "SE", currency: "SEK" })).json).toMatchObject({ currency: "SEK" });
+    const variantId = await fouinarReverse();
+    await call("POST", "/api/locations", { body: { code: "BOX-01" } });
+    const received = (await call("POST", "/api/inventory/receive", { body: { variantId, condition: "NM", quantity: 1, locationCode: "BOX-01", unitCostCents: 0 } })).json;
+    // 30 couronnes : la tranche « 10 à 50 kr », celle de « 1 à 5 € », pas celle de « 20 à 50 ».
+    expect((await call("POST", "/api/orders", { body: { lines: [{ offerId: received.offer.id, qty: 1, unitPriceCents: 3000 }], shippingMode: "HAND_DELIVERY" } })).status).toBe(201);
+    const { json } = await call("GET", "/api/stats/sales?days=30");
+    expect(json.byPriceBand.filter((b: { cards: number }) => b.cards > 0).map((b: { key: string }) => b.key)).toEqual(["1-5"]);
+  });
+
+  it("leaves the prices waiting when the rates cannot be read, and says so to the installation", async () => {
+    await setBeta(true);
+    rates = async () => { throw new Error("rates offline"); };
+    const variantId = await fouinarReverse();
+    await sql`delete from price_snapshots where variant_id = ${variantId}`;
+    await cardmarket(variantId, 4000);
+    expect((await market({ country: "GB", currency: "GBP" })).json).toMatchObject({ currency: "GBP", priceSource: "cardmarket", rate: null, rateDay: null });
+    expect(errors).toHaveLength(1);
+    const quoted = (await call("GET", `/api/pricing/variants/${variantId}?condition=NM`)).json;
+    expect(quoted).toMatchObject({ suggestedCents: null, reasons: ["NO_REFERENCE"] });
+    expect((await call("POST", "/api/system/rates/refresh")).status).toBe(500);
   });
 });
 

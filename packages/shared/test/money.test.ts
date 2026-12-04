@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  COUNTRIES, CURRENCIES, amountString, countryLocale, currencyDecimals, currencyOf, currencySymbol, formatAmount, isCountry, isCurrency, parseAmount,
-  toMajor,
+  COUNTRIES, CURRENCIES, amountString, convertAmount, countryLocale, currencyDecimals, currencyOf, currencySymbol, defaultAmount, defaultPriceSource,
+  formatAmount, isCountry, isCurrency, parseAmount, toMajor,
 } from "../src";
 
 describe("amounts in the currency of the account (#219)", () => {
@@ -49,5 +49,32 @@ describe("amounts in the currency of the account (#219)", () => {
     expect([countryLocale("FR"), countryLocale("US"), countryLocale("GB"), countryLocale("JP"), countryLocale("DE")]).toEqual(["fr-FR", "en-US", "en-GB", "ja-JP", "de-DE"]);
     expect(countryLocale("??")).toBe("en-001");
     for (const country of COUNTRIES) expect(() => formatAmount(100, "EUR", countryLocale(country))).not.toThrow();
+  });
+});
+
+describe("amounts from one currency to another (#220)", () => {
+  it("converts between the minor units of two currencies", () => {
+    expect(convertAmount(1000, "EUR", "USD", 1.0625)).toBe(1063);
+    expect(convertAmount(1234, "EUR", "JPY", 160)).toBe(1974);
+    expect(convertAmount(1974, "JPY", "EUR", 1 / 160)).toBe(1234);
+    expect(convertAmount(5600, "USD", "GBP", 0.64)).toBe(3584);
+    expect(convertAmount(0, "EUR", "USD", 1.0625)).toBe(0);
+  });
+
+  it("proposes starting thresholds that read well in each currency", () => {
+    expect([defaultAmount(100, "EUR"), defaultAmount(100, "USD"), defaultAmount(100, "GBP"), defaultAmount(100, "CAD")]).toEqual([100, 100, 100, 100]);
+    expect([defaultAmount(100, "JPY"), defaultAmount(100, "KRW"), defaultAmount(100, "SEK"), defaultAmount(50, "CZK")]).toEqual([100, 1000, 1000, 1250]);
+    for (const currency of CURRENCIES) expect(Number.isInteger(defaultAmount(50, currency))).toBe(true);
+  });
+
+  it("reads the prices of TCGplayer in the United States, of Cardmarket elsewhere", () => {
+    expect([defaultPriceSource("US"), defaultPriceSource("FR"), defaultPriceSource("GB"), defaultPriceSource("CA"), defaultPriceSource("JP")])
+      .toEqual(["tcgplayer", "cardmarket", "cardmarket", "cardmarket", "cardmarket"]);
+  });
+
+  it("only offers currencies whose rate the European Central Bank publishes", () => {
+    expect(CURRENCIES).toHaveLength(27);
+    for (const gone of ["TWD", "AED", "IDR"]) expect(isCurrency(gone)).toBe(false);
+    expect([currencyOf("TW"), currencyOf("AE"), currencyOf("ID")]).toEqual(["USD", "USD", "USD"]);
   });
 });

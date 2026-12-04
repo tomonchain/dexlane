@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/misc";
 import { api } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
+import { formatIn } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { age } from "@/lib/pricing";
 import { CONDITIONS, type CardCondition, type EbayDeals, type EbayWatch } from "@/lib/types";
@@ -119,12 +119,12 @@ export function EbayWatchPanel({ watch, defaultDiscount, cardName, onChanged }: 
               </a>
               <Badge variant="outline">{conditionName(d.condition)}</Badge>
               <span className="tabular text-[13px]">
-                <span className="font-medium">{formatMoney(d.totalCents)}</span>{" "}
-                <span className="text-muted-foreground">{d.shippingCents > 0 ? t("dont {price} de port", { price: formatMoney(d.shippingCents) }) : t("port offert")}</span>
+                <span className="font-medium">{formatIn(d.totalCents, d.currency)}</span>{" "}
+                <span className="text-muted-foreground">{d.shippingCents > 0 ? t("dont {price} de port", { price: formatIn(d.shippingCents, d.currency) }) : t("port offert")}</span>
               </span>
-              <span className="tabular text-[13px]" title={t("Prix de vente de cet état : {price}", { price: formatMoney(d.thresholdCents) })}>
+              <span className="tabular text-[13px]" title={t("Prix de vente de cet état : {price}", { price: formatIn(d.thresholdCents, d.currency) })}>
                 <span className="font-semibold text-success">−{t("{percent} %", { percent: d.discountPercent })}</span>{" "}
-                <span className="text-muted-foreground">{t("sous {price}", { price: formatMoney(d.thresholdCents) })}</span>
+                <span className="text-muted-foreground">{t("sous {price}", { price: formatIn(d.thresholdCents, d.currency) })}</span>
               </span>
             </li>
           ))}

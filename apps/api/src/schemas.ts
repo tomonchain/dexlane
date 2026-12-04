@@ -427,6 +427,8 @@ export const localeBody = z.object({
 export const marketBody = z.strictObject({
   country: z.string().refine(isCountry, "unknown country").optional(),
   currency: z.string().refine(isCurrency, "unsupported currency").optional(),
+  /** Source des cotes (#220) ; null : celle du pays. */
+  priceSource: z.enum(["cardmarket", "tcgplayer"]).nullable().optional(),
 });
 export const invitationBody = z.strictObject({ email: z.email().max(254) });
 export const invitationId = z.uuid();

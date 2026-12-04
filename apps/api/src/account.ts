@@ -3,6 +3,7 @@ import type { Hono } from "hono";
 import { OWNER_ACCOUNT_ID, accountMarket, accountTimezone, withTx, type Db } from "@dexlane/db";
 import { DEFAULT_CURRENCY, FEATURES, type Feature, type PlanRef } from "@dexlane/shared";
 import { detectTimezone, hasBetaAccess, requireBeta } from "@dexlane/insights";
+import { priceReference, refreshPricing, setPriceSource } from "@dexlane/pricing";
 import { entitlements, planWith, quotaState, requireFeature, scanQuotaState } from "@dexlane/listings";
 import { apiEdition, type EditionAccountContext } from "./edition";
 import type { Env } from "./env";
@@ -36,6 +37,8 @@ export interface AccountRoutesDeps {
   verifyPassword: (userId: string, password: string) => Promise<boolean>;
   /** Suppression d'une photo du stockage, après l'effacement d'un compte ; null sans stockage. */
   removePhoto: ((url: string) => Promise<void>) | null;
+  /** Relève les taux de change du jour (#220) : appelé quand un compte a besoin d'un taux qui n'est pas encore connu. */
+  refreshRates: () => Promise<unknown>;
 }
 
 /** Efface un compte : ses données en une transaction, puis ses photos du stockage. */
@@ -57,7 +60,7 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 interface Member { id: string; email: string; name: string; createdAt: Date }
 
 /** Les utilisateurs du compte, le premier inscrit (le propriétaire) en tête. */
-/** Une autre devise que l'euro : en test (accès anticipé, #97) jusqu'aux cotes de référence par marché (#220). */
+/** Une autre devise que l'euro, une autre source de cotes que Cardmarket : en test (accès anticipé, #97) jusqu'à #236. */
 const CURRENCIES_FEATURE = "currencies";
 
 const membersOf = (root: Db, accountId: string) =>
@@ -107,6 +110,8 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
       timezone: await accountTimezone(sql),
       /** Pays et devise du compte (#219) : ses montants sont dans cette devise. */
       ...(await accountMarket(sql)),
+      /** Source des cotes du compte (#220) : Cardmarket ou TCGplayer. */
+      priceSource: (await priceReference(sql)).source,
       /** Forfait choisi sur le site avant l'inscription (proposé au changement de forfait). */
       requestedPlan: user?.plan ?? null,
       isOwner: !user || members[0]?.id === user.id || members.length === 0,
@@ -153,8 +158,10 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
 
   /**
    * Pays et devise du compte (#219), par son propriétaire. La devise est celle de tous ses montants (prix, coûts,
-   * ventes directes) : elle ne change plus dès qu'il y en a, faute de quoi 12 € deviendraient 12 $. Une autre devise
-   * que l'euro est en test (`currencies`) tant que les cotes de référence ne suivent pas le marché (#220).
+   * ventes directes) : elle ne change plus dès qu'il y en a, faute de quoi 12 € deviendraient 12 $. La source des cotes
+   * (#220) est Cardmarket ou TCGplayer — celle du pays tant que rien n'est choisi (`priceSource: null`) — et se lit dans
+   * la devise du compte au dernier taux connu. Une autre devise que l'euro et le choix de TCGplayer sont en test
+   * (`currencies`). Tout changement recalcule les prix suggérés.
    */
   const currencyLocked = async (): Promise<boolean> => {
     const [amounts] = await sql<{ any: boolean }[]>`
@@ -162,20 +169,34 @@ export function registerAccountRoutes(app: Hono<Env>, deps: AccountRoutesDeps): 
           or exists (select 1 from stock_items where unit_cost_cents > 0) as any`;
     return amounts!.any;
   };
-  const market = async () => ({ ...(await accountMarket(sql)), currencyLocked: await currencyLocked() });
+  const market = async () => {
+    const reference = await priceReference(sql);
+    return {
+      ...(await accountMarket(sql)), currencyLocked: await currencyLocked(),
+      priceSource: reference.source, priceSourceByDefault: reference.byDefault, priceSourceCurrency: reference.sourceCurrency,
+      rate: reference.rate, rateDay: reference.rateDay,
+    };
+  };
 
   app.get("/api/account/market", async (c) => c.json(await market()));
 
   app.put("/api/account/market", async (c) => {
     await requireOwner(c);
-    const body = await parseJsonBody(c, s.marketBody);
+    const { priceSource, ...body } = await parseJsonBody(c, s.marketBody);
     const current = await accountMarket(sql);
     const next = { ...current, ...body };
+    if (priceSource === "tcgplayer") await requireBeta(sql, CURRENCIES_FEATURE);
     if (next.currency !== current.currency) {
       if (next.currency !== DEFAULT_CURRENCY) await requireBeta(sql, CURRENCIES_FEATURE);
       if (await currencyLocked()) throw new HttpError(409, "CURRENCY_LOCKED", "the currency of an account cannot change once it has prices, costs or sales");
     }
     await sql`update accounts set country = ${next.country}, currency = ${next.currency} where id = current_account_id()`;
+    if (priceSource !== undefined) await setPriceSource(sql, priceSource);
+    // Un taux encore inconnu (première devise hors euro de l'installation) est relevé tout de suite ; sans lui, les
+    // prix attendent le relevé du lendemain. Celui de la source de relais compte aussi.
+    const reference = await priceReference(sql);
+    if (reference.rate === null || reference.fallback?.rate === null) await deps.refreshRates().catch(deps.onError);
+    await refreshPricing(sql);
     return c.json(await market());
   });
 

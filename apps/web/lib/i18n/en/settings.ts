@@ -98,8 +98,14 @@ export const SETTINGS: Record<string, string> = {
   // Pays et devise (#219)
   "Pays et devise": "Country and currency",
   "Pays et devise enregistrés": "Country and currency saved",
-  "Tes prix, tes coûts et tes ventes sont dans cette devise. Les cotes de référence restent celles de Cardmarket, en euros : elles ne sont pas encore converties.":
-    "Your prices, costs and sales are in this currency. Reference prices remain Cardmarket's, in euros: they are not converted yet.",
+  "Tes prix, tes coûts et tes ventes sont dans cette devise. Les prix suggérés partent des cotes de la source choisie, converties dans ta devise au taux du jour.":
+    "Your prices, costs and sales are in this currency. Suggested prices start from the prices of the chosen source, converted into your currency at the day's rate.",
+  "Cotes de référence": "Reference prices",
+  "Aucun taux de change connu pour l'instant : les prix suggérés attendent le prochain relevé.": "No exchange rate known yet: suggested prices are waiting for the next reading.",
+  "Converties au taux du {date} : 1 {from} = {rate} {to} (Banque centrale européenne).": "Converted at the {date} rate: 1 {from} = {rate} {to} (European Central Bank).",
+  "Dans la devise du compte : aucune conversion.": "In the account's currency: no conversion.",
+  "Cardmarket (euros)": "Cardmarket (euros)",
+  "TCGplayer (dollars)": "TCGplayer (dollars)",
   "Pays de la boutique": "Shop country",
   "Devise": "Currency",
   "Elle ne se change plus une fois que le compte a des prix, des coûts ou des ventes.": "It can no longer be changed once the account has prices, costs or sales.",

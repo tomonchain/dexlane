@@ -13,9 +13,11 @@ import { moneyInput, parseMoney } from "@/lib/format";
 import { INTAKE, type IntakeMode } from "@/lib/intake";
 import { authMessage } from "@/lib/auth-messages";
 import { t, tn } from "@/lib/i18n";
+import { sourceName } from "@/lib/pricing";
 import { LANGUAGES } from "@/lib/scan";
 import type { AppSettings, CatalogSet, PricingSettings, ShippingCosts } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useAccount } from "@/components/plan";
 
 /**
  * Les étapes dépendent de qui démarre : le propriétaire d'une installation neuve crée d'abord son compte et importe ses
@@ -495,6 +497,7 @@ const euros = (cents: number | null) => (cents === null ? "" : moneyInput(cents)
 
 /** Ce que coûte un envoi (il entre dans la marge de chaque vente) et la façon de fixer les prix. */
 function PricingStep({ onDone }: { onDone: () => void }) {
+  const { account } = useAccount();
   const [settings, setSettings] = useState<PricingSettings | null>(null);
   const [costs, setCosts] = useState<ShippingCosts | null>(null);
   const [postage, setPostage] = useState<Record<string, string>>({});
@@ -537,7 +540,7 @@ function PricingStep({ onDone }: { onDone: () => void }) {
   return (
     <Step
       title={t("Tes envois et tes prix")}
-      description={t("Ce que te coûte un envoi entre dans la marge de chaque vente. Chaque carte reçoit ensuite un prix dès son entrée en stock, d'après les ventes réussies sur Cardmarket.")}
+      description={t("Ce que te coûte un envoi entre dans la marge de chaque vente. Chaque carte reçoit ensuite un prix dès son entrée en stock, d'après les ventes réussies sur {source}.", { source: sourceName(account?.priceSource) })}
       footer={
         <>
           <Button variant="ghost" onClick={onDone}>{t("Passer cette étape")}</Button>
