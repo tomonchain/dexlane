@@ -36,4 +36,7 @@ export function pluralOf(dictionary: Dictionary, category: Intl.LDMLPluralRule, 
  */
 export const DICTIONARIES: Record<TranslatedLocale, () => Promise<Dictionary>> = {
   en: () => import("./en").then((m) => m.EN),
+  de: () => import("./de").then((m) => m.DE),
+  es: () => import("./es").then((m) => m.ES),
+  it: () => import("./it").then((m) => m.IT),
 };

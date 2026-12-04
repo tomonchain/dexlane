@@ -11,7 +11,7 @@ import { prepareAvatar } from "@/lib/image";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/input";
+import { Field, Input, Select } from "@/components/ui/input";
 import { BackLink, Page, PageHeader, Spinner } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { ApiError, api } from "@/lib/api";
@@ -19,8 +19,7 @@ import { clearCache } from "@/lib/cache";
 import type { AccountSummary, DataExport } from "@/lib/types";
 import { authMessage } from "@/lib/auth-messages";
 import { switchLocale } from "@/components/i18n-provider";
-import { LOCALES, getLocale, intlLocale, t } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { LOCALES, getLocale, intlLocale, t, type Locale } from "@/lib/i18n";
 
 export default function AccountPage() {
   return (
@@ -35,23 +34,18 @@ export default function AccountPage() {
         <CardContent className="flex flex-wrap items-center justify-between gap-4">
           <div className="grid gap-1">
             <CardTitle>{t("Langue de l'interface")}</CardTitle>
-            <CardDescription>{t("Français ou anglais. Propre à cet appareil ; les annonces gardent leur propre modèle.")}</CardDescription>
+            <CardDescription>{t("Elle te suit sur tes appareils et décide de la langue de tes e-mails ; les annonces gardent leur propre modèle.")}</CardDescription>
           </div>
-          <div role="radiogroup" aria-label={t("Langue de l'interface")} className="inline-flex rounded-lg border bg-muted/60 p-0.5" data-testid="locale-switch">
-            {LOCALES.map((l) => (
-              <button
-                key={l.value}
-                type="button"
-                role="radio"
-                aria-checked={getLocale() === l.value}
-                lang={l.value}
-                onClick={() => getLocale() !== l.value && switchLocale(l.value)}
-                className={cn("h-8 rounded-md px-3 text-sm font-medium text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30", getLocale() === l.value && "bg-card text-foreground shadow-xs")}
-              >
-                {l.label}
-              </button>
-            ))}
-          </div>
+          {/* Une liste : les langues sont trop nombreuses pour tenir côte à côte sur un téléphone (#225). */}
+          <Select
+            value={getLocale()}
+            onChange={(e) => e.target.value !== getLocale() && switchLocale(e.target.value as Locale)}
+            aria-label={t("Langue de l'interface")}
+            className="min-w-40"
+            data-testid="locale-switch"
+          >
+            {LOCALES.map((l) => <option key={l.value} value={l.value} lang={l.value}>{l.label}</option>)}
+          </Select>
         </CardContent>
       </Card>
 

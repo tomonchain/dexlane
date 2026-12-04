@@ -64,9 +64,10 @@ export interface EnqueueInput {
   sendAfter?: Date;
   /**
    * Langue de l'e-mail, pour une adresse figée (invitation, changement d'adresse) : celle de la personne qui le
-   * déclenche. Un e-mail adressé à un utilisateur s'écrit dans la langue de son compte, relue à l'envoi.
+   * déclenche. Un e-mail adressé à un utilisateur s'écrit dans la langue de son compte, relue à l'envoi. Une langue
+   * de l'interface sans textes d'e-mails les reçoit en anglais (`emailLocale`).
    */
-  locale?: Locale | null;
+  locale?: string | null;
 }
 
 export type EnqueueResult = { status: "queued"; id: string } | { status: "duplicate" } | { status: "skipped"; reason: string };

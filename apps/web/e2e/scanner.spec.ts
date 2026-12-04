@@ -2066,7 +2066,7 @@ test("langue : l'interface passe en anglais depuis le compte, montants et dates 
   await login(page);
   await page.goto("/account");
   await expect(page.getByRole("heading", { name: "Compte", level: 1 })).toBeVisible();
-  await page.getByTestId("locale-switch").getByRole("radio", { name: "English" }).click();
+  await page.getByTestId("locale-switch").selectOption({ label: "English" });
   await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   // Le choix est gardé sur le compte, pas seulement sur l'appareil : les e-mails suivent (#217).
@@ -2107,7 +2107,7 @@ test("langue : l'interface passe en anglais depuis le compte, montants et dates 
 
   await page.goto("/account");
   await page.unroute("**/api/stock?*", failing);
-  await page.getByTestId("locale-switch").getByRole("radio", { name: "Français" }).click();
+  await page.getByTestId("locale-switch").selectOption({ label: "Français" });
   await expect(page.getByRole("heading", { name: "Compte", level: 1 })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await expect.poll(async () => ((await (await page.request.get("/api/account")).json()) as { locale: string }).locale).toBe("fr");
@@ -2115,6 +2115,19 @@ test("langue : l'interface passe en anglais depuis le compte, montants et dates 
   await page.goto("/stock");
   await expect(page.getByRole("alert").filter({ hasText: "La devise d'un compte ne change plus une fois qu'il a des prix, des coûts ou des ventes." })).toBeVisible();
   await page.unroute("**/api/stock?*", failing);
+
+  // Les autres langues (#225) : chacune a son dictionnaire, chargé à la demande ; le compte la garde.
+  await page.goto("/account");
+  for (const [label, locale, heading, stock] of [["Deutsch", "de", "Konto", "Bestand"], ["Español", "es", "Cuenta", "Stock"], ["Italiano", "it", "Account", "Magazzino"]] as const) {
+    await page.getByTestId("locale-switch").selectOption({ label });
+    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    await expect(page.getByRole("navigation").getByRole("link", { name: stock }).first()).toBeVisible();
+    await expect.poll(async () => ((await (await page.request.get("/api/account")).json()) as { locale: string }).locale).toBe(locale);
+  }
+  await page.getByTestId("locale-switch").selectOption({ label: "Français" });
+  await expect(page.getByRole("heading", { name: "Compte", level: 1 })).toBeVisible();
+  await expect.poll(async () => ((await (await page.request.get("/api/account")).json()) as { locale: string }).locale).toBe("fr");
 });
 
 test("photo de profil : envoyée depuis le compte, recadrée au carré, elle remplace l'icône du compte, puis se retire", async ({ page }) => {

@@ -120,12 +120,30 @@ assert.equal(pluralOf(sample, "other", "{n} lot", "{n} lots"), "{n} lots");
 assert.equal(pluralOf(sample, "other", "{n} vente", "{n} ventes"), undefined);
 assert.equal(entryOf(sample, "{n} cartes"), "{n} kart");
 
+/** Un même texte peut figurer dans plusieurs fichiers d'un dictionnaire : sa traduction doit y être la même. */
+async function conflicts(locale: TranslatedLocale): Promise<string[]> {
+  const dir = join(ROOT, "lib", "i18n", locale);
+  const seen = new Map<string, { file: string; value: string }>();
+  const found: string[] = [];
+  for (const file of readdirSync(dir).filter((name) => name.endsWith(".ts") && name !== "index.ts").sort()) {
+    const parts = Object.values((await import(join(dir, file))) as Record<string, Dictionary>);
+    for (const [key, translated] of parts.flatMap((part) => Object.entries(part))) {
+      const value = JSON.stringify(translated);
+      const before = seen.get(key);
+      if (!before) seen.set(key, { file, value });
+      else if (before.value !== value) found.push(`${locale}/${file}  ${JSON.stringify(key)} → ${value}, mais ${before.value} dans ${before.file}`);
+    }
+  }
+  return found;
+}
+
 console.log(`${texts.reduce((n, x) => n + (x.one === undefined ? 1 : 2), 0)} textes traduisibles.`);
 if (broken.length) console.log(`\nTextes que le contrôle ne peut pas lire (${broken.length}) :\n` + broken.join("\n"));
 let failed = broken.length > 0;
 for (const locale of Object.keys(DICTIONARIES) as TranslatedLocale[]) {
   const dictionary = await DICTIONARIES[locale]();
   const { missing, mismatched } = review(locale, dictionary);
+  mismatched.push(...(await conflicts(locale)));
   console.log(`${locale} : ${Object.keys(dictionary).length} traductions${missing.length ? `, ${missing.length} manquantes` : ""}${mismatched.length ? `, ${mismatched.length} à corriger` : ""}.`);
   if (mismatched.length) console.log(`\nVariables ou formes différentes du texte français, ${locale} (${mismatched.length}) :\n` + mismatched.join("\n"));
   if (missing.length) console.log(`\nTraductions manquantes, ${locale} (${missing.length}) :\n` + missing.join("\n"));

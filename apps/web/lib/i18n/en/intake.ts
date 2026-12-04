@@ -325,7 +325,7 @@ export const INTAKE: Record<string, string> = {
   "Recadrage et envoi du verso…": "Cropping and uploading the back…",
   "Verso enregistré : il suivra la carte en stock.": "Back saved: it will follow the card into stock.",
   "Reprendre le verso": "Retake the back",
-  "Retirer la photo du verso": "Remove the photo of the back",
+  "Retirer la photo du verso": "Remove the back photo",
   "Carte validée sans verso.": "Card confirmed without a back.",
   "Retourne la carte et photographie son dos : l'acheteur juge l'état sur les deux faces.": "Flip the card and photograph its back: buyers judge the condition on both sides.",
 };
