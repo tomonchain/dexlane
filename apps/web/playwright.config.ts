@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_API_PORT, E2E_TOKEN, E2E_WEB_PORT } from "./e2e/constants";
+import { E2E_API_PORT, E2E_CRON_SECRET, E2E_TOKEN, E2E_WEB_PORT } from "./e2e/constants";
 
 /**
  * Parcours de bout en bout : navigateur mobile → Next → API réelle → PostgreSQL de test.
@@ -42,6 +42,8 @@ export default defineConfig({
         // Les parcours s'inscrivent : inscriptions ouvertes (sinon, /signup est une liste d'attente).
         DEXLANE_SIGNUP: "open",
         NEXT_TELEMETRY_DISABLED: "1",
+        // Le dernier parcours appelle la tâche quotidienne comme le ferait Vercel Cron.
+        CRON_SECRET: E2E_CRON_SECRET,
       },
       reuseExistingServer: false,
       timeout: 180_000,
