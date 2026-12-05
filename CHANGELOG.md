@@ -34,6 +34,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
   quelles cartes du stock CardTrader connaît, et pourquoi les autres manquent. Pas encore : les lots, les cartes
   gradées, le numéro de suivi renvoyé à CardTrader. Une installation qui filtre ses sorties réseau autorise
   `api.cardtrader.com` (#258).
+- Assistant de démarrage (en test, accès anticipé) : à l'étape « Ta boutique », le propriétaire d'un compte neuf
+  choisit son pays et sa devise avant son premier prix. Le pays de l'appareil est proposé, avec sa devise ; les étapes
+  suivantes (frais d'envoi, prix) s'affichent aussitôt dans cette devise (#236).
 
 ## [0.14.0] — 2026-12-05
 

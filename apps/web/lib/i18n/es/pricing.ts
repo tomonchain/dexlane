@@ -323,8 +323,8 @@ export const PRICING: Record<string, string> = {
   // Achats : bonnes affaires eBay (en test, #128)
   "Bonnes affaires eBay": "Chollos de eBay",
   "Autres devises": "Otras divisas",
-  "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Les prix suggérés partent des cotes de Cardmarket ou de TCGplayer, converties au taux du jour. Les sites eBay hors zone euro : eBay.com, eBay.co.uk, eBay.ca et eBay.com.au.":
-    "El país y la divisa de la cuenta: precios, costes y ventas en una moneda distinta del euro. Los precios sugeridos parten de los precios de Cardmarket o TCGplayer, convertidos al tipo de cambio del día. Sitios de eBay fuera de la zona euro: eBay.com, eBay.co.uk, eBay.ca y eBay.com.au.",
+  "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Ils se choisissent dans l'assistant de démarrage ou dans Réglages › Boutique et documents, avant le premier prix. Les prix suggérés partent des cotes de Cardmarket ou de TCGplayer, converties au taux du jour. Les sites eBay hors zone euro : eBay.com, eBay.co.uk, eBay.ca et eBay.com.au.":
+    "El país y la divisa de la cuenta: precios, costes y ventas en una moneda distinta del euro. Se eligen en el asistente de inicio o en Ajustes › Tienda y documentos, antes del primer precio. Los precios sugeridos parten de los precios de Cardmarket o TCGplayer, convertidos al tipo de cambio del día. Sitios de eBay fuera de la zona euro: eBay.com, eBay.co.uk, eBay.ca y eBay.com.au.",
   "Les annonces eBay des cartes suivies, comparées au prix de vente de leur état : une alerte dès qu'une carte est assez sous ce prix.": "Los anuncios de eBay de las cartas seguidas, comparados con el precio de venta de su estado: una alerta en cuanto una carta está lo bastante por debajo de ese precio.",
   "{n} affaire eBay": "{n} chollo de eBay",
   "{n} affaires eBay": "{n} chollos de eBay",
