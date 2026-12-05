@@ -25,9 +25,9 @@ const MAX_PASSES = 60;
 
 /**
  * Le compte CardTrader du vendeur (#258, en test) : son jeton personnel, collé ici, puis le contrôle des cartes du
- * stock face au catalogue de CardTrader. Rien n'est encore envoyé à CardTrader.
+ * stock face au catalogue de CardTrader. Connecté, le canal peut passer en réel.
  */
-export function CardTraderSetup() {
+export function CardTraderSetup({ onChanged }: { onChanged: () => void }) {
   const [connection, setConnection] = useState<CardTraderConnection | null>(null);
   const [token, setToken] = useState("");
   const [coverage, setCoverage] = useState<CardTraderCoverage | null>(null);
@@ -54,11 +54,13 @@ export function CardTraderSetup() {
     const next = await api.cardTraderConnect(token.trim());
     setConnection(next);
     setToken("");
+    onChanged();
     toast.success(t("Compte CardTrader connecté"));
   });
   const disconnect = () => run(async () => {
     setConnection(await api.cardTraderDisconnect());
     setCoverage(null);
+    onChanged();
     toast.success(t("Compte CardTrader déconnecté"));
   });
   const check = () => run(async () => {
@@ -99,7 +101,7 @@ export function CardTraderSetup() {
             <span className="font-medium">{account.username ?? "CardTrader"}</span>
             <span className="text-xs text-muted-foreground">{t("depuis le {date}", { date: formatDateTime(account.connectedAt) })}</span>
           </div>
-          <p className="text-muted-foreground">{t("La mise en ligne sur CardTrader n'est pas encore ouverte : pour le moment, rien n'est envoyé à CardTrader. Tu peux déjà vérifier que CardTrader connaît les cartes de ton stock.")}</p>
+          <p className="text-muted-foreground">{t("Passe le canal en « Réel » pour publier tes cartes sur CardTrader : prix et quantités suivent ton stock, et les commandes payées arrivent dans Ventes. L'import des commandes est en rodage : vérifie ta première vente CardTrader. Les lots et les cartes gradées n'y vont pas encore.")}</p>
           {coverage && (
             <div className="grid gap-2" data-testid="cardtrader-coverage">
               {coverage.cards === 0

@@ -528,7 +528,7 @@ const ACCESS: Record<ChannelId, { summary: string; steps: string[] }> = {
     steps: [
       "Connecte-toi à CardTrader, puis ouvre les réglages du compte, rubrique API.",
       "Copie le jeton d'accès de l'application (accès complet).",
-      "Avec l'accès anticipé, colle-le dans « Compte CardTrader », sur cette page : il est vérifié, puis gardé chiffré. La mise en ligne sur CardTrader suivra.",
+      "Avec l'accès anticipé, colle-le dans « Compte CardTrader », sur cette page : il est vérifié, puis gardé chiffré. Le mode réel s'ouvre alors.",
     ],
   },
 };
@@ -585,9 +585,12 @@ export function Channels({ channels, onChange, compact }: { channels: ChannelSta
                 <div className="grid gap-0.5"><dt className="text-xs text-muted-foreground">{t("Annonces en cours")}</dt><dd className="tabular font-semibold">{channel.liveListings}</dd></div>
                 <div className="grid gap-0.5"><dt className="text-xs text-muted-foreground">{t("Dernière synchronisation")}</dt><dd className="font-medium">{channel.lastSyncedAt ? formatDateTime(channel.lastSyncedAt) : "—"}</dd></div>
               </dl>
-              {channel.id === "cardtrader" && !compact && <Beta feature="cardtrader"><CardTraderSetup /></Beta>}
+              {channel.id === "cardtrader" && !compact && (
+                <Beta feature="cardtrader"><CardTraderSetup onChanged={() => void api.channels().then((r) => onChange(r.channels)).catch(() => undefined)} /></Beta>
+              )}
               {channel.id === "ebay" && !compact && <EbaySetup onChanged={() => void api.channels().then((r) => onChange(r.channels)).catch(() => undefined)} />}
-              {!channel.liveAvailable && !channel.liveBlocker && (
+              {/* eBay explique ce qui lui manque dans son propre encart ; CardTrader garde le mode d'emploi du jeton. */}
+              {!channel.liveAvailable && (!channel.liveBlocker || channel.id === "cardtrader") && (
                 <details className="group rounded-lg bg-muted/40 px-3 py-2 text-sm">
                   <summary className="cursor-pointer font-medium outline-none select-none group-open:mb-2 focus-visible:underline">{t("Passer en réel : obtenir l'accès")}</summary>
                   <p className="mb-2 text-muted-foreground">{t(ACCESS[channel.id].summary)}</p>

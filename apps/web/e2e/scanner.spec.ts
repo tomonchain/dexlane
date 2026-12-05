@@ -755,6 +755,9 @@ test("canaux : simulation eBay — publication, achat simulé qui arrive dans le
   await expect(setup).toContainText("En test");
   await expect(setup).toContainText("il est vérifié auprès de CardTrader, puis gardé chiffré");
   await expect(setup.getByRole("button", { name: "Connecter le compte" })).toBeDisabled();
+  // Sans compte connecté, le mode réel reste fermé et le mode d'emploi du jeton reste affiché.
+  await expect(cardtrader.getByRole("radio", { name: "Réel" })).toBeDisabled();
+  await expect(cardtrader.getByText("Passer en réel : obtenir l'accès")).toBeVisible();
   await earlyAccess(page, false);
   await page.reload();
 

@@ -2649,7 +2649,11 @@ describe("CardTrader (in testing)", () => {
     const refused = await ccall("PUT", "/api/channels/cardtrader/connection", { token });
     expect([refused.status, refused.json.error.code, refused.json.error.details.feature]).toEqual([403, "BETA_ONLY", "cardtrader"]);
     expect((await ccall("POST", "/api/channels/cardtrader/coverage")).status).toBe(403);
+    const cardtrader = async () => (await ccall("GET", "/api/channels")).json.channels.find((ch: { id: string }) => ch.id === "cardtrader");
+    expect(await cardtrader()).toMatchObject({ mode: "OFF", liveAvailable: false, liveBlocker: "BETA_ONLY" });
     await setBeta(true);
+    expect(await cardtrader()).toMatchObject({ liveAvailable: false, liveBlocker: "CARDTRADER_NOT_CONNECTED" });
+    expect((await ccall("PUT", "/api/channels/cardtrader", { mode: "LIVE" })).json.error).toMatchObject({ code: "CHANNEL_NOT_READY", details: { reason: "CARDTRADER_NOT_CONNECTED" } });
 
     // Un jeton que CardTrader refuse n'est pas gardé.
     const wrong = await ccall("PUT", "/api/channels/cardtrader/connection", { token: "jeton-cardtrader-inconnu-0002" });
@@ -2665,6 +2669,10 @@ describe("CardTrader (in testing)", () => {
     const [stored] = await sql<{ refreshToken: string; environment: string }[]>`select refresh_token, environment from channel_accounts where channel = 'cardtrader'`;
     expect(stored!.refreshToken).not.toContain(token);
     expect(JSON.stringify(await sql`select after from audit_events where action = 'channel_connected'`)).not.toContain(token);
+    // Compte connecté : le canal réel s'ouvre.
+    expect(await cardtrader()).toMatchObject({ liveAvailable: true, liveBlocker: null });
+    expect((await ccall("PUT", "/api/channels/cardtrader", { mode: "LIVE" })).status).toBe(200);
+    expect(await cardtrader()).toMatchObject({ mode: "LIVE" });
     // Les canaux eBay ne voient pas ce compte.
     expect((await ccall("GET", "/api/channels/ebay/connection")).json.account).toBeNull();
 
@@ -2677,8 +2685,9 @@ describe("CardTrader (in testing)", () => {
     expect((await ccall("POST", "/api/channels/cardtrader/coverage")).json).toEqual({ cards: 1, matched: 1, pending: 0, unmatchedCount: 0, unmatched: [] });
     expect(calls).toEqual(["/info", "/info", "/expansions", "/blueprints/export"]);
 
-    // Compte oublié : plus de jeton, plus de contrôle.
+    // Compte oublié : plus de jeton, plus de contrôle, et le canal réel s'éteint.
     expect((await ccall("DELETE", "/api/channels/cardtrader/connection")).json).toEqual({ account: null });
+    expect(await cardtrader()).toMatchObject({ mode: "OFF", liveAvailable: false, liveBlocker: "CARDTRADER_NOT_CONNECTED" });
     expect(await count("channel_accounts")).toBe(0);
     expect((await ccall("POST", "/api/channels/cardtrader/coverage")).status).toBe(409);
     expect(errors).toEqual([]);

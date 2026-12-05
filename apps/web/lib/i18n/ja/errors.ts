@@ -178,4 +178,13 @@ export const ERRORS: Record<string, string> = {
   "Aucun compte CardTrader n'est connecté : colle son jeton dans Réglages › Canaux de vente.": "CardTrader アカウントが接続されていません。設定 › 販売チャネルでトークンを貼り付けてください。",
   "CardTrader refuse ce jeton : copie-le de nouveau depuis ton compte CardTrader.": "CardTrader がこのトークンを拒否しました。CardTrader アカウントからもう一度コピーしてください。",
   "CardTrader ne répond pas pour l'instant. Réessaie dans quelques minutes.": "現在 CardTrader が応答していません。数分後にもう一度お試しください。",
+  "Une commande CardTrader n'a pas pu être lue : elle n'est pas importée. Écris au support pour qu'on la regarde.": "CardTrader の注文を読み取れなかったため、取り込まれていません。確認しますので、サポートまでご連絡ください。",
+  "CardTrader n'a pas retenu le prix ou la quantité demandés : l'annonce a été retirée. Vérifie que ton compte CardTrader vend dans la devise de ton compte.": "CardTrader に指定した価格または数量が反映されなかったため、出品を取り下げました。CardTrader アカウントの販売通貨がアカウントの通貨と同じか確認してください。",
+  "CardTrader ne connaît pas la série de cette carte.": "CardTrader にこのカードのセットがありません。",
+  "CardTrader ne propose pas cette carte dans cette langue.": "CardTrader ではこのカードをこの言語で出品できません。",
+  "CardTrader n'accepte pas cet état pour cette carte.": "CardTrader ではこのカードにこの状態を指定できません。",
+  "CardTrader ne connaît pas cette carte dans sa série.": "CardTrader のセット内にこのカードが見つかりません。",
+  "CardTrader vend les cartes une à une : un lot ne s'y publie pas.": "CardTrader はカードを 1 枚ずつ販売します。ロットは出品できません。",
+  "Les cartes gradées ne se publient pas encore sur CardTrader.": "鑑定済みカードはまだ CardTrader に出品できません。",
+  "CardTrader a refusé la demande : {detail}": "CardTrader がリクエストを拒否しました：{detail}",
 };

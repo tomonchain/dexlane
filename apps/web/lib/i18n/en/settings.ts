@@ -418,7 +418,6 @@ export const SETTINGS: Record<string, string> = {
   "Colle le jeton d'accès de ton compte CardTrader : il est vérifié auprès de CardTrader, puis gardé chiffré. Il ne s'affiche plus ensuite.": "Paste the access token of your CardTrader account: it is checked with CardTrader, then stored encrypted. It is never shown again.",
   "Jeton CardTrader": "CardTrader token",
   "Connecter le compte": "Connect the account",
-  "La mise en ligne sur CardTrader n'est pas encore ouverte : pour le moment, rien n'est envoyé à CardTrader. Tu peux déjà vérifier que CardTrader connaît les cartes de ton stock.": "Listing on CardTrader is not open yet: for now, nothing is sent to CardTrader. You can already check that CardTrader knows the cards in your stock.",
   "Aucune carte en stock à vérifier.": "No card in stock to check.",
   "Fiche CardTrader trouvée pour {matched} des {cards} cartes différentes du stock.": "Found on CardTrader: {matched} of the {cards} different cards in stock.",
   "Le contrôle n'est pas terminé : relance-le pour lire les séries restantes.": "The check is not finished: run it again to read the remaining sets.",
@@ -432,7 +431,8 @@ export const SETTINGS: Record<string, string> = {
   "série absente de CardTrader": "set missing from CardTrader",
   "carte introuvable dans sa série": "card not found in its set",
   "langue non proposée pour cette carte": "language not offered for this card",
-  "Avec l'accès anticipé, colle-le dans « Compte CardTrader », sur cette page : il est vérifié, puis gardé chiffré. La mise en ligne sur CardTrader suivra.": "With early access, paste it into “CardTrader account” on this page: it is checked, then stored encrypted. Listing on CardTrader will follow.",
   "CardTrader": "CardTrader",
-  "Le compte CardTrader du vendeur, connecté par son jeton personnel, et le contrôle des cartes du stock : celles que CardTrader connaît, prêtes à y être vendues. La mise en ligne des annonces suit.": "The seller's CardTrader account, connected with their personal token, and a check of the cards in stock: the ones CardTrader knows, ready to be sold there. Publishing listings comes next.",
+  "Passe le canal en « Réel » pour publier tes cartes sur CardTrader : prix et quantités suivent ton stock, et les commandes payées arrivent dans Ventes. L'import des commandes est en rodage : vérifie ta première vente CardTrader. Les lots et les cartes gradées n'y vont pas encore.": "Switch the channel to “Live” to list your cards on CardTrader: prices and quantities follow your stock, and paid orders arrive in Sales. Order import is still being broken in: check your first CardTrader sale. Lots and graded cards are not supported there yet.",
+  "Avec l'accès anticipé, colle-le dans « Compte CardTrader », sur cette page : il est vérifié, puis gardé chiffré. Le mode réel s'ouvre alors.": "With early access, paste it into “CardTrader account” on this page: it is checked, then stored encrypted. Live mode then opens.",
+  "CardTrader en réel : le compte du vendeur connecté par son jeton personnel, ses cartes publiées sur CardTrader avec un prix et une quantité qui suivent le stock, ses commandes importées dans Ventes. Les lots et les cartes gradées n'y vont pas encore.": "CardTrader for real: the seller's account connected with their personal token, their cards listed on CardTrader with a price and a quantity that follow the stock, their orders imported into Sales. Lots and graded cards are not supported there yet.",
 };

@@ -23,12 +23,17 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
-- CardTrader, première étape du canal réel (en test, accès anticipé) : dans Réglages › Canaux de vente, le vendeur
-  connecte son compte CardTrader en collant son jeton personnel — vérifié auprès de CardTrader, gardé chiffré, jamais
-  réaffiché —, puis vérifie que CardTrader connaît les cartes de son stock. Chaque carte est reconnue par son identifiant
-  Cardmarket ou TCGplayer, à défaut par son numéro dans sa série ; celles qui manquent sont listées avec la raison
-  (série absente, carte introuvable, langue non proposée). Rien n'est encore envoyé à CardTrader : la mise en ligne et
-  l'import des commandes suivent. Une installation qui filtre ses sorties réseau autorise `api.cardtrader.com` (#258).
+- CardTrader en réel (en test, accès anticipé) : dans Réglages › Canaux de vente, le vendeur connecte son compte
+  CardTrader en collant son jeton personnel — vérifié auprès de CardTrader, gardé chiffré, jamais réaffiché — et le canal
+  passe en « Réel ». Une carte publiée devient un produit sur sa fiche CardTrader, retrouvée par son identifiant
+  Cardmarket ou TCGplayer (à défaut par son numéro dans sa série), avec son état, sa langue, reverse et première
+  édition ; le prix et la quantité suivent le stock, le produit est retiré quand le stock tombe à zéro et recréé à son
+  retour. Ce que CardTrader a retenu est vérifié après chaque envoi : un prix ou une quantité autres que ceux demandés
+  retirent l'annonce. Les commandes payées arrivent dans Ventes, avec leurs annulations et leurs frais ; leur lecture
+  suit la documentation de CardTrader et reste à confirmer sur une première vente réelle. « Vérifier mes cartes » dit
+  quelles cartes du stock CardTrader connaît, et pourquoi les autres manquent. Pas encore : les lots, les cartes
+  gradées, le numéro de suivi renvoyé à CardTrader. Une installation qui filtre ses sorties réseau autorise
+  `api.cardtrader.com` (#258).
 
 ## [0.14.0] — 2026-12-05
 
