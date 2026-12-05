@@ -22,6 +22,24 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+## [0.14.0] — 2026-12-05
+
+Dexlane commence à sortir de France : l'interface, les e-mails et les notifications existent en sept langues, les
+journées se comptent dans le fuseau horaire du compte, et un bon de livraison s'imprime dans la langue de l'acheteur.
+En accès anticipé (« Autres devises »), un compte choisit son pays et sa devise, lit ses prix de référence d'après
+TCGplayer ou Cardmarket converti, et publie sur eBay.com, eBay.co.uk, eBay.ca et eBay.com.au. La photo d'une carte
+est mise à plat avec ses bords, et son verso se photographie. Rien ne change pour un compte en France et en euros.
+
+### À faire en mettant à jour
+- Hors de Vercel : appeler `/cron/daily` chaque heure plutôt qu'une fois par jour, pour que chaque compte soit traité
+  au matin de son fuseau. Une installation qui garde un appel par jour fonctionne comme avant. Une édition qui a son
+  propre `vercel.json` y reprend l'horaire `17 * * * *` (#234).
+- L'installation lit une fois par jour le fichier public des taux de la Banque centrale européenne
+  (`www.ecb.europa.eu`) : à autoriser si ses sorties réseau sont filtrées. Sans lui, seuls les comptes hors de la
+  devise de leur source de cotes sont touchés (#220).
+- Catalogue public : les réponses de `GET /api/public/catalog/*` portent en plus `market`, et chaque cote sa `source`.
+  Un site qui les lit n'a rien à changer tant qu'il ne passe pas `country` (#247).
+
 ### Ajouté
 - Catalogue public selon le marché du visiteur : les routes `GET /api/public/catalog/*` acceptent `country` et servent
   alors les cotes dans la devise de ce pays, d'après sa source (prix du marché TCGplayer en dollars aux États-Unis,
@@ -397,7 +415,8 @@ sans facturation (Stripe à venir avec la 1.0).
 - Statistiques des ventes et des mises en vente, notifications push.
 - Serveur MCP pour les agents.
 
-[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.13.0...HEAD
+[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/tomonchain/dexlane/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/tomonchain/dexlane/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/tomonchain/dexlane/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/tomonchain/dexlane/compare/v0.10.0...v0.11.0
