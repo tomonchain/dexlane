@@ -1325,6 +1325,10 @@ test.describe("navigateur en anglais", () => {
     await page.goto(verification.path);
     await page.waitForURL(/\/welcome$/);
     expect(((await (await page.request.get("/api/account")).json()) as { locale: string }).locale).toBe("en");
+    // L'assistant finit de lire ce qu'il affiche avant la déconnexion : une lecture encore en cours, refusée faute de
+    // session, renverrait la page vers la connexion pendant que le parcours va ailleurs.
+    await expect(page.getByRole("heading", { name: "Your shop" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
     await page.request.post("/api/auth/sign-out", { data: {} });
 
     // Mot de passe oublié, lien expiré, page introuvable : aucun écran de compte ne reste en français.
