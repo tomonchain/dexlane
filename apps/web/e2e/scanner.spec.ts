@@ -743,6 +743,21 @@ test("canaux : simulation eBay — publication, achat simulé qui arrive dans le
   const ebay = page.getByTestId("channel-card-ebay");
   await expect(ebay.getByRole("radio", { name: "Réel" })).toBeDisabled();
   await expect(ebay.getByText("Passer en réel : obtenir l'accès")).toBeVisible();
+
+  // CardTrader (#258, en test) : le compte se connecte par son jeton, avec l'accès anticipé seulement.
+  const cardtrader = page.getByTestId("channel-card-cardtrader");
+  await expect(cardtrader.getByText("Passer en réel : obtenir l'accès")).toBeVisible();
+  await expect(cardtrader.getByTestId("cardtrader-setup")).toHaveCount(0);
+  await earlyAccess(page, true);
+  await page.reload();
+  const setup = cardtrader.getByTestId("cardtrader-setup");
+  await expect(setup).toContainText("Compte CardTrader");
+  await expect(setup).toContainText("En test");
+  await expect(setup).toContainText("il est vérifié auprès de CardTrader, puis gardé chiffré");
+  await expect(setup.getByRole("button", { name: "Connecter le compte" })).toBeDisabled();
+  await earlyAccess(page, false);
+  await page.reload();
+
   await ebay.getByRole("radio", { name: "Simulation" }).click();
   await expect(page.getByText("eBay : simulation")).toBeVisible();
 

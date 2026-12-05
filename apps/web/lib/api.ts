@@ -1,4 +1,5 @@
 import type {
+  CardTraderConnection, CardTraderCoverage,
   AcquisitionLot, Activity, CardPage, CatalogHit, Deal, DealList, EbayDeals, TelemetryInfo, InstanceNotice, InstanceSettings, InstanceSecrets, TopCard, WatchedCard, AlertSettings, AppSettings, Candidate, CardCondition, CatalogSet, ChannelId, Dashboard, SalesInsights, PriceMoves, ChannelMode, ChannelState, EbayAccountOptions, EbayConnection, EbayDefaultsInput, EbaySettings, EbayShippingService, ListingState, CatalogSetDetail, InventoryPage, InventorySummary, ListingOffer, ListingSettings,
   Location, Photo, PositionDetail, Received,
   FeePresets, OfferPricing, OrderDetail, PriceHistory, OrderList, OrderStage, PricingSettings, ShippingCosts, ShippingRun, ReceivedBulkLot, ScanResult, SellableOffer, SetSyncReport,
@@ -227,6 +228,10 @@ export const api = {
   ebayShippingServices: () => request<{ services: EbayShippingService[] }>("GET", "/channels/ebay/shipping-services"),
   saveEbaySettings: (change: Partial<EbaySettings>) => request<EbayConnection>("PUT", "/channels/ebay/settings", { json: change }),
   createEbayDefaults: (input: EbayDefaultsInput) => request<EbayConnection>("POST", "/channels/ebay/defaults", { json: input }),
+  cardTraderConnection: () => request<CardTraderConnection>("GET", "/channels/cardtrader/connection"),
+  cardTraderConnect: (token: string) => request<CardTraderConnection>("PUT", "/channels/cardtrader/connection", { json: { token } }),
+  cardTraderDisconnect: () => request<CardTraderConnection>("DELETE", "/channels/cardtrader/connection"),
+  cardTraderCoverage: () => request<CardTraderCoverage>("POST", "/channels/cardtrader/coverage"),
   publishListing: (offerId: string, channel: ChannelId) => request<ListingState>("POST", `/listings/offers/${offerId}/publish`, { json: { channel } }),
   endListing: (listingId: string) => request<{ ok: true }>("POST", `/listings/${listingId}/end`),
   simulateOrder: (listingId: string, qty = 1) => request<OrderDetail>("POST", `/listings/${listingId}/simulate-order`, { json: { qty } }),

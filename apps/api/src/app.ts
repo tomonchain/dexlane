@@ -35,6 +35,7 @@ import { describeUserAgent, enqueueQuotaEmail, registerEmailRoutes } from "./ema
 import { exportAccount } from "./erasure";
 import { evaluateAfterChange, registerInsightsRoutes } from "./insights";
 import { registerEbayDeletionRoutes } from "./ebay-deletion";
+import { registerCardTraderRoutes } from "./cardtrader";
 import { registerHealthRoutes } from "./health";
 import { getInstanceSettings, registerInstanceRoutes } from "./instance";
 import { refreshSecrets, registerSecretRoutes, secretsVersion, useInstallationToken } from "./secrets";
@@ -106,6 +107,8 @@ export interface AppDeps {
   dealSource?: ((marketplaceId: EbayMarketplaceId, categoryId: string) => DealSource) | null;
   /** Télémétrie anonyme (#131) : par défaut d'après l'environnement (`DEXLANE_TELEMETRY`, `DEXLANE_TELEMETRY_URL`). */
   telemetry?: { config?: TelemetryConfig; fetcher?: typeof fetch };
+  /** Les appels à CardTrader (#258) ; par défaut le réseau. Remplaçable dans les tests. */
+  cardtraderFetch?: typeof fetch;
   /** Taux de change du jour (#220) ; par défaut ceux de la Banque centrale européenne. Remplaçable dans les tests. */
   rates?: RatesSource;
   /** Inscriptions ouvertes, ou sur invitation ; par défaut `DEXLANE_SIGNUP` (sur invitation sauf `open`). */
@@ -1143,6 +1146,8 @@ export function createApp(deps: AppDeps) {
 
   /** Commandes des canaux réels, puis quantités annoncées. */
   app.post("/api/channels/sync", async (c) => c.json(await syncChannels(sql, live, c.var.actor, deps.onError ?? console.error)));
+
+  registerCardTraderRoutes(app, { sql, fetcher: deps.cardtraderFetch });
 
   // ───────────────────────── eBay : compte et réglages ─────────────────────────
 

@@ -2617,3 +2617,70 @@ describe("eBay deals (in testing)", () => {
     expect(((await info.json()) as { configured: boolean }).configured).toBe(false);
   });
 });
+
+describe("CardTrader (in testing)", () => {
+  it("connects an account with its token, kept encrypted, and checks the stock against CardTrader's catalogue", async () => {
+    const calls: string[] = [];
+    const ctApp = createApp({
+      sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), photos: createMemoryPhotoStore(), tcgdex: () => tcgdex, onError: (e) => errors.push(e),
+      cardtraderFetch: (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(String(input));
+        calls.push(url.pathname.replace("/api/v2", ""));
+        if (new Headers(init?.headers).get("Authorization") !== "Bearer jeton-cardtrader-valide-0001") return new Response("{}", { status: 401 });
+        if (url.pathname.endsWith("/info")) return Response.json({ id: 1, name: "Boutique Test", shared_secret: "secret-partagé", user_id: 2 });
+        if (url.pathname.endsWith("/expansions")) return Response.json([{ id: 2082, game_id: 5, code: "daa", name: "Darkness Ablaze" }]);
+        if (url.pathname.endsWith("/blueprints/export")) {
+          return Response.json([{
+            id: 145397, name: "Furret", category_id: 73, expansion_id: 2082, fixed_properties: { collector_number: "136/189" },
+            editable_properties: [{ name: "pokemon_language", possible_values: ["en", "fr"] }], card_market_ids: [483559], tcg_player_id: 219333,
+          }]);
+        }
+        return new Response("{}", { status: 404 });
+      }) as typeof fetch,
+    });
+    const ccall = async (method: string, path: string, body?: unknown) => {
+      const res = await ctApp.request(path, { method, headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: res.status, json: (await res.json()) as any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+    const token = "jeton-cardtrader-valide-0001";
+
+    // En test (#258) : sans accès anticipé, rien ne se connecte.
+    expect((await ccall("GET", "/api/channels/cardtrader/connection")).json).toEqual({ account: null });
+    const refused = await ccall("PUT", "/api/channels/cardtrader/connection", { token });
+    expect([refused.status, refused.json.error.code, refused.json.error.details.feature]).toEqual([403, "BETA_ONLY", "cardtrader"]);
+    expect((await ccall("POST", "/api/channels/cardtrader/coverage")).status).toBe(403);
+    await setBeta(true);
+
+    // Un jeton que CardTrader refuse n'est pas gardé.
+    const wrong = await ccall("PUT", "/api/channels/cardtrader/connection", { token: "jeton-cardtrader-inconnu-0002" });
+    expect([wrong.status, wrong.json.error.code]).toEqual([422, "CARDTRADER_TOKEN_REFUSED"]);
+    expect((await ccall("PUT", "/api/channels/cardtrader/connection", { token: "trop court" })).status).toBe(400);
+    expect(await count("channel_accounts")).toBe(0);
+    expect((await ccall("POST", "/api/channels/cardtrader/coverage")).json.error.code).toBe("CARDTRADER_NOT_CONNECTED");
+
+    // Le bon jeton : le nom du compte s'affiche, le jeton est chiffré en base et ne revient jamais.
+    const connected = await ccall("PUT", "/api/channels/cardtrader/connection", { token: ` ${token}\n` });
+    expect(connected.json.account).toMatchObject({ username: "Boutique Test" });
+    expect(JSON.stringify(connected.json)).not.toContain(token);
+    const [stored] = await sql<{ refreshToken: string; environment: string }[]>`select refresh_token, environment from channel_accounts where channel = 'cardtrader'`;
+    expect(stored!.refreshToken).not.toContain(token);
+    expect(JSON.stringify(await sql`select after from audit_events where action = 'channel_connected'`)).not.toContain(token);
+    // Les canaux eBay ne voient pas ce compte.
+    expect((await ccall("GET", "/api/channels/ebay/connection")).json.account).toBeNull();
+
+    // Une carte en stock, reconnue par son identifiant Cardmarket.
+    await call("POST", "/api/locations", { body: { code: "BOX-01" } });
+    const fouinar = await fouinarReverse();
+    await sql`update card_variants set cardmarket_product_id = 483559 where id = ${fouinar}`;
+    await sql`update catalog_sets set abbreviation = 'DAA' where id = 'swsh3'`;
+    await call("POST", "/api/inventory/receive", { body: { variantId: fouinar, condition: "NM", quantity: 1, locationCode: "BOX-01", unitCostCents: 20 } });
+    expect((await ccall("POST", "/api/channels/cardtrader/coverage")).json).toEqual({ cards: 1, matched: 1, pending: 0, unmatchedCount: 0, unmatched: [] });
+    expect(calls).toEqual(["/info", "/info", "/expansions", "/blueprints/export"]);
+
+    // Compte oublié : plus de jeton, plus de contrôle.
+    expect((await ccall("DELETE", "/api/channels/cardtrader/connection")).json).toEqual({ account: null });
+    expect(await count("channel_accounts")).toBe(0);
+    expect((await ccall("POST", "/api/channels/cardtrader/coverage")).status).toBe(409);
+    expect(errors).toEqual([]);
+  });
+});

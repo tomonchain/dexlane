@@ -175,4 +175,7 @@ export const ERRORS: Record<string, string> = {
   "eBay a refusé la demande : {detail}": "eBay ha rifiutato la richiesta: {detail}",
   "eBay a refusé la demande.": "eBay ha rifiutato la richiesta.",
   "eBay a refusé la demande : {detail} (erreur {codes})": "eBay ha rifiutato la richiesta: {detail} (errore {codes})",
+  "Aucun compte CardTrader n'est connecté : colle son jeton dans Réglages › Canaux de vente.": "Nessun account CardTrader è collegato: incolla il suo token in Impostazioni › Canali di vendita.",
+  "CardTrader refuse ce jeton : copie-le de nouveau depuis ton compte CardTrader.": "CardTrader rifiuta questo token: copialo di nuovo dal tuo account CardTrader.",
+  "CardTrader ne répond pas pour l'instant. Réessaie dans quelques minutes.": "CardTrader non risponde al momento. Riprova tra qualche minuto.",
 };

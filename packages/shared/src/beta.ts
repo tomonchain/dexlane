@@ -35,6 +35,12 @@ export const BETA_FEATURES: BetaFeature[] = [
     description: "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Les prix suggérés partent des cotes de Cardmarket ou de TCGplayer, converties au taux du jour. Les sites eBay hors zone euro : eBay.com, eBay.co.uk, eBay.ca et eBay.com.au.",
     since: "2026-12-04",
   },
+  {
+    id: "cardtrader",
+    name: "CardTrader",
+    description: "Le compte CardTrader du vendeur, connecté par son jeton personnel, et le contrôle des cartes du stock : celles que CardTrader connaît, prêtes à y être vendues. La mise en ligne des annonces suit.",
+    since: "2026-12-05",
+  },
 ];
 
 export const betaFeature = (id: string): BetaFeature | undefined => BETA_FEATURES.find((f) => f.id === id);

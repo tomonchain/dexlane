@@ -6,5 +6,6 @@ export * from "./schedule";
 export * from "./activity";
 export * from "./card";
 export * from "./ebay";
+export * from "./cardtrader";
 export * from "./quota";
 export * from "./review";
