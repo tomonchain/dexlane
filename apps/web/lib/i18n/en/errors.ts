@@ -178,4 +178,13 @@ export const ERRORS: Record<string, string> = {
   "Aucun compte CardTrader n'est connecté : colle son jeton dans Réglages › Canaux de vente.": "No CardTrader account is connected: paste its token in Settings › Sales channels.",
   "CardTrader refuse ce jeton : copie-le de nouveau depuis ton compte CardTrader.": "CardTrader refuses this token: copy it again from your CardTrader account.",
   "CardTrader ne répond pas pour l'instant. Réessaie dans quelques minutes.": "CardTrader is not responding right now. Try again in a few minutes.",
+  "Une commande CardTrader n'a pas pu être lue : elle n'est pas importée. Écris au support pour qu'on la regarde.": "A CardTrader order could not be read: it is not imported. Write to support so we can look at it.",
+  "CardTrader n'a pas retenu le prix ou la quantité demandés : l'annonce a été retirée. Vérifie que ton compte CardTrader vend dans la devise de ton compte.": "CardTrader did not keep the requested price or quantity: the listing was removed. Check that your CardTrader account sells in your account's currency.",
+  "CardTrader ne connaît pas la série de cette carte.": "CardTrader does not know this card's set.",
+  "CardTrader ne propose pas cette carte dans cette langue.": "CardTrader does not offer this card in this language.",
+  "CardTrader n'accepte pas cet état pour cette carte.": "CardTrader does not accept this condition for this card.",
+  "CardTrader ne connaît pas cette carte dans sa série.": "CardTrader does not know this card in its set.",
+  "CardTrader vend les cartes une à une : un lot ne s'y publie pas.": "CardTrader sells cards one by one: a lot cannot be listed there.",
+  "Les cartes gradées ne se publient pas encore sur CardTrader.": "Graded cards cannot be listed on CardTrader yet.",
+  "CardTrader a refusé la demande : {detail}": "CardTrader refused the request: {detail}",
 };

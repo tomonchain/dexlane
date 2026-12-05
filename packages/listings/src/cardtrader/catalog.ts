@@ -104,6 +104,61 @@ const setExpansions = (sql: Db, setIds: string[]) => sql<{ setId: string; expans
    group by s.id, e.id
    order by e.id`;
 
+/** Une fiche gardée, avec ce qu'elle accepte à la vente. */
+export interface CardTraderBlueprintRow {
+  id: number;
+  languages: string[];
+  conditions: string[];
+  reverse: boolean;
+  firstEdition: boolean;
+}
+
+/**
+ * La fiche de chaque carte demandée, parmi celles déjà lues : par identifiant Cardmarket d'abord, puis TCGplayer, où que
+ * soit la fiche ; puis par numéro, seulement dans les extensions données (reconnues sans doute) et si une seule fiche y
+ * porte ce numéro. Une carte sans fiche n'est pas renvoyée.
+ */
+function findBlueprints(
+  sql: Db, cards: { key: string; cardmarketId: number | null; tcgplayerId: number | null; number: string; expansions: number[] }[],
+): Promise<(CardTraderBlueprintRow & { key: string })[]> {
+  if (cards.length === 0) return Promise.resolve([]);
+  return sql<(CardTraderBlueprintRow & { key: string })[]>`
+    select q.key, b.id, b.languages, b.conditions, b.reverse, b.first_edition
+      from jsonb_to_recordset(${sql.json(cards.map((c) => ({
+        key: c.key, cardmarket_id: c.cardmarketId, tcgplayer_id: c.tcgplayerId, number: c.number, expansions: c.expansions,
+      })))}) as q(key text, cardmarket_id int, tcgplayer_id int, number text, expansions int[])
+      join lateral (
+        select coalesce(
+          (select min(b.id) from cardtrader_blueprints b where q.cardmarket_id is not null and b.cardmarket_ids @> array[q.cardmarket_id]),
+          (select min(b.id) from cardtrader_blueprints b where q.tcgplayer_id is not null and b.tcgplayer_id = q.tcgplayer_id),
+          (select case when count(*) = 1 then min(b.id) end from cardtrader_blueprints b
+            where b.expansion_id = any(q.expansions) and b.number_normalized = q.number)
+        ) as id
+      ) m on m.id is not null
+      join cardtrader_blueprints b on b.id = m.id`;
+}
+
+/**
+ * La fiche CardTrader d'une carte, au moment de la vendre : lit d'abord les fiches des extensions de sa série si elles
+ * manquent ou datent. Sans fiche : la raison (série absente de CardTrader, ou carte introuvable dans la série).
+ */
+export async function cardTraderBlueprintOf(
+  sql: Db, client: CardTraderClient,
+  card: { setId: string; numberNormalized: string; cardmarketId: number | null; tcgplayerId: number | null },
+): Promise<{ blueprint: CardTraderBlueprintRow } | { blueprint: null; reason: "NO_EXPANSION" | "NO_BLUEPRINT" }> {
+  await syncCardTraderExpansions(sql, client);
+  let expansions = await setExpansions(sql, [card.setId]);
+  const stale = expansions.filter((e) => e.stale);
+  for (const e of stale) await syncCardTraderBlueprints(sql, client, e.expansionId);
+  if (stale.length > 0) expansions = await setExpansions(sql, [card.setId]);
+  const [found] = await findBlueprints(sql, [{
+    key: "card", cardmarketId: card.cardmarketId, tcgplayerId: card.tcgplayerId, number: card.numberNormalized,
+    expansions: expansions.filter((e) => e.trusted).map((e) => e.expansionId),
+  }]);
+  if (found) return { blueprint: { id: found.id, languages: found.languages, conditions: found.conditions, reverse: found.reverse, firstEdition: found.firstEdition } };
+  return { blueprint: null, reason: expansions.length > 0 ? "NO_BLUEPRINT" : "NO_EXPANSION" };
+}
+
 /** Pourquoi une carte n'a pas de fiche : extension inconnue de CardTrader, carte absente de l'extension, ou langue que la fiche n'accepte pas. */
 export type CardTraderMismatch = "NO_EXPANSION" | "NO_BLUEPRINT" | "LANGUAGE";
 
@@ -148,25 +203,12 @@ export async function cardTraderCoverage(sql: Db, client: CardTraderClient, opts
   if (now.length > 0) expansions = await setExpansions(sql, setIds);
   const pendingSets = new Set(expansions.filter((e) => e.stale).map((e) => e.setId));
 
-  // Par identifiant d'abord, où que soit la fiche ; puis par numéro, seulement dans une extension reconnue sans doute
-  // et si une seule fiche y porte ce numéro.
   const trusted = expansions.filter((e) => e.trusted && !e.stale);
-  const found = await sql<{ variantId: string; languages: string[] }[]>`
-    select q.variant_id, b.languages
-      from jsonb_to_recordset(${sql.json(cards.map((c) => ({
-        variant_id: c.variantId, cardmarket_id: c.cardmarketId, tcgplayer_id: c.tcgplayerId, number: c.numberNormalized,
-        expansions: trusted.filter((e) => e.setId === c.setId).map((e) => e.expansionId),
-      })))}) as q(variant_id uuid, cardmarket_id int, tcgplayer_id int, number text, expansions int[])
-      join lateral (
-        select coalesce(
-          (select min(b.id) from cardtrader_blueprints b where q.cardmarket_id is not null and b.cardmarket_ids @> array[q.cardmarket_id]),
-          (select min(b.id) from cardtrader_blueprints b where q.tcgplayer_id is not null and b.tcgplayer_id = q.tcgplayer_id),
-          (select case when count(*) = 1 then min(b.id) end from cardtrader_blueprints b
-            where b.expansion_id = any(q.expansions) and b.number_normalized = q.number)
-        ) as id
-      ) m on m.id is not null
-      join cardtrader_blueprints b on b.id = m.id`;
-  const blueprintOf = new Map(found.map((f) => [f.variantId, f.languages.map((l) => l.toLowerCase())]));
+  const found = await findBlueprints(sql, cards.map((c) => ({
+    key: c.variantId, cardmarketId: c.cardmarketId, tcgplayerId: c.tcgplayerId, number: c.numberNormalized,
+    expansions: trusted.filter((e) => e.setId === c.setId).map((e) => e.expansionId),
+  })));
+  const blueprintOf = new Map(found.map((f) => [f.key, f.languages.map((l) => l.toLowerCase())]));
   const withExpansion = new Set(expansions.map((e) => e.setId));
 
   let matched = 0;

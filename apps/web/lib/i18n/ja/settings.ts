@@ -418,7 +418,6 @@ export const SETTINGS: Record<string, string> = {
   "Colle le jeton d'accès de ton compte CardTrader : il est vérifié auprès de CardTrader, puis gardé chiffré. Il ne s'affiche plus ensuite.": "CardTrader アカウントのアクセストークンを貼り付けてください。CardTrader で確認したうえで、暗号化して保存します。以後は表示されません。",
   "Jeton CardTrader": "CardTrader トークン",
   "Connecter le compte": "アカウントを接続",
-  "La mise en ligne sur CardTrader n'est pas encore ouverte : pour le moment, rien n'est envoyé à CardTrader. Tu peux déjà vérifier que CardTrader connaît les cartes de ton stock.": "CardTrader への出品はまだ開始していません。現時点では CardTrader には何も送信されません。在庫のカードが CardTrader に登録されているかは、すでに確認できます。",
   "Aucune carte en stock à vérifier.": "確認する在庫のカードがありません。",
   "Fiche CardTrader trouvée pour {matched} des {cards} cartes différentes du stock.": "在庫の {cards} 種類のカードのうち {matched} 種類が CardTrader で見つかりました。",
   "Le contrôle n'est pas terminé : relance-le pour lire les séries restantes.": "確認はまだ完了していません。もう一度実行して残りのセットを読み込んでください。",
@@ -432,7 +431,8 @@ export const SETTINGS: Record<string, string> = {
   "série absente de CardTrader": "CardTrader にないセット",
   "carte introuvable dans sa série": "セット内にカードが見つかりません",
   "langue non proposée pour cette carte": "このカードでは選べない言語",
-  "Avec l'accès anticipé, colle-le dans « Compte CardTrader », sur cette page : il est vérifié, puis gardé chiffré. La mise en ligne sur CardTrader suivra.": "先行アクセスがあれば、このページの「CardTrader アカウント」に貼り付けてください。確認したうえで、暗号化して保存します。CardTrader への出品はその後に対応します。",
   "CardTrader": "CardTrader",
-  "Le compte CardTrader du vendeur, connecté par son jeton personnel, et le contrôle des cartes du stock : celles que CardTrader connaît, prêtes à y être vendues. La mise en ligne des annonces suit.": "出品者の CardTrader アカウントを個人トークンで接続し、在庫のカードを確認します。CardTrader に登録されていて、そこで販売できるカードがわかります。出品機能はこの後に続きます。",
+  "Passe le canal en « Réel » pour publier tes cartes sur CardTrader : prix et quantités suivent ton stock, et les commandes payées arrivent dans Ventes. L'import des commandes est en rodage : vérifie ta première vente CardTrader. Les lots et les cartes gradées n'y vont pas encore.": "チャネルを「本番」に切り替えると、カードを CardTrader に出品できます。価格と数量は在庫に連動し、支払い済みの注文は「販売」に届きます。注文の取り込みはまだ調整中です。CardTrader での最初の販売を確認してください。ロットと鑑定済みカードにはまだ対応していません。",
+  "Avec l'accès anticipé, colle-le dans « Compte CardTrader », sur cette page : il est vérifié, puis gardé chiffré. Le mode réel s'ouvre alors.": "先行アクセスがあれば、このページの「CardTrader アカウント」に貼り付けてください。確認したうえで、暗号化して保存します。その後、本番モードが使えるようになります。",
+  "CardTrader en réel : le compte du vendeur connecté par son jeton personnel, ses cartes publiées sur CardTrader avec un prix et une quantité qui suivent le stock, ses commandes importées dans Ventes. Les lots et les cartes gradées n'y vont pas encore.": "CardTrader の本番連携：出品者のアカウントを個人トークンで接続し、在庫に連動する価格と数量でカードを CardTrader に出品し、注文を「販売」に取り込みます。ロットと鑑定済みカードにはまだ対応していません。",
 };

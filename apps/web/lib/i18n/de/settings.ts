@@ -418,7 +418,6 @@ export const SETTINGS: Record<string, string> = {
   "Colle le jeton d'accès de ton compte CardTrader : il est vérifié auprès de CardTrader, puis gardé chiffré. Il ne s'affiche plus ensuite.": "Füge das Zugriffstoken deines CardTrader-Kontos ein: Es wird bei CardTrader geprüft und dann verschlüsselt gespeichert. Danach wird es nicht mehr angezeigt.",
   "Jeton CardTrader": "CardTrader-Token",
   "Connecter le compte": "Konto verbinden",
-  "La mise en ligne sur CardTrader n'est pas encore ouverte : pour le moment, rien n'est envoyé à CardTrader. Tu peux déjà vérifier que CardTrader connaît les cartes de ton stock.": "Das Einstellen auf CardTrader ist noch nicht freigeschaltet: Im Moment wird nichts an CardTrader gesendet. Du kannst schon prüfen, ob CardTrader die Karten in deinem Bestand kennt.",
   "Aucune carte en stock à vérifier.": "Keine Karte im Bestand zu prüfen.",
   "Fiche CardTrader trouvée pour {matched} des {cards} cartes différentes du stock.": "Auf CardTrader gefunden: {matched} von {cards} verschiedenen Karten im Bestand.",
   "Le contrôle n'est pas terminé : relance-le pour lire les séries restantes.": "Die Prüfung ist nicht abgeschlossen: Starte sie erneut, um die übrigen Sets zu lesen.",
@@ -432,7 +431,8 @@ export const SETTINGS: Record<string, string> = {
   "série absente de CardTrader": "Set fehlt bei CardTrader",
   "carte introuvable dans sa série": "Karte in ihrem Set nicht gefunden",
   "langue non proposée pour cette carte": "Sprache für diese Karte nicht angeboten",
-  "Avec l'accès anticipé, colle-le dans « Compte CardTrader », sur cette page : il est vérifié, puis gardé chiffré. La mise en ligne sur CardTrader suivra.": "Mit dem Vorabzugang fügst du es auf dieser Seite unter „CardTrader-Konto“ ein: Es wird geprüft und dann verschlüsselt gespeichert. Das Einstellen auf CardTrader folgt.",
   "CardTrader": "CardTrader",
-  "Le compte CardTrader du vendeur, connecté par son jeton personnel, et le contrôle des cartes du stock : celles que CardTrader connaît, prêtes à y être vendues. La mise en ligne des annonces suit.": "Das CardTrader-Konto des Verkäufers, verbunden über sein persönliches Token, und die Prüfung der Karten im Bestand: die Karten, die CardTrader kennt und die dort verkauft werden können. Das Einstellen der Angebote folgt.",
+  "Passe le canal en « Réel » pour publier tes cartes sur CardTrader : prix et quantités suivent ton stock, et les commandes payées arrivent dans Ventes. L'import des commandes est en rodage : vérifie ta première vente CardTrader. Les lots et les cartes gradées n'y vont pas encore.": "Stelle den Kanal auf „Live“, um deine Karten auf CardTrader einzustellen: Preise und Mengen folgen deinem Bestand, und bezahlte Bestellungen kommen unter Verkäufe an. Der Import der Bestellungen wird noch erprobt: Prüfe deinen ersten CardTrader-Verkauf. Lots und gegradete Karten gehen dort noch nicht.",
+  "Avec l'accès anticipé, colle-le dans « Compte CardTrader », sur cette page : il est vérifié, puis gardé chiffré. Le mode réel s'ouvre alors.": "Mit dem Vorabzugang fügst du es auf dieser Seite unter „CardTrader-Konto“ ein: Es wird geprüft und dann verschlüsselt gespeichert. Danach ist der Live-Modus verfügbar.",
+  "CardTrader en réel : le compte du vendeur connecté par son jeton personnel, ses cartes publiées sur CardTrader avec un prix et une quantité qui suivent le stock, ses commandes importées dans Ventes. Les lots et les cartes gradées n'y vont pas encore.": "CardTrader live: das Konto des Verkäufers, verbunden über sein persönliches Token, seine Karten auf CardTrader eingestellt, mit Preis und Menge, die dem Bestand folgen, und seine Bestellungen unter Verkäufe importiert. Lots und gegradete Karten gehen dort noch nicht.",
 };

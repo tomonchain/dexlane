@@ -21,7 +21,7 @@ import {
 import {
   MAX_IMAGE_BYTES, RecognitionError, assertSupportedImage, identifyCard, type CardImage, type CardRecognizer, type ImageMediaType, addItem, createBatch, findItem, getBatch, listBatches, listItems, receiveBatch, receiveReady, setItemBack, updateBatch, updateItem,
 } from "@dexlane/scan";
-import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, DomainError, cardLanguageOf, currencyOf, defaultPriceSource, interfaceLocale } from "@dexlane/shared";
+import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, DomainError, betaFeature, cardLanguageOf, currencyOf, defaultPriceSource, interfaceLocale } from "@dexlane/shared";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { categoryAvailable, emailLocale, openEditionCategories, registerTemplates, setEmailPreferences } from "@dexlane/email";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -35,7 +35,7 @@ import { describeUserAgent, enqueueQuotaEmail, registerEmailRoutes } from "./ema
 import { exportAccount } from "./erasure";
 import { evaluateAfterChange, registerInsightsRoutes } from "./insights";
 import { registerEbayDeletionRoutes } from "./ebay-deletion";
-import { registerCardTraderRoutes } from "./cardtrader";
+import { CARDTRADER_FEATURE, cardTraderClient, registerCardTraderRoutes } from "./cardtrader";
 import { registerHealthRoutes } from "./health";
 import { getInstanceSettings, registerInstanceRoutes } from "./instance";
 import { refreshSecrets, registerSecretRoutes, secretsVersion, useInstallationToken } from "./secrets";
@@ -51,7 +51,7 @@ import { HttpError, errorBody, idempotent, parse, parseJsonBody, secretEquals, s
 import {
   cancelPublications, getPublicationCalendar, getPublicationDay, reschedulePublication, endListing, getActivity, getCardDetail, getListingSettings, getSchedule, getStockDetail, listChannels, listStock, stockFacets, planPublications, publishNow, queuePublications, runDuePublications, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder,
   syncChannels, syncPrices, syncQuantities, stockSuggestions, hasFeature, requireFeature, useEntitlements, type EntitlementsSource, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
-  EBAY_MARKETPLACES, EBAY_MARKETPLACE_IDS, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbaySettings, missingEbaySettings, sendReviewRequest,
+  EBAY_MARKETPLACES, EBAY_MARKETPLACE_IDS, cardTraderAdapter, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbaySettings, missingEbaySettings, sendReviewRequest,
   saveEbaySettings, ebayAppKeysFromEnv, ebayPublicKeys, type EbayClient, EbayBrowse, browseConfigFromEnv, type EbayMarketplaceId,
 } from "@dexlane/listings";
 import type { Env } from "./env";
@@ -175,6 +175,7 @@ export function createApp(deps: AppDeps) {
   let carriers: TrackingAdapters = {};
   // Clés publiques d'eBay pour vérifier ses notifications de suppression de compte (#120, #154).
   let ebayDeletionKeys: ((kid: string) => Promise<string>) | null = null;
+  const cardtrader = cardTraderClient(sql, deps.cardtraderFetch);
   let builtFor = -1;
   const buildFromEnv = () => {
     if (builtFor === secretsVersion()) return;
@@ -190,7 +191,11 @@ export function createApp(deps: AppDeps) {
           update channel_accounts set broken_at = coalesce(broken_at, now()), broken_cause = coalesce(broken_cause, ${cause}) where channel = 'ebay'`);
       };
     }
-    live = deps.channels ?? (ebay ? { ebay: ebayAdapter(sql, ebay) } : {});
+    // CardTrader (#258) : chaque vendeur y vient avec son jeton, sans clé d'application ; en test, avec l'accès anticipé.
+    live = deps.channels ?? {
+      ...(ebay ? { ebay: ebayAdapter(sql, ebay) } : {}),
+      cardtrader: cardTraderAdapter(sql, cardtrader, { enabled: async () => !betaFeature(CARDTRADER_FEATURE) || hasBetaAccess(sql) }),
+    };
     const browseConfig = browseConfigFromEnv(process.env);
     dealSource = deps.dealSource !== undefined ? deps.dealSource
       : browseConfig ? (marketplaceId: EbayMarketplaceId, categoryId: string) => new EbayBrowse(browseConfig, marketplaceId, categoryId) : null;
@@ -1147,7 +1152,13 @@ export function createApp(deps: AppDeps) {
   /** Commandes des canaux réels, puis quantités annoncées. */
   app.post("/api/channels/sync", async (c) => c.json(await syncChannels(sql, live, c.var.actor, deps.onError ?? console.error)));
 
-  registerCardTraderRoutes(app, { sql, fetcher: deps.cardtraderFetch });
+  registerCardTraderRoutes(app, {
+    sql, client: cardtrader, fetcher: deps.cardtraderFetch,
+    onDisconnect: async (actor) => {
+      const channel = (await listChannels(sql, live)).find((ch) => ch.id === "cardtrader");
+      if (channel?.mode === "LIVE") await setChannelMode(sql, live, "cardtrader", "OFF", actor);
+    },
+  });
 
   // ───────────────────────── eBay : compte et réglages ─────────────────────────
 

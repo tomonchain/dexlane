@@ -178,4 +178,13 @@ export const ERRORS: Record<string, string> = {
   "Aucun compte CardTrader n'est connecté : colle son jeton dans Réglages › Canaux de vente.": "Nessun account CardTrader è collegato: incolla il suo token in Impostazioni › Canali di vendita.",
   "CardTrader refuse ce jeton : copie-le de nouveau depuis ton compte CardTrader.": "CardTrader rifiuta questo token: copialo di nuovo dal tuo account CardTrader.",
   "CardTrader ne répond pas pour l'instant. Réessaie dans quelques minutes.": "CardTrader non risponde al momento. Riprova tra qualche minuto.",
+  "Une commande CardTrader n'a pas pu être lue : elle n'est pas importée. Écris au support pour qu'on la regarde.": "Non è stato possibile leggere un ordine CardTrader: non viene importato. Scrivi al supporto perché lo controlliamo.",
+  "CardTrader n'a pas retenu le prix ou la quantité demandés : l'annonce a été retirée. Vérifie que ton compte CardTrader vend dans la devise de ton compte.": "CardTrader non ha mantenuto il prezzo o la quantità richiesti: l'inserzione è stata rimossa. Verifica che il tuo account CardTrader venda nella valuta del tuo account.",
+  "CardTrader ne connaît pas la série de cette carte.": "CardTrader non conosce il set di questa carta.",
+  "CardTrader ne propose pas cette carte dans cette langue.": "CardTrader non offre questa carta in questa lingua.",
+  "CardTrader n'accepte pas cet état pour cette carte.": "CardTrader non accetta questa condizione per questa carta.",
+  "CardTrader ne connaît pas cette carte dans sa série.": "CardTrader non conosce questa carta nel suo set.",
+  "CardTrader vend les cartes une à une : un lot ne s'y publie pas.": "CardTrader vende le carte una a una: un lotto non può essere pubblicato lì.",
+  "Les cartes gradées ne se publient pas encore sur CardTrader.": "Le carte gradate non si possono ancora pubblicare su CardTrader.",
+  "CardTrader a refusé la demande : {detail}": "CardTrader ha rifiutato la richiesta: {detail}",
 };

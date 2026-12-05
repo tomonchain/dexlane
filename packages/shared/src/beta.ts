@@ -38,7 +38,7 @@ export const BETA_FEATURES: BetaFeature[] = [
   {
     id: "cardtrader",
     name: "CardTrader",
-    description: "Le compte CardTrader du vendeur, connecté par son jeton personnel, et le contrôle des cartes du stock : celles que CardTrader connaît, prêtes à y être vendues. La mise en ligne des annonces suit.",
+    description: "CardTrader en réel : le compte du vendeur connecté par son jeton personnel, ses cartes publiées sur CardTrader avec un prix et une quantité qui suivent le stock, ses commandes importées dans Ventes. Les lots et les cartes gradées n'y vont pas encore.",
     since: "2026-12-05",
   },
 ];

@@ -418,7 +418,6 @@ export const SETTINGS: Record<string, string> = {
   "Colle le jeton d'accès de ton compte CardTrader : il est vérifié auprès de CardTrader, puis gardé chiffré. Il ne s'affiche plus ensuite.": "Cole o token de acesso da sua conta do CardTrader: ele é verificado junto ao CardTrader e depois guardado criptografado. Depois disso, não é mais exibido.",
   "Jeton CardTrader": "Token do CardTrader",
   "Connecter le compte": "Conectar a conta",
-  "La mise en ligne sur CardTrader n'est pas encore ouverte : pour le moment, rien n'est envoyé à CardTrader. Tu peux déjà vérifier que CardTrader connaît les cartes de ton stock.": "A publicação no CardTrader ainda não está aberta: por enquanto, nada é enviado ao CardTrader. Você já pode verificar se o CardTrader conhece as cartas do seu estoque.",
   "Aucune carte en stock à vérifier.": "Nenhuma carta em estoque para verificar.",
   "Fiche CardTrader trouvée pour {matched} des {cards} cartes différentes du stock.": "Encontradas no CardTrader: {matched} das {cards} cartas diferentes do estoque.",
   "Le contrôle n'est pas terminé : relance-le pour lire les séries restantes.": "A verificação não terminou: execute-a de novo para ler as coleções restantes.",
@@ -432,7 +431,8 @@ export const SETTINGS: Record<string, string> = {
   "série absente de CardTrader": "coleção ausente do CardTrader",
   "carte introuvable dans sa série": "carta não encontrada na coleção",
   "langue non proposée pour cette carte": "idioma não oferecido para esta carta",
-  "Avec l'accès anticipé, colle-le dans « Compte CardTrader », sur cette page : il est vérifié, puis gardé chiffré. La mise en ligne sur CardTrader suivra.": "Com o acesso antecipado, cole-o em “Conta do CardTrader”, nesta página: ele é verificado e depois guardado criptografado. A publicação no CardTrader virá em seguida.",
   "CardTrader": "CardTrader",
-  "Le compte CardTrader du vendeur, connecté par son jeton personnel, et le contrôle des cartes du stock : celles que CardTrader connaît, prêtes à y être vendues. La mise en ligne des annonces suit.": "A conta do CardTrader do vendedor, conectada pelo seu token pessoal, e a verificação das cartas do estoque: as que o CardTrader conhece, prontas para serem vendidas lá. A publicação dos anúncios vem em seguida.",
+  "Passe le canal en « Réel » pour publier tes cartes sur CardTrader : prix et quantités suivent ton stock, et les commandes payées arrivent dans Ventes. L'import des commandes est en rodage : vérifie ta première vente CardTrader. Les lots et les cartes gradées n'y vont pas encore.": "Passe o canal para “Real” para publicar suas cartas no CardTrader: preços e quantidades acompanham seu estoque, e os pedidos pagos chegam em Vendas. A importação de pedidos ainda está em fase de ajuste: confira sua primeira venda no CardTrader. Lotes e cartas graduadas ainda não vão para lá.",
+  "Avec l'accès anticipé, colle-le dans « Compte CardTrader », sur cette page : il est vérifié, puis gardé chiffré. Le mode réel s'ouvre alors.": "Com o acesso antecipado, cole-o em “Conta do CardTrader”, nesta página: ele é verificado e depois guardado criptografado. O modo real fica então disponível.",
+  "CardTrader en réel : le compte du vendeur connecté par son jeton personnel, ses cartes publiées sur CardTrader avec un prix et une quantité qui suivent le stock, ses commandes importées dans Ventes. Les lots et les cartes gradées n'y vont pas encore.": "CardTrader no modo real: a conta do vendedor conectada pelo seu token pessoal, suas cartas publicadas no CardTrader com preço e quantidade que acompanham o estoque, e seus pedidos importados em Vendas. Lotes e cartas graduadas ainda não vão para lá.",
 };

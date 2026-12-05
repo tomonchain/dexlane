@@ -37,6 +37,8 @@ const TEXTS: Record<string, (d: Details) => string> = {
   CANNOT_REMOVE_OWNER: () => t("Le propriétaire ne peut pas se retirer de son compte."),
   CARD_NOT_FOUND: () => t("Cette carte n'existe pas dans le catalogue."),
   CARDTRADER_NOT_CONNECTED: () => t("Aucun compte CardTrader n'est connecté : colle son jeton dans Réglages › Canaux de vente."),
+  CARDTRADER_ORDER_UNREADABLE: () => t("Une commande CardTrader n'a pas pu être lue : elle n'est pas importée. Écris au support pour qu'on la regarde."),
+  CARDTRADER_PRICE_MISMATCH: () => t("CardTrader n'a pas retenu le prix ou la quantité demandés : l'annonce a été retirée. Vérifie que ton compte CardTrader vend dans la devise de ton compte."),
   CARDTRADER_TOKEN_REFUSED: () => t("CardTrader refuse ce jeton : copie-le de nouveau depuis ton compte CardTrader."),
   CARDTRADER_UNAVAILABLE: () => t("CardTrader ne répond pas pour l'instant. Réessaie dans quelques minutes."),
   CATALOG_CARD_NOT_FOUND: () => t("Cette carte n'existe pas dans cette langue."),
@@ -176,6 +178,18 @@ const TEXTS: Record<string, (d: Details) => string> = {
   ALREADY_MEMBER: (d) => (d.reason === "SELF" ? t("Tu fais déjà partie de ce compte.") : t("Cette personne fait déjà partie de l'équipe.")),
   CURRENCY_MISMATCH: (d) => t("Ce site eBay vend en {expected}, les prix du compte sont en {currency}.", { expected: text(d.expected) ?? "?", currency: text(d.currency) ?? "?" }),
   EBAY_MISSING_ASPECTS: (d) => t("eBay exige des caractéristiques que Dexlane ne sait pas remplir : {aspects}.", { aspects: Array.isArray(d.aspects) ? d.aspects.join(", ") : "?" }),
+  CARDTRADER_NO_BLUEPRINT: (d) => {
+    switch (d.reason) {
+      case "NO_EXPANSION": return t("CardTrader ne connaît pas la série de cette carte.");
+      case "LANGUAGE": return t("CardTrader ne propose pas cette carte dans cette langue.");
+      case "CONDITION": return t("CardTrader n'accepte pas cet état pour cette carte.");
+      default: return t("CardTrader ne connaît pas cette carte dans sa série.");
+    }
+  },
+  CARDTRADER_NOT_SUPPORTED: (d) => (d.reason === "LOT"
+    ? t("CardTrader vend les cartes une à une : un lot ne s'y publie pas.")
+    : t("Les cartes gradées ne se publient pas encore sur CardTrader.")),
+  CARDTRADER_REJECTED: (d) => t("CardTrader a refusé la demande : {detail}", { detail: text(d.detail) ?? "?" }),
   EBAY_NOT_CONNECTED: (d) => (d.connectionLost
     ? t("L'autorisation du compte eBay a expiré ou a été retirée : reconnecte le compte.")
     : t("Aucun compte eBay n'est connecté : connecte-le dans Réglages › Canaux de vente.")),
