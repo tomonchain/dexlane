@@ -98,6 +98,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
   États-Unis, USt-IdNr. en Allemagne…) ; le SIRET et l'article 293 B ne se montrent plus qu'aux comptes français. Hors
   de France, les frais de départ ne se décrivent plus comme ceux d'eBay.fr pour un particulier, et la page Catalogue ne
   parle plus du « catalogue français » (#227).
+- Un lot de scan créé sans nom porte sa date dans la langue de la personne qui le crée, écrite à la manière du pays du
+  compte : « Batch of Dec 4, 2026, 4:02 PM » pour un compte américain en anglais (#248).
 - Langues de l'interface : le dictionnaire d'une langue ne se télécharge que pour qui lit cette langue (plus rien en
   français), et l'accord en nombre suit les règles de chaque langue. Avant toute connexion, la langue est la première
   du navigateur que l'interface parle. Ajouter une langue se résume à un dictionnaire, que la vérification contrôle

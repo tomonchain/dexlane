@@ -754,7 +754,7 @@ export function createApp(deps: AppDeps) {
 
   app.post("/api/scan-batches", async (c) => {
     const { locationCode, ...body } = await parseJsonBody(c, s.createBatchBody);
-    return c.json(await createBatch(sql, { ...body, location: { code: locationCode } }), 201);
+    return c.json(await createBatch(sql, { ...body, location: { code: locationCode }, locale: c.var.user?.locale ?? null }), 201);
   });
 
   app.get("/api/scan-batches/:id", async (c) => {
