@@ -257,7 +257,8 @@ export const ebayDefaultsBody = z.strictObject({
   postalCode: z.string().trim().max(20).default(""),
   city: z.string().trim().max(80).default(""),
 });
-export const simulateOrderBody = z.strictObject({ qty: z.number().int().min(1).max(100).default(1) });
+/** `country` : le pays de livraison de l'acheteur fictif, deux lettres (« DE ») ; sans lui, une vente sans pays connu. */
+export const simulateOrderBody = z.strictObject({ qty: z.number().int().min(1).max(100).default(1), country: z.string().regex(/^[A-Z]{2}$/).optional() });
 
 export const alertSettingsBody = z.strictObject({
   windowDays: z.number().int(), percent: z.number(), minChangeCents: z.number().int(),

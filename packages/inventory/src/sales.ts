@@ -234,6 +234,8 @@ export interface OrderDetail extends OrderSummary {
   note: string | null;
   /** Lignes de l'adresse de livraison, si la commande en porte une. */
   addressLines: string[];
+  /** Pays de livraison (code ISO à deux lettres), quand le canal le donne : la langue du bon de livraison et du reçu (#227). */
+  country: string | null;
   /** Dernière impression du bon de livraison et du reçu. */
   slipPrintedAt: Date | null;
   /** Remboursement complet de la vente (elle ne compte plus). */
@@ -290,8 +292,8 @@ export async function getOrderDetail(sql: Db, orderId: string): Promise<OrderDet
   const summary = items[0];
   if (!summary) throw new DomainError("ORDER_NOT_FOUND", "order not found");
 
-  const [extra] = await sql<{ note: string | null; addressLines: string[]; slipPrintedAt: Date | null; feesSyncedAt: Date | null; refundedAt: Date | null }[]>`
-    select note, slip_printed_at, fees_synced_at, refunded_at,
+  const [extra] = await sql<{ note: string | null; addressLines: string[]; country: string | null; slipPrintedAt: Date | null; feesSyncedAt: Date | null; refundedAt: Date | null }[]>`
+    select note, slip_printed_at, fees_synced_at, refunded_at, upper(nullif(shipping_address->>'country', '')) as country,
            coalesce((select jsonb_agg(line) from jsonb_array_elements_text(
              case when jsonb_typeof(shipping_address->'lines') = 'array' then shipping_address->'lines' else '[]'::jsonb end) line), '[]'::jsonb) as address_lines
       from orders where id = ${orderId}`;
@@ -334,6 +336,7 @@ export async function getOrderDetail(sql: Db, orderId: string): Promise<OrderDet
     ...summary,
     note: extra?.note ?? null,
     addressLines: extra?.addressLines ?? [],
+    country: extra?.country ?? null,
     slipPrintedAt: extra?.slipPrintedAt ?? null,
     refundedAt: extra?.refundedAt ?? null,
     lines,

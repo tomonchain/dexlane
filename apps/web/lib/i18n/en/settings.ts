@@ -71,7 +71,6 @@ export const SETTINGS: Record<string, string> = {
   "Une ligne par élément : rue, code postal et ville, pays.": "One line per item: street, postcode and city, country.",
   "Mention du reçu": "Receipt notice",
   "SIRET, régime de TVA… Imprimée en bas de chaque reçu.": "Company number, VAT status… Printed at the bottom of every receipt.",
-  "SIRET 000 000 000 00000 · TVA non applicable, art. 293 B du CGI": "SIRET 000 000 000 00000 · VAT not applicable, art. 293 B of the CGI",
   "Imprimante": "Printer",
   "Le papier des bons et des reçus ; modifiable aussi au moment d'imprimer.": "Paper for slips and receipts; can also be changed when printing.",
   "Papier": "Paper",

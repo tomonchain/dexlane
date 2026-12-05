@@ -1232,8 +1232,8 @@ export function createApp(deps: AppDeps) {
 
   /** Simulation : un acheteur fictif commande sur l'annonce ; la commande suit le circuit normal. */
   app.post("/api/listings/:id/simulate-order", async (c) => {
-    const { qty } = await parseJsonBody(c, s.simulateOrderBody);
-    const { orderId, oversold } = await simulateOrder(sql, live, { listingId: parse(s.listingId, c.req.param("id")), qty, actor: c.var.actor });
+    const { qty, country } = await parseJsonBody(c, s.simulateOrderBody);
+    const { orderId, oversold } = await simulateOrder(sql, live, { listingId: parse(s.listingId, c.req.param("id")), qty, country, actor: c.var.actor });
     return c.json({ ...(await getOrderDetail(sql, orderId)), oversold }, 201);
   });
 

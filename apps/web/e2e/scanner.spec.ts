@@ -1419,6 +1419,9 @@ test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-
   await page.reload();
   await expect(page.getByTestId("market-country")).toHaveValue("FR");
   await expect(page.getByTestId("market-currency")).toHaveValue("EUR");
+  // La mention du reçu : l'aide d'un compte français parle de SIRET (#227).
+  await expect(page.locator("main")).toContainText("SIRET, régime de TVA…");
+  await expect(page.getByLabel("Mention du reçu")).toHaveAttribute("placeholder", /^SIRET/);
   await page.getByTestId("market-country").selectOption("US");
   await expect(page.getByTestId("market-currency")).toHaveValue("USD");
   await saveMarket();
@@ -1428,6 +1431,10 @@ test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-
   // Aux États-Unis, les cotes de référence sont celles de TCGplayer, déjà en dollars (#220).
   await expect(page.getByTestId("market-source")).toHaveValue("tcgplayer");
   await expect(page.getByTestId("market-card")).toContainText("Dans la devise du compte : aucune conversion.");
+  // Hors de France, plus aucune mention propre à la France dans l'aide du reçu (#227).
+  await expect(page.locator("main")).toContainText("Numéro d'entreprise, numéro de TVA…");
+  await expect(page.locator("main")).not.toContainText("SIRET");
+  await expect(page.getByLabel("Mention du reçu")).toHaveAttribute("placeholder", "EIN 00-0000000");
 
   // Les frais d'envoi se saisissent en dollars.
   await page.goto("/settings/shipping");
@@ -1933,6 +1940,30 @@ test("préparation des envois : liste de prélèvement, bon de livraison et reç
   expect(run.orders.find((o) => o.id === order.id)!.slipPrintedAt).not.toBeNull();
   // Tout reste réimprimable tant que la commande n'est pas emballée.
   await expect(doc.getByTestId("sheet-slip").filter({ hasText: order.externalId })).toBeVisible();
+
+  // Une commande livrée en Allemagne (eBay simulé) : son bon de livraison et son reçu s'écrivent en allemand, avec
+  // les usages allemands ; la liste de prélèvement, lue par le vendeur, reste en français (#227).
+  await page.request.put("/api/channels/ebay", { data: { mode: "SIMULATION" } });
+  const abroad = (await (await page.request.post("/api/inventory/receive", {
+    data: { variantId: candidates[0]!.variants.find((v) => v.finish === "normal")!.id, condition: "NM", quantity: 1, locationCode: "BOITE-EX", unitCostCents: 5 },
+    headers: { "Idempotency-Key": `e2e-envoi-de-${Date.now()}` },
+  })).json()) as { offer: { id: string } };
+  await page.request.post(`/api/stock/${abroad.offer.id}/photos`, { data: png(CLEAR), headers: { "Content-Type": "image/png" } });
+  const listing = (await (await page.request.post(`/api/listings/offers/${abroad.offer.id}/publish`, { data: { channel: "ebay" } })).json()) as { id: string };
+  const german = (await (await page.request.post(`/api/listings/${listing.id}/simulate-order`, { data: { qty: 1, country: "DE" } })).json()) as { externalId: string; country: string | null };
+  expect(german.country).toBe("DE");
+  await page.reload();
+  const germanSlip = doc.getByTestId("sheet-slip").filter({ hasText: german.externalId });
+  await expect(germanSlip).toContainText("Lieferschein");
+  await expect(germanSlip).toContainText("Empfänger");
+  await expect(germanSlip).not.toContainText("Bon de livraison");
+  await expect(germanSlip).toContainText("Vielen Dank für Ihre Bestellung.");
+  const germanReceipt = doc.getByTestId("sheet-receipt").filter({ hasText: german.externalId });
+  await expect(germanReceipt).toContainText("Quittung");
+  await expect(germanReceipt).toContainText("Gesamt bezahlt");
+  await expect(germanReceipt).toContainText(/\d{1,2}\. [A-Z][a-zä]+ \d{4}/); // la date s'écrit à l'allemande : « 5. Dezember 2026 »
+  await expect(doc.getByTestId("sheet-picking")).toContainText(german.externalId);
+  await expect(doc.getByTestId("sheet-picking")).not.toContainText("Lieferschein");
 });
 
 test("achats : suivre une carte avec un prix cible, ses prix sur Cardmarket et TCGplayer, alertes, et bonnes affaires sur les grosses cartes", async ({ page }) => {

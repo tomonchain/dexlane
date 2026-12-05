@@ -71,7 +71,6 @@ export const SETTINGS: Record<string, string> = {
   "Une ligne par élément : rue, code postal et ville, pays.": "Eine Zeile pro Angabe: Straße, Postleitzahl und Ort, Land.",
   "Mention du reçu": "Hinweis auf der Quittung",
   "SIRET, régime de TVA… Imprimée en bas de chaque reçu.": "SIRET, Umsatzsteuerregelung… Wird unten auf jede Quittung gedruckt.",
-  "SIRET 000 000 000 00000 · TVA non applicable, art. 293 B du CGI": "SIRET 000 000 000 00000 · TVA non applicable, art. 293 B du CGI",
   "Imprimante": "Drucker",
   "Le papier des bons et des reçus ; modifiable aussi au moment d'imprimer.": "Das Papier für Lieferscheine und Belege; auch beim Drucken änderbar.",
   "Papier": "Papier",

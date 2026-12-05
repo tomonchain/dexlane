@@ -54,6 +54,22 @@ export function setCurrentLocale(locale: Locale, intl: string = DEFAULT_INTL[loc
   currentCurrency = account.currency ?? DEFAULT_CURRENCY;
   currentCountry = account.country ?? DEFAULT_COUNTRY;
 }
+/**
+ * Calcule des textes dans une autre langue que celle en cours, puis la rétablit : ceux d'un document destiné à
+ * quelqu'un d'autre (bon de livraison et reçu dans la langue de l'acheteur, #227). `compute` est synchrone et rend des
+ * textes prêts à afficher, pas des composants qui traduiraient plus tard ; le dictionnaire de la langue doit être là
+ * (`loadDictionary`). Côté navigateur seulement : un composant serveur lit la langue de sa requête.
+ */
+export function inLocale<T>(locale: Locale, intl: string | undefined, compute: () => T): T {
+  const before = [current, currentIntl] as const;
+  current = locale;
+  currentIntl = intl ?? DEFAULT_INTL[locale];
+  try {
+    return compute();
+  } finally {
+    [current, currentIntl] = before;
+  }
+}
 /** Langue de la requête en cours, pour les composants serveur ; à appeler dans leur layout. */
 export function setRequestLocale(locale: Locale, intl: string = DEFAULT_INTL[locale], account: AccountFormats = {}) {
   const store = request();

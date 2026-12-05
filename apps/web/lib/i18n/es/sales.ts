@@ -171,6 +171,7 @@ export const SALES: Record<string, string> = {
   "Adresse": "Dirección",
   "Mention du reçu": "Nota del recibo",
   "SIRET, régime de TVA… Imprimée en bas de chaque reçu.": "SIRET, régimen de IVA… Se imprime al pie de cada recibo.",
+  "Numéro d'entreprise, numéro de TVA… Imprimée en bas de chaque reçu.": "Número de empresa, número de IVA… Se imprime al pie de cada recibo.",
   "Rien de nouveau à imprimer.": "Nada nuevo que imprimir.",
 
   // Achats : cartes suivies et bonnes affaires

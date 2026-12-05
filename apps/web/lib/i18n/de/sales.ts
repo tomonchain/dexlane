@@ -171,6 +171,7 @@ export const SALES: Record<string, string> = {
   "Adresse": "Adresse",
   "Mention du reçu": "Hinweis auf der Quittung",
   "SIRET, régime de TVA… Imprimée en bas de chaque reçu.": "SIRET, Umsatzsteuerregelung… Wird unten auf jede Quittung gedruckt.",
+  "Numéro d'entreprise, numéro de TVA… Imprimée en bas de chaque reçu.": "Unternehmensnummer, Steuernummer… Wird unten auf jede Quittung gedruckt.",
   "Rien de nouveau à imprimer.": "Nichts Neues zu drucken.",
 
   // Achats : cartes suivies et bonnes affaires

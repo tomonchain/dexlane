@@ -171,6 +171,7 @@ export const SALES: Record<string, string> = {
   "Adresse": "Endereço",
   "Mention du reçu": "Observação do recibo",
   "SIRET, régime de TVA… Imprimée en bas de chaque reçu.": "CNPJ, regime tributário… Impressa no rodapé de cada recibo.",
+  "Numéro d'entreprise, numéro de TVA… Imprimée en bas de chaque reçu.": "Número da empresa, número fiscal… Impressa no rodapé de cada recibo.",
   "Rien de nouveau à imprimer.": "Nada novo para imprimir.",
 
   // Achats : cartes suivies et bonnes affaires

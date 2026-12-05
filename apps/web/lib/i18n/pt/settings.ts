@@ -71,7 +71,6 @@ export const SETTINGS: Record<string, string> = {
   "Une ligne par élément : rue, code postal et ville, pays.": "Uma linha por item: rua, CEP e cidade, país.",
   "Mention du reçu": "Observação do recibo",
   "SIRET, régime de TVA… Imprimée en bas de chaque reçu.": "CNPJ, regime tributário… Impressa no rodapé de cada recibo.",
-  "SIRET 000 000 000 00000 · TVA non applicable, art. 293 B du CGI": "SIRET 000 000 000 00000 · TVA não aplicável, art. 293 B do CGI",
   "Imprimante": "Impressora",
   "Le papier des bons et des reçus ; modifiable aussi au moment d'imprimer.": "O papel dos comprovantes e dos recibos; também pode ser alterado na hora de imprimir.",
   "Papier": "Papel",

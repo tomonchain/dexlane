@@ -71,7 +71,6 @@ export const SETTINGS: Record<string, string> = {
   "Une ligne par élément : rue, code postal et ville, pays.": "Una riga per elemento: via, CAP e città, paese.",
   "Mention du reçu": "Nota sulla ricevuta",
   "SIRET, régime de TVA… Imprimée en bas de chaque reçu.": "SIRET, regime IVA… Stampata in fondo a ogni ricevuta.",
-  "SIRET 000 000 000 00000 · TVA non applicable, art. 293 B du CGI": "SIRET 000 000 000 00000 · TVA non applicable, art. 293 B du CGI",
   "Imprimante": "Stampante",
   "Le papier des bons et des reçus ; modifiable aussi au moment d'imprimer.": "La carta di bolle e ricevute; modificabile anche al momento della stampa.",
   "Papier": "Carta",

@@ -171,6 +171,7 @@ export const SALES: Record<string, string> = {
   "Adresse": "住所",
   "Mention du reçu": "領収書の記載事項",
   "SIRET, régime de TVA… Imprimée en bas de chaque reçu.": "事業者番号、課税区分など。各領収書の下部に印刷されます。",
+  "Numéro d'entreprise, numéro de TVA… Imprimée en bas de chaque reçu.": "事業者番号、税務番号など。各領収書の下部に印刷されます。",
   "Rien de nouveau à imprimer.": "印刷する新しいものはありません。",
 
   // Achats : cartes suivies et bonnes affaires

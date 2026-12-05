@@ -259,7 +259,7 @@ export const CATALOG: Record<string, string> = {
   "Aucune carte ne correspond": "一致するカードはありません",
 
   // Import du catalogue complet
-  "Le scan et la recherche trouvent les cartes des séries importées ; le catalogue français s'importe en entier, peu à peu. Réimporter une série met à jour ses cartes et ajoute les cotations du jour.": "スキャンと検索では、インポート済みセットのカードが見つかります。フランス語カタログは少しずつすべてインポートされます。セットを再インポートすると、カードが更新され、当日の相場が追加されます。",
+  "Le scan et la recherche trouvent les cartes des séries importées ; le catalogue s'importe en entier, peu à peu. Réimporter une série met à jour ses cartes et ajoute les cotations du jour.": "スキャンと検索では、インポート済みセットのカードが見つかります。カタログは少しずつすべてインポートされます。セットを再インポートすると、カードが更新され、当日の相場が追加されます。",
   "Catalogue en {langue} complet": "{langue}カタログは完了しています",
   "Catalogue en {langue} : {imported} séries sur {total}": "{langue}カタログ：{total} セット中 {imported} セット",
   "portugais": "ポルトガル語",
