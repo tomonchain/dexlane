@@ -1569,6 +1569,50 @@ test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-
   await expect(page.getByTestId("sales-basis")).toContainText("TCGplayer");
 });
 
+test("assistant de démarrage : avec l'accès anticipé, il propose le pays de l'appareil et sa devise, les enregistre et reprend à l'étape suivante", async ({ page }) => {
+  const account = async () => (await (await page.request.get("/api/account")).json()) as { accountId: string; country: string; currency: string };
+  const cookie = async (name: string) => (await page.context().cookies()).find((c) => c.name === name)?.value ?? "";
+  const email = `assistant-${Date.now()}@example.com`;
+  await page.goto("/signup");
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel(/^Mot de passe/).fill("un-bon-mot-de-passe-de-vendeur");
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page.getByTestId("signup-sent")).toBeVisible();
+  await page.goto((await lastMail(page, email)).path);
+  await page.waitForURL(/\/welcome$/);
+  const { accountId } = await account();
+
+  // Sans accès anticipé : la boutique seule, ni pays ni devise.
+  await expect(page.getByLabel("Nom de la boutique")).toBeVisible();
+  await expect(page.getByTestId("welcome-market")).toHaveCount(0);
+
+  // Avec, sur un appareil réglé au Royaume-Uni : le pays et la livre sont proposés ; rien n'est enregistré avant « Continuer ».
+  await earlyAccess(page, true, accountId);
+  await page.addInitScript(() => Object.defineProperty(navigator, "languages", { get: () => ["en-GB", "en"] }));
+  await page.reload();
+  await expect(page.getByTestId("welcome-country")).toHaveValue("GB");
+  await expect(page.getByTestId("welcome-currency")).toHaveValue("GBP");
+  expect(await account()).toMatchObject({ country: "FR", currency: "EUR" });
+
+  // Un autre pays propose sa devise ; « Continuer » enregistre la boutique, le pays et la devise, l'appareil les
+  // retient (la page se recharge) et l'assistant reprend à l'étape suivante.
+  await page.getByTestId("welcome-country").selectOption("US");
+  await expect(page.getByTestId("welcome-currency")).toHaveValue("USD");
+  await page.getByLabel("Nom de la boutique").fill("Cards & Co");
+  await page.getByRole("button", { name: "Continuer" }).click();
+  await expect(page.getByRole("heading", { name: "Comment scannes-tu tes cartes ?" })).toBeVisible();
+  expect(await account()).toMatchObject({ country: "US", currency: "USD" });
+  await expect.poll(() => cookie("dexlane-currency")).toBe("USD");
+  await expect.poll(() => cookie("dexlane-country")).toBe("US");
+  expect(((await (await page.request.get("/api/app-settings")).json()) as { seller: { name: string } }).seller.name).toBe("Cards & Co");
+
+  // Revenu à la boutique (rechargement sans étape gardée) : le pays du compte, plus celui de l'appareil une fois l'assistant fini.
+  expect((await page.request.put("/api/app-settings", { data: { onboardingDone: true } })).ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId("welcome-country")).toHaveValue("US");
+  await expect(page.getByTestId("welcome-currency")).toHaveValue("USD");
+});
+
 test("invitation : sans compte, la connexion propose d'en créer un, et la vérification de l'adresse ramène à l'invitation", async ({ page }) => {
   await login(page);
   const email = `equipier-${Date.now()}@example.com`;

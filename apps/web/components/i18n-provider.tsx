@@ -68,12 +68,13 @@ const deviceTimeZone = (): string | undefined => {
  * Accorde l'appareil et le compte. Langue : le compte n'en a pas encore (créé avant #217), il prend celle de
  * l'appareil ; il en a une autre (choisie ailleurs), l'appareil s'y range. Fuseau horaire (#218) : l'utilisateur n'en
  * a pas encore (compte tout juste créé), il prend celui de l'appareil ; l'appareil affiche ensuite les dates dans le
- * fuseau du compte, et les montants dans sa devise (#219). La page se recharge quand l'un d'eux change pour cet appareil.
+ * fuseau du compte, et les montants dans sa devise (#219). La page se recharge quand l'un d'eux change pour cet
+ * appareil : la réponse dit alors `true`.
  */
-export async function syncDevice(): Promise<void> {
+export async function syncDevice(): Promise<boolean> {
   const device = getLocale();
   const synced = await saveLocale({ device, deviceTimezone: deviceTimeZone() });
-  if (!synced) return;
+  if (!synced) return false;
   const locale = synced.locale && synced.locale !== device ? synced.locale : null;
   const zone = synced.timezone && synced.timezone !== timeZone() ? synced.timezone : null;
   const money = synced.currency && synced.currency !== currency() ? synced.currency : null;
@@ -82,7 +83,9 @@ export async function syncDevice(): Promise<void> {
   if (zone) rememberTimeZone(zone);
   if (money) rememberMarket(CURRENCY_COOKIE, money);
   if (place) rememberMarket(COUNTRY_COOKIE, place);
-  if (locale || zone || money || place) window.location.reload();
+  if (!locale && !zone && !money && !place) return false;
+  window.location.reload();
+  return true;
 }
 
 let synced = false;

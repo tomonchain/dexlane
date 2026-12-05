@@ -323,8 +323,8 @@ export const PRICING: Record<string, string> = {
   // Achats : bonnes affaires eBay (en test, #128)
   "Bonnes affaires eBay": "eBayのお買い得情報",
   "Autres devises": "その他の通貨",
-  "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Les prix suggérés partent des cotes de Cardmarket ou de TCGplayer, converties au taux du jour. Les sites eBay hors zone euro : eBay.com, eBay.co.uk, eBay.ca et eBay.com.au.":
-    "アカウントの国と通貨です。価格、仕入れ値、販売額をユーロ以外の通貨で管理できます。提案価格は、CardmarketまたはTCGplayerの相場を当日のレートで換算して算出します。ユーロ圏外のeBayサイトは eBay.com、eBay.co.uk、eBay.ca、eBay.com.au です。",
+  "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Ils se choisissent dans l'assistant de démarrage ou dans Réglages › Boutique et documents, avant le premier prix. Les prix suggérés partent des cotes de Cardmarket ou de TCGplayer, converties au taux du jour. Les sites eBay hors zone euro : eBay.com, eBay.co.uk, eBay.ca et eBay.com.au.":
+    "アカウントの国と通貨です。価格、仕入れ値、販売額をユーロ以外の通貨で管理できます。セットアップ、または「設定 › ショップと書類」で、最初の価格を付ける前に選びます。提案価格は、CardmarketまたはTCGplayerの相場を当日のレートで換算して算出します。ユーロ圏外のeBayサイトは eBay.com、eBay.co.uk、eBay.ca、eBay.com.au です。",
   "Les annonces eBay des cartes suivies, comparées au prix de vente de leur état : une alerte dès qu'une carte est assez sous ce prix.": "ウォッチ中のカードのeBay出品を、その状態の販売価格と比較します。販売価格を十分に下回るカードがあれば、すぐにアラートでお知らせします。",
   "{n} affaire eBay": "eBayのお買い得 {n} 件",
   "{n} affaires eBay": "eBayのお買い得 {n} 件",

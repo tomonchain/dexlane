@@ -323,8 +323,8 @@ export const PRICING: Record<string, string> = {
   // Achats : bonnes affaires eBay (en test, #128)
   "Bonnes affaires eBay": "Boas ofertas no eBay",
   "Autres devises": "Outras moedas",
-  "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Les prix suggérés partent des cotes de Cardmarket ou de TCGplayer, converties au taux du jour. Les sites eBay hors zone euro : eBay.com, eBay.co.uk, eBay.ca et eBay.com.au.":
-    "O país e a moeda da conta: preços, custos e vendas em uma moeda diferente do euro. Os preços sugeridos partem dos preços de mercado do Cardmarket ou do TCGplayer, convertidos pela taxa do dia. Sites do eBay fora da zona do euro: eBay.com, eBay.co.uk, eBay.ca e eBay.com.au.",
+  "Le pays et la devise du compte : prix, coûts et ventes dans une autre monnaie que l'euro. Ils se choisissent dans l'assistant de démarrage ou dans Réglages › Boutique et documents, avant le premier prix. Les prix suggérés partent des cotes de Cardmarket ou de TCGplayer, converties au taux du jour. Les sites eBay hors zone euro : eBay.com, eBay.co.uk, eBay.ca et eBay.com.au.":
+    "O país e a moeda da conta: preços, custos e vendas em uma moeda diferente do euro. Eles são escolhidos no assistente de início ou em Configurações › Loja e documentos, antes do primeiro preço. Os preços sugeridos partem dos preços de mercado do Cardmarket ou do TCGplayer, convertidos pela taxa do dia. Sites do eBay fora da zona do euro: eBay.com, eBay.co.uk, eBay.ca e eBay.com.au.",
   "Les annonces eBay des cartes suivies, comparées au prix de vente de leur état : une alerte dès qu'une carte est assez sous ce prix.": "Os anúncios do eBay das cartas acompanhadas, comparados ao preço de venda do estado delas: um alerta assim que uma carta estiver bem abaixo desse preço.",
   "{n} affaire eBay": "{n} oferta no eBay",
   "{n} affaires eBay": "{n} ofertas no eBay",

@@ -13,11 +13,14 @@ import { moneyInput, parseMoney } from "@/lib/format";
 import { INTAKE, type IntakeMode } from "@/lib/intake";
 import { authMessage } from "@/lib/auth-messages";
 import { defaultCardLanguage } from "@/lib/catalog";
-import { country, t, tn } from "@/lib/i18n";
+import { COUNTRIES, CURRENCIES, currencyOf, isCountry } from "@dexlane/shared";
+import { useBetaFeature } from "@/components/beta";
+import { syncDevice } from "@/components/i18n-provider";
+import { country, intlLocale, t, tn } from "@/lib/i18n";
 import { receiptMentionHelp, shippingLabel } from "@/lib/sales";
 import { sourceName } from "@/lib/pricing";
 import { LANGUAGES } from "@/lib/scan";
-import type { AppSettings, CatalogSet, PricingSettings, ShippingCosts } from "@/lib/types";
+import type { AccountMarket, AppSettings, CatalogSet, PricingSettings, ShippingCosts } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useAccount } from "@/components/plan";
 
@@ -31,6 +34,25 @@ const stepsFor = (opts: { account: boolean; admin: boolean }): StepId[] => [
   ...(opts.account ? (["account"] as const) : []), "shop", "intake", ...(opts.admin ? (["series"] as const) : []), "locations", "pricing",
 ];
 
+
+/**
+ * Un pays ou une devise choisis dans l'assistant (#236) rechargent la page, pour que l'appareil les relise : l'étape où
+ * reprendre est gardée le temps du rechargement.
+ */
+const RESUME_KEY = "dexlane-welcome-resume";
+
+/** Le pays que donne l'appareil dans ses langues (« en-GB » : Royaume-Uni) ; null s'il n'en donne pas. */
+function deviceCountry(): string | null {
+  for (const tag of navigator.languages?.length ? navigator.languages : [navigator.language]) {
+    try {
+      const region = new Intl.Locale(tag).region;
+      if (isCountry(region)) return region;
+    } catch {
+      // Langue illisible : la suivante.
+    }
+  }
+  return null;
+}
 
 function Step({ title, description, children, footer }: { title: string; description: string; children: ReactNode; footer: ReactNode }) {
   return (
@@ -61,8 +83,11 @@ export default function WelcomePage() {
         }
         const [account, current] = await Promise.all([api.account(), api.appSettings()]);
         setSettings(current);
-        setSteps(stepsFor({ account: false, admin: account.role === "admin" }));
-        setStep(0);
+        const list = stepsFor({ account: false, admin: account.role === "admin" });
+        const resume = sessionStorage.getItem(RESUME_KEY);
+        sessionStorage.removeItem(RESUME_KEY);
+        setSteps(list);
+        setStep(Math.max(0, list.indexOf(resume as StepId)));
       })
       .catch((e) => setError(authMessage(e)));
   }, []);
@@ -100,7 +125,7 @@ export default function WelcomePage() {
       {error && <p role="alert" data-slot="alert" data-variant="destructive" className="rounded-md border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive">{error}</p>}
       {step === null && !error && <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Spinner /> {t("Chargement…")}</p>}
       {current === "account" && <AccountStep onDone={async () => { setSettings(await api.appSettings()); next(); }} />}
-      {current === "shop" && <ShopStep initial={settings} onDone={(saved) => { if (saved) setSettings(saved); next(); }} />}
+      {current === "shop" && <ShopStep initial={settings} resumeAt={steps[(step ?? 0) + 1] ?? null} onDone={(saved) => { if (saved) setSettings(saved); next(); }} />}
       {current === "intake" && <IntakeStep initial={settings?.intakeMode ?? null} onDone={(saved) => { setSettings(saved); next(); }} />}
       {current === "series" && <SeriesStep onDone={next} />}
       {current === "locations" && <LocationsStep onDone={next} />}
@@ -178,18 +203,51 @@ function AccountStep({ onDone }: { onDone: () => void }) {
 
 // ───────────────────────── Boutique ─────────────────────────
 
-/** Le nom et les coordonnées imprimés sur les bons de livraison et les reçus. */
-function ShopStep({ initial, onDone }: { initial: AppSettings | null; onDone: (saved: AppSettings | null) => void }) {
+/**
+ * Le nom et les coordonnées imprimés sur les bons de livraison et les reçus. Avec l'accès anticipé (`currencies`, #236),
+ * le propriétaire d'un compte encore sans montant y choisit aussi son pays et sa devise, avant son premier prix : le
+ * pays de l'appareil est proposé au premier passage, avec sa devise.
+ */
+function ShopStep({ initial, resumeAt, onDone }: { initial: AppSettings | null; resumeAt: StepId | null; onDone: (saved: AppSettings | null) => void }) {
   const [seller, setSeller] = useState(initial?.seller ?? { name: "", address: "", legal: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { account } = useAccount();
+  const marketOpen = useBetaFeature("currencies") === true && account?.isOwner === true;
+  const [market, setMarket] = useState<AccountMarket | null>(null);
+  const [place, setPlace] = useState("");
+  const [money, setMoney] = useState("");
+  const firstRun = !initial?.onboardingDone;
+  useEffect(() => {
+    if (!marketOpen) return;
+    void api.market().then((m) => {
+      if (m.currencyLocked) return; // des montants existent déjà : le pays se règle dans Réglages
+      const proposed = firstRun ? deviceCountry() : null;
+      setMarket(m);
+      setPlace(proposed ?? m.country);
+      setMoney(proposed ? currencyOf(proposed) : m.currency);
+    }).catch(() => undefined);
+  }, [marketOpen, firstRun]);
+  const countries = useMemo(() => {
+    const regions = new Intl.DisplayNames([intlLocale()], { type: "region" });
+    return COUNTRIES.map((code) => ({ code, name: regions.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name, intlLocale()));
+  }, []);
+  const currencies = useMemo(() => new Intl.DisplayNames([intlLocale()], { type: "currency" }), []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      onDone(await api.saveAppSettings({ seller }));
+      const saved = await api.saveAppSettings({ seller });
+      if (market && (place !== market.country || money !== market.currency)) {
+        await api.saveMarket({ country: place, currency: money });
+        // L'appareil reprend le pays et la devise du compte ; s'il recharge la page, l'assistant reprend à l'étape suivante.
+        if (resumeAt) sessionStorage.setItem(RESUME_KEY, resumeAt);
+        if (await syncDevice()) return;
+        sessionStorage.removeItem(RESUME_KEY);
+      }
+      onDone(saved);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -218,6 +276,20 @@ function ShopStep({ initial, onDone }: { initial: AppSettings | null; onDone: (s
           <Field label={t("Mention du reçu")} hint={receiptMentionHelp().hint}>
             <Textarea value={seller.legal} onChange={(e) => setSeller({ ...seller, legal: e.target.value })} maxLength={300} className="min-h-16" placeholder={receiptMentionHelp().placeholder} />
           </Field>
+          {market && (
+            <div className="grid gap-4 sm:grid-cols-2" data-testid="welcome-market">
+              <Field label={t("Pays de la boutique")}>
+                <Select value={place} data-testid="welcome-country" onChange={(e) => { setPlace(e.target.value); setMoney(currencyOf(e.target.value)); }}>
+                  {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                </Select>
+              </Field>
+              <Field label={t("Devise")} hint={t("Elle ne se change plus une fois que le compte a des prix, des coûts ou des ventes.")}>
+                <Select value={money} data-testid="welcome-currency" onChange={(e) => setMoney(e.target.value)}>
+                  {CURRENCIES.map((code) => <option key={code} value={code}>{`${code} · ${currencies.of(code) ?? code}`}</option>)}
+                </Select>
+              </Field>
+            </div>
+          )}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </div>
       </Step>
