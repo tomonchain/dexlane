@@ -39,6 +39,18 @@ export interface AuthDeps {
   emails: Emails;
 }
 
+/**
+ * L'adresse de la base telle que `pg` la reçoit (#273). Les hébergeurs donnent `sslmode=require` ; `pg` applique déjà à
+ * `prefer`, `require` et `verify-ca` la vérification complète du certificat (`verify-full`), mais prévient à chaque
+ * démarrage que cela changera dans sa prochaine version majeure. Le mode appliqué est donc écrit en clair : même
+ * vérification, sans l'avertissement, et sans surprise à la mise à jour. Une adresse qui demande la compatibilité
+ * libpq (`uselibpqcompat`) ou qui ne dit rien du SSL reste telle quelle.
+ */
+export function pgConnectionString(url: string): string {
+  if (/[?&]uselibpqcompat=/.test(url)) return url;
+  return url.replace(/([?&]sslmode=)(?:prefer|require|verify-ca)(?=&|$)/, "$1verify-full");
+}
+
 const tokenKey = (token: string) => createHash("sha256").update(token).digest("hex").slice(0, 24);
 type AuthUser = { id: string; email: string; accountId?: string | null };
 
@@ -51,7 +63,7 @@ export function createAuth(deps: AuthDeps) {
     secret: process.env.BETTER_AUTH_SECRET ?? createHmac("sha256", deps.token).update("dexlane-better-auth-v1").digest("base64url"),
     trustedOrigins: [new URL(deps.baseUrl).origin, ...deploymentOrigins()],
     // prepare/transaction : compatible avec un pooler en mode transaction (Neon, PgBouncer) ; petit pool pour le serverless.
-    database: new Pool({ connectionString: deps.databaseUrl, max: 3, idleTimeoutMillis: 20_000 }),
+    database: new Pool({ connectionString: pgConnectionString(deps.databaseUrl), max: 3, idleTimeoutMillis: 20_000 }),
     emailAndPassword: {
       enabled: true,
       minPasswordLength: MIN_PASSWORD_LENGTH,

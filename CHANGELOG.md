@@ -44,6 +44,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
   un compte qui n'aurait plus le temps d'aller au bout attend le passage suivant. Jusque-là, la tâche pouvait être
   arrêtée en route, sans noter son passage ni faire les étapes suivantes (colis, avis, e-mails, résumé du matin). Une
   étape de plus de trente secondes est écrite dans les journaux (#271).
+- Journaux : le pilote de la base n'écrit plus son avertissement SSL à chaque démarrage à froid. L'adresse qui porte
+  `sslmode=require` lui est donnée avec le mode qu'il appliquait déjà, `verify-full` : la vérification du certificat ne
+  change pas (#273).
 
 ## [0.14.0] — 2026-12-05
 
