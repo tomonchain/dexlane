@@ -38,6 +38,13 @@ Retiré), avec le numéro de l'issue qu'il traite.
   choisit son pays et sa devise avant son premier prix. Le pays de l'appareil est proposé, avec sa devise ; les étapes
   suivantes (frais d'envoi, prix) s'affichent aussitôt dans cette devise (#236).
 
+### Corrigé
+- Tâche quotidienne : elle ne dépasse plus sa durée maximale quand la source des cotes répond lentement. Le relevé des
+  cotes reçoit un délai tiré du temps qui reste, une requête sans réponse est abandonnée au bout de quinze secondes, et
+  un compte qui n'aurait plus le temps d'aller au bout attend le passage suivant. Jusque-là, la tâche pouvait être
+  arrêtée en route, sans noter son passage ni faire les étapes suivantes (colis, avis, e-mails, résumé du matin). Une
+  étape de plus de trente secondes est écrite dans les journaux (#271).
+
 ## [0.14.0] — 2026-12-05
 
 Dexlane commence à sortir de France : l'interface, les e-mails et les notifications existent en sept langues, les

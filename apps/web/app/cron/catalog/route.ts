@@ -1,10 +1,15 @@
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
+import { taskHasTimeFor } from "@dexlane/shared";
 import { callApi } from "@/lib/backend";
 import { recordCronRun } from "@/lib/cron";
 
 export const dynamic = "force-dynamic";
+// La même durée que TASK_MAX_MS (@dexlane/shared), écrite en clair : Next lit cette valeur sans exécuter le module.
 export const maxDuration = 300;
+
+/** Un relevé de bonnes affaires prend jusqu'à 50 secondes. */
+const SCAN_MS = 50_000;
 
 /**
  * Tâche horaire (Vercel Cron, voir vercel.json) : importe les séries qui manquent encore au catalogue dans la langue des
@@ -49,7 +54,7 @@ async function scanEbayDeals(startedAt: Date): Promise<{ accounts: number; faile
   let accounts = 0;
   let failed = 0;
   for (const accountId of accountIds) {
-    if (Date.now() - startedAt.getTime() > 235_000) break;
+    if (!taskHasTimeFor(Date.now() - startedAt.getTime(), SCAN_MS)) break;
     try {
       const res = await callApi("/api/buying/ebay/scan", { method: "POST", accountId });
       accounts++;

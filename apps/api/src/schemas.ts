@@ -357,6 +357,8 @@ export const watchedId = z.uuid();
 export const catalogCardId = z.uuid();
 export const catalogSearchQuery = z.object({ q: z.string().trim().max(80), language: z.string().regex(/^[a-z]{2}$/).optional() });
 export const topCardsQuery = z.object({ limit: z.coerce.number().int().min(1).max(20).default(5) });
+/** Délai du relevé des cotes, en millisecondes : la tâche quotidienne le tire du temps qui lui reste (#271). */
+export const priceRefreshQuery = z.object({ deadlineMs: z.coerce.number().int().min(1000).max(200_000).optional() });
 export const dealsQuery = z.object({
   minCents: z.coerce.number().int().min(100).max(10_000_000).default(1000),
   minDiscount: z.coerce.number().int().min(5).max(90).default(25),

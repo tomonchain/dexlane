@@ -224,7 +224,9 @@ describe("price reference of the account (#220)", () => {
     // Le lendemain, un nouveau taux : les prix suggérés sont recalculés même sans nouvelle cote.
     rates = async () => ({ day: "2026-12-04", rates: { USD: 1.25, GBP: 1 } });
     expect((await call("POST", "/api/system/rates/refresh")).json).toEqual({ day: "2026-12-04", currencies: 2 });
-    expect((await call("POST", "/api/prices/refresh")).json).toMatchObject({ pricesInserted: 0, repriced: 1 });
+    // La tâche quotidienne donne au relevé un délai tiré du temps qui lui reste (#271) ; un délai hors bornes est refusé.
+    expect((await call("POST", "/api/prices/refresh?deadlineMs=150000")).json).toMatchObject({ pricesInserted: 0, repriced: 1 });
+    expect((await call("POST", "/api/prices/refresh?deadlineMs=10")).status).toBe(400);
     expect(await offer()).toMatchObject({ targetPriceCents: 3200, reference: { amountCents: Math.round(usd * 0.8), source: "tcgplayer", rateDay: "2026-12-04" } });
     // Le relevé des taux n'est jamais relayé depuis un navigateur.
     expect((await call("POST", "/api/system/rates/refresh", { headers: { "X-Dexlane-Browser": "1" } })).status).toBeGreaterThanOrEqual(401);
