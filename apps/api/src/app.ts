@@ -224,7 +224,7 @@ export function createApp(deps: AppDeps) {
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   /** Routes qui travaillent hors de tout compte : installation, liste des comptes, import du catalogue commun (long). */
   const unscoped = (path: string) =>
-    path.startsWith("/api/setup/") || path === "/api/accounts/active" || path.startsWith("/api/catalog/import") || path.startsWith("/api/public/") ||
+    path.startsWith("/api/setup/") || path === "/api/accounts/active" || path === "/api/accounts/daily" || path.startsWith("/api/catalog/import") || path.startsWith("/api/public/") ||
     // L'effacement d'un compte se fait hors de sa transaction cloisonnée : il supprime le compte lui-même. La file des
     // e-mails est commune à l'installation.
     path === "/api/account/delete" || path === "/api/emails/process" || apiEdition.unscoped(path);
@@ -523,7 +523,7 @@ export function createApp(deps: AppDeps) {
   });
 
   // Surveillance : passages des tâches planifiées, /health et /health/tasks (health.ts, #54).
-  registerHealthRoutes(app, { root });
+  registerHealthRoutes(app, { root, activeAccountIds: () => activeAccountIds(root) });
   registerInstanceRoutes(app, { root, sql });
   registerSecretRoutes(app, { root });
   registerTelemetryRoutes(app, {

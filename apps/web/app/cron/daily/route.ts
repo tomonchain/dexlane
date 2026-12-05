@@ -6,9 +6,14 @@ import { recordCronRun } from "@/lib/cron";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
+/** Au-delà de ce temps, les comptes restants attendent le passage suivant (la fonction s'arrête à `maxDuration`). */
+const BUDGET_MS = 240_000;
+
 /**
- * Tâche quotidienne (Vercel Cron, voir vercel.json). D'abord, une fois pour l'installation, les taux de change du jour
- * (#220). Puis, pour chaque compte actif : relève les cotations des cartes en stock,
+ * Tâche quotidienne (Vercel Cron, voir vercel.json), appelée chaque heure : elle traite les comptes dont la journée
+ * vient de commencer (5 h dans leur fuseau, #234) et qu'elle n'a pas encore traités ce jour-là ; appelée une seule fois
+ * par jour, elle les traite tous. D'abord, une fois par jour pour l'installation, les taux de change du jour
+ * (#220). Puis, pour chaque compte à traiter : relève les cotations des cartes en stock,
  * publie les annonces planifiées pour aujourd'hui, synchronise les canaux de vente, suit les colis en route et rappelle
  * les avis à demander, recalcule la progression (ventes confirmées, niveau, succès) et génère les récaps dus, met en file
  * les e-mails du jour, puis envoie le résumé du matin sur les téléphones abonnés. Enfin, une fois pour l'installation, le rapport anonyme du jour (#131,
@@ -22,20 +27,23 @@ export async function GET(req: NextRequest): Promise<Response> {
     return Response.json({ error: { code: "UNAUTHORIZED", message: "cron secret required" } }, { status: 401 });
   }
   const startedAt = new Date();
-  const run = async (path: string, accountId?: string) => {
+  const run = async (path: string, accountId?: string, body?: unknown) => {
     try {
-      const res = await callApi(path, { method: "POST", accountId });
+      const res = await callApi(path, { method: "POST", accountId, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       return { status: res.status, body: (await res.json().catch(() => null)) as unknown };
     } catch (e) {
       console.error(e);
       return { status: 502, body: null };
     }
   };
-  // Chaque compte actif a ses cartes, son planning, ses canaux et ses abonnements : la tâche tourne pour chacun.
+  // Chaque compte actif a ses cartes, son planning, ses canaux et ses abonnements : la tâche tourne pour chacun, au
+  // matin de son fuseau. L'API dit lesquels sont à traiter à ce passage.
   let accountIds: string[];
+  let system: boolean;
   try {
-    const res = await callApi("/api/accounts/active");
-    accountIds = ((await res.json()) as { accountIds: string[] }).accountIds;
+    const res = await callApi("/api/accounts/daily");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    ({ accountIds, system } = (await res.json()) as { accountIds: string[]; system: boolean });
   } catch (e) {
     console.error(e);
     await recordCronRun("daily", startedAt, false, { error: "could not list accounts" });
@@ -43,9 +51,14 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
   // Les taux de change d'abord : les prix des comptes hors de la devise de leur source en dépendent. Un échec laisse
   // les derniers taux connus en place et ne fait pas échouer la tâche.
-  const rates = await run("/api/system/rates/refresh");
+  const rates = system ? await run("/api/system/rates/refresh") : null;
   const accounts = [];
-  for (const accountId of accountIds) {
+  let deferred = 0;
+  for (const [index, accountId] of accountIds.entries()) {
+    if (Date.now() - startedAt.getTime() > BUDGET_MS) {
+      deferred = accountIds.length - index;
+      break;
+    }
     const prices = await run("/api/prices/refresh", accountId);
     const publications = await run("/api/publications/run", accountId);
     const channels = await run("/api/channels/sync", accountId);
@@ -61,16 +74,21 @@ export async function GET(req: NextRequest): Promise<Response> {
     const emails = await run("/api/emails/daily", accountId);
     // En dernier : le résumé envoyé sur le téléphone compte ce que les étapes précédentes viennent de faire.
     const notifications = await run("/api/notifications/digest", accountId);
+    // Le compte est traité pour aujourd'hui, étapes en erreur comprises : il ne revient pas au passage suivant.
+    await run("/api/accounts/daily/done", accountId, { startedAt: startedAt.toISOString() });
     accounts.push({ accountId, prices, publications, channels, tracking, reviews, progression, edition, emails, notifications });
   }
   // Sessions et liens échus, pour toute l'installation (#127).
-  const retention = await run("/api/system/retention");
+  const retention = system ? await run("/api/system/retention") : null;
   // Le rapport anonyme de l'installation : son échec ne fait pas échouer la tâche.
-  const telemetry = await run("/api/system/telemetry/send");
-  const ok = retention.status === 200 && accounts.every((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.emails, a.notifications].every((r) => r.status === 200));
+  const telemetry = system ? await run("/api/system/telemetry/send") : null;
+  const ok = (!retention || retention.status === 200) && accounts.every((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.emails, a.notifications].every((r) => r.status === 200));
   // Le passage, pour la surveillance : combien de comptes, et lesquels ont eu une étape en erreur (sans autre détail).
   const failed = accounts.filter((a) => [a.prices, a.publications, a.channels, a.tracking, a.reviews, a.progression, a.edition, a.emails, a.notifications].some((r) => r.status !== 200));
-  const telemetryOutcome = (telemetry.body as { outcome?: string } | null)?.outcome ?? `HTTP ${telemetry.status}`;
-  await recordCronRun("daily", startedAt, ok, { accounts: accounts.length, failedAccounts: failed.length, telemetry: telemetryOutcome, retention: retention.body, rates: rates.status === 200 ? rates.body : `HTTP ${rates.status}` });
-  return Response.json({ accounts, retention: retention.body, telemetry: telemetry.body, rates: rates.body }, { status: ok ? 200 : 502 });
+  // `system` : les étapes communes ont été faites à ce passage ; l'API s'en sert pour ne les refaire que le lendemain.
+  const detail = system && retention && telemetry && rates
+    ? { telemetry: (telemetry.body as { outcome?: string } | null)?.outcome ?? `HTTP ${telemetry.status}`, retention: retention.body, rates: rates.status === 200 ? rates.body : `HTTP ${rates.status}` }
+    : {};
+  await recordCronRun("daily", startedAt, ok, { accounts: accounts.length, failedAccounts: failed.length, deferredAccounts: deferred, system, ...detail });
+  return Response.json({ accounts, deferred, system, retention: retention?.body ?? null, telemetry: telemetry?.body ?? null, rates: rates?.body ?? null }, { status: ok ? 200 : 502 });
 }

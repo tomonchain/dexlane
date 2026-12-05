@@ -1,7 +1,7 @@
 import { deflateSync, crc32 } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
 import { EDITION } from "../config/edition";
-import { E2E_API_PORT, E2E_EMAIL, E2E_PASSWORD, E2E_TOKEN } from "./constants";
+import { E2E_API_PORT, E2E_CRON_SECRET, E2E_EMAIL, E2E_PASSWORD, E2E_TOKEN } from "./constants";
 
 /** PNG valide de la largeur voulue : la largeur choisit le scénario du lecteur factice (e2e/harness.ts). */
 function png(width: number, height = 14): Buffer {
@@ -2761,4 +2761,26 @@ test("clés d'API : saisie chiffrée, jamais réaffichée, retirée", async ({ p
   await expect(page.locator("body")).not.toContainText("lp-okapi-0123456789abcdef");
   await row.getByRole("button", { name: "Retirer" }).click();
   await expect(row).toContainText("Non posée");
+});
+
+// En dernier : la tâche traite tous les comptes des parcours précédents (cotes, canaux, récaps, e-mails du jour).
+test("tâche quotidienne : chaque compte traité une fois pour sa journée, puis plus rien au passage suivant", async ({ page }) => {
+  test.setTimeout(240_000);
+  // Sans le secret de la tâche planifiée, rien ne s'exécute.
+  expect((await page.request.get("/cron/daily")).status()).toBe(401);
+  expect((await page.request.get("/cron/daily", { headers: { Authorization: "Bearer autre-secret" } })).status()).toBe(401);
+  type Pass = { accounts: { accountId: string; publications: { status: number } }[]; deferred: number; system: boolean };
+  const daily = async () => (await (await page.request.get("/cron/daily", { headers: { Authorization: `Bearer ${E2E_CRON_SECRET}` }, timeout: 200_000 })).json()) as Pass;
+
+  // Premier passage, sans passage récent : tous les comptes, et les étapes communes à l'installation (#234).
+  const first = await daily();
+  expect(first.accounts.length).toBeGreaterThan(1);
+  expect(first.deferred).toBe(0);
+  expect(first.system).toBe(true);
+  expect(first.accounts.every((a) => a.publications.status === 200)).toBe(true);
+  // Le passage suivant (une heure plus tard, chez Vercel) : chaque compte a eu sa journée, l'installation aussi.
+  const second = await daily();
+  expect(second).toMatchObject({ accounts: [], deferred: 0, system: false });
+  const tasks = (await (await page.request.get("/health/tasks")).json()) as { tasks: { daily: { lastRunAt: string | null } } };
+  expect(tasks.tasks.daily.lastRunAt).not.toBeNull();
 });

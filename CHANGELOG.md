@@ -94,6 +94,12 @@ Retiré), avec le numéro de l'issue qu'il traite.
   à poser sur les coins de la carte et une loupe sous le doigt ; proposé aussi quand la carte n'a pas été repérée (#214).
 
 ### Modifié
+- Tâche quotidienne au matin de chaque compte : `/cron/daily` passe chaque heure et traite les comptes dont la journée
+  commence, à 5 h dans leur fuseau horaire. Une mise en ligne planifiée par un vendeur de Los Angeles part le matin à
+  Los Angeles, plus la veille au soir ; cotes, synchronisation des canaux, récaps et résumé du matin suivent le même
+  rythme. À Paris, le passage reste vers 5 h 17 en hiver et avance d'une heure en été (5 h 17 au lieu de 6 h 17). Une
+  installation hors de Vercel qui n'appelle `/cron/daily` qu'une fois par jour garde son fonctionnement ; l'appeler
+  chaque heure lui donne le même rythme. Un passage trop long reporte les comptes restants à l'heure suivante (#234).
 - Mention du reçu : son aide et son exemple suivent le pays du compte (numéro d'entreprise et de TVA, EIN aux
   États-Unis, USt-IdNr. en Allemagne…) ; le SIRET et l'article 293 B ne se montrent plus qu'aux comptes français. Hors
   de France, les frais de départ ne se décrivent plus comme ceux d'eBay.fr pour un particulier, et la page Catalogue ne
