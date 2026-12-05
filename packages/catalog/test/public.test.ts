@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "@dexlane/db/testing";
-import { cardSlug, getPublicCard, getPublicSet, listPublicCardsForSitemap, listPublicSets, setSlug, slugPrefixes, slugify, syncSet } from "../src";
+import { cardSlug, getPublicCard, getPublicSet, listPublicCardsForSitemap, listPublicSets, setSlug, slugPrefixes, slugify, syncSet, type PublicMarket } from "../src";
 import { card, fakeClient } from "./fixtures";
 
 const sql = useTestDb("catalog");
@@ -65,6 +65,39 @@ describe("public catalog", () => {
     expect(fouinar!.related).toEqual([]);
     // Même illustrateur que le Dracaufeu du Set de Base ? Seulement si c'est le cas dans les données.
     expect(Array.isArray(fouinar!.sameIllustrator)).toBe(true);
+  });
+
+  it("serves the quotes of the visitor's market: TCGplayer in dollars in the United States, Cardmarket converted elsewhere (#247)", async () => {
+    // États-Unis : le prix du marché de TCGplayer, en dollars, sans conversion ; Cardmarket en relais, au taux du jour.
+    const us: PublicMarket = {
+      country: "US", currency: "USD", source: { source: "tcgplayer", sourceCurrency: "USD", rate: 1, rateDay: null },
+      fallback: { source: "cardmarket", sourceCurrency: "EUR", rate: 1.25, rateDay: "2026-12-04" },
+    };
+    const priced = (c: Awaited<ReturnType<typeof getPublicCard>>) => c!.variants.map((v) => [v.finish, v.price?.trendCents, v.price?.source]);
+    expect(priced(await getPublicCard(sql, "fr", "swsh3", "136", us))).toEqual([["normal", 26, "tcgplayer"], ["reverse", 40, "tcgplayer"]]);
+    expect((await getPublicCard(sql, "fr", "swsh3", "136", us))!.variants[0]!.history).toEqual([{ day: expect.any(String), cents: 26 }]);
+    expect((await getPublicSet(sql, "fr", "swsh3", us))!.cards[0]).toMatchObject({ fromCents: 26 });
+    expect((await listPublicSets(sql, "fr", us)).find((s) => s.id === "swsh3")).toMatchObject({ pricedCards: 1 });
+
+    // Une variante que TCGplayer ne cote pas : la tendance Cardmarket, convertie en dollars (0,28 € × 1,25).
+    await sql`delete from price_snapshots where quote_type = 'MARKET' and variant_id in (
+      select v.id from card_variants v join catalog_cards c on c.id = v.catalog_card_id where c.set_id = 'swsh3' and v.finish = 'reverse')`;
+    const mixed = await getPublicCard(sql, "fr", "swsh3", "136", us);
+    expect(priced(mixed)).toEqual([["normal", 26, "tcgplayer"], ["reverse", 35, "cardmarket"]]);
+    expect(mixed!.variants[1]!.history).toEqual([{ day: expect.any(String), cents: 35 }]);
+    // Sans relais, elle n'a pas de cote.
+    expect(priced(await getPublicCard(sql, "fr", "swsh3", "136", { ...us, fallback: null }))).toEqual([["normal", 26, "tcgplayer"], ["reverse", undefined, undefined]]);
+
+    // Royaume-Uni : Cardmarket en livres ; Japon : en yens, une devise sans centimes (0,09 € × 160 = 14 ¥).
+    const gb: PublicMarket = { country: "GB", currency: "GBP", source: { source: "cardmarket", sourceCurrency: "EUR", rate: 0.8, rateDay: "2026-12-04" }, fallback: null };
+    expect(priced(await getPublicCard(sql, "fr", "swsh3", "136", gb))).toEqual([["normal", 7, "cardmarket"], ["reverse", 22, "cardmarket"]]);
+    const jp: PublicMarket = { country: "JP", currency: "JPY", source: { source: "cardmarket", sourceCurrency: "EUR", rate: 160, rateDay: "2026-12-04" }, fallback: null };
+    expect(priced(await getPublicCard(sql, "fr", "swsh3", "136", jp))).toEqual([["normal", 14, "cardmarket"], ["reverse", 45, "cardmarket"]]);
+    expect((await getPublicSet(sql, "fr", "swsh3", jp))!.cards[0]).toMatchObject({ fromCents: 14 });
+
+    // Sans marché demandé : comme avant, la tendance Cardmarket en euros.
+    expect(priced(await getPublicCard(sql, "fr", "swsh3", "136"))).toEqual([["normal", 9, "cardmarket"], ["reverse", 28, "cardmarket"]]);
+    expect((await listPublicCardsForSitemap(sql, "fr", us)).map((e) => `${e.setId}/${e.localNumber}`)).toContain("swsh3/136");
   });
 
   it("offers to search engines only the cards that have a price", async () => {

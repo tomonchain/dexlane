@@ -243,6 +243,37 @@ describe("price reference of the account (#220)", () => {
     expect(quoted).toMatchObject({ suggestedCents: 5000, reference: { source: "cardmarket", rateDay: "2026-12-03" } });
   });
 
+  it("serves the public catalog in the currency of the visitor's country, with the source of its quotes (#247)", async () => {
+    const card = (query = "") => call("GET", `/api/public/catalog/sets/swsh3/cards/136${query}`);
+    const prices = (json: { variants: { finish: string; price: { trendCents: number; source: string } | null }[] }) =>
+      json.variants.map((v) => [v.finish, v.price?.trendCents, v.price?.source]);
+    // Sans pays : la tendance Cardmarket en euros, comme avant.
+    const plain = (await card()).json;
+    expect(plain.market).toEqual({ country: "FR", currency: "EUR", source: { source: "cardmarket", sourceCurrency: "EUR", rate: 1, rateDay: null }, fallback: null });
+    expect(prices(plain)).toEqual([["normal", 9, "cardmarket"], ["reverse", 28, "cardmarket"]]);
+    // Tant qu'aucun taux n'est relevé, un visiteur britannique lit les cotes dans la devise de leur source : l'euro.
+    expect((await card("?country=GB")).json.market).toMatchObject({ country: "GB", currency: "EUR", source: { source: "cardmarket", rate: 1 } });
+
+    await call("POST", "/api/system/rates/refresh");
+    // États-Unis : le prix du marché de TCGplayer, en dollars ; Cardmarket en relais, au taux du jour.
+    const us = (await card("?country=us")).json;
+    expect(us.market).toEqual({
+      country: "US", currency: "USD", source: { source: "tcgplayer", sourceCurrency: "USD", rate: 1, rateDay: null },
+      fallback: { source: "cardmarket", sourceCurrency: "EUR", rate: 1.25, rateDay: "2026-12-03" },
+    });
+    expect(prices(us)).toEqual([["normal", 26, "tcgplayer"], ["reverse", 40, "tcgplayer"]]);
+    // Royaume-Uni : la tendance Cardmarket, convertie en livres.
+    const gb = (await card("?country=GB")).json;
+    expect(gb.market).toMatchObject({ currency: "GBP", source: { source: "cardmarket", sourceCurrency: "EUR", rate: 0.8, rateDay: "2026-12-03" }, fallback: null });
+    expect(prices(gb)).toEqual([["normal", 7, "cardmarket"], ["reverse", 22, "cardmarket"]]);
+    // La série, la liste des séries et le plan du site suivent le même marché.
+    const set = (await call("GET", "/api/public/catalog/sets/swsh3?country=US")).json;
+    expect([set.market.currency, set.cards[0].fromCents]).toEqual(["USD", 26]);
+    expect((await call("GET", "/api/public/catalog/sets?country=US")).json.market.currency).toBe("USD");
+    expect((await call("GET", "/api/public/catalog/sitemap?country=US")).json.market.currency).toBe("USD");
+    expect((await card("?country=Mars")).status).toBe(400);
+  });
+
   it("sorts the sales into price bands at the scale of the currency", async () => {
     await setBeta(true);
     expect((await market({ country: "SE", currency: "SEK" })).json).toMatchObject({ currency: "SEK" });

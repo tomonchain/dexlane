@@ -120,8 +120,12 @@ export const scanQuery = z.object({ language: language.optional() });
 
 export const languageBody = z.strictObject({ language: language.optional() });
 export const languageQuery = z.object({ language: language.optional() });
-/** Catalogue public : pas de compte, donc pas de pays ; le français tant que le site ne suit pas son visiteur. */
-export const publicLanguageQuery = z.object({ language: language.default("fr") });
+/**
+ * Catalogue public : pas de compte, donc ni langue ni pays d'office. La page qui appelle dit pour qui elle affiche :
+ * `language`, la langue des cartes (le français sans elle), et `country`, le pays du visiteur, qui donne la devise et
+ * la source des cotes (#247) ; sans pays, la tendance Cardmarket en euros.
+ */
+export const publicCatalogQuery = z.object({ language: language.default("fr"), country: z.string().trim().toUpperCase().refine(isCountry, "unknown country").optional() });
 /** Segment d'adresse d'une page publique (« sv03.5-151 », « 4-dracaufeu »). */
 export const publicSegment = z.string().min(1).max(200);
 export const setId = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9.-]{0,39}$/);

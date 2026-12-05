@@ -103,7 +103,14 @@ export interface PriceReference extends SourceRate {
 export async function priceReference(sql: Db): Promise<PriceReference> {
   const { country, currency } = await accountMarket(sql);
   const [row] = await sql<{ priceSource: PriceSourceId | null }[]>`select price_source from accounts where id = current_account_id()`;
-  const source = row?.priceSource ?? defaultPriceSource(country);
+  return { ...(await marketReference(sql, currency, row?.priceSource ?? defaultPriceSource(country))), byDefault: !row?.priceSource };
+}
+
+/**
+ * Une source de cotes lue dans une devise, hors de tout compte : le taux qui l'y amène et, pour TCGplayer, Cardmarket
+ * en relais. Sert au compte (`priceReference`) et aux pages publiques, qui affichent pour le pays de leur visiteur (#247).
+ */
+export async function marketReference(sql: Db, currency: string, source: PriceSourceId): Promise<Omit<PriceReference, "byDefault">> {
   const rates = await latestRates(sql, [currency, "USD"]);
   const rateOf = (id: PriceSourceId): SourceRate => {
     const sourceCurrency = SOURCE_CURRENCY[id];
@@ -114,7 +121,7 @@ export async function priceReference(sql: Db): Promise<PriceReference> {
     const days = [from.day, to.day].filter((d): d is string => d !== null).sort();
     return { source: id, sourceCurrency, rate: to.perEur / from.perEur, rateDay: days[0] ?? null };
   };
-  return { ...rateOf(source), currency, byDefault: !row?.priceSource, fallback: source === "tcgplayer" ? rateOf("cardmarket") : null };
+  return { ...rateOf(source), currency, fallback: source === "tcgplayer" ? rateOf("cardmarket") : null };
 }
 
 /** Une cote de la source, dans la devise du compte. */
