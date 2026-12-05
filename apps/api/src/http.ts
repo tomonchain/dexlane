@@ -41,7 +41,7 @@ export function statusOfDomainError(e: DomainError): ContentfulStatusCode {
   // Fonctionnalité en test : réservée à l'accès anticipé (#97).
   if (e.code === "BETA_ONLY") return 403;
   // La marketplace est en panne : l'appel peut être retenté plus tard.
-  if (e.code === "EBAY_UNAVAILABLE") return 502;
+  if (e.code === "EBAY_UNAVAILABLE" || e.code === "CARDTRADER_UNAVAILABLE") return 502;
   return CONFLICTS.has(e.code) ? 409 : 422;
 }
 

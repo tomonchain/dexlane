@@ -22,6 +22,14 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+### Ajouté
+- CardTrader, première étape du canal réel (en test, accès anticipé) : dans Réglages › Canaux de vente, le vendeur
+  connecte son compte CardTrader en collant son jeton personnel — vérifié auprès de CardTrader, gardé chiffré, jamais
+  réaffiché —, puis vérifie que CardTrader connaît les cartes de son stock. Chaque carte est reconnue par son identifiant
+  Cardmarket ou TCGplayer, à défaut par son numéro dans sa série ; celles qui manquent sont listées avec la raison
+  (série absente, carte introuvable, langue non proposée). Rien n'est encore envoyé à CardTrader : la mise en ligne et
+  l'import des commandes suivent. Une installation qui filtre ses sorties réseau autorise `api.cardtrader.com` (#258).
+
 ## [0.14.0] — 2026-12-05
 
 Dexlane commence à sortir de France : l'interface, les e-mails et les notifications existent en sept langues, les

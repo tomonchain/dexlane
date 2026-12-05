@@ -175,4 +175,7 @@ export const ERRORS: Record<string, string> = {
   "eBay a refusé la demande : {detail}": "eBayがリクエストを拒否しました：{detail}",
   "eBay a refusé la demande.": "eBayがリクエストを拒否しました。",
   "eBay a refusé la demande : {detail} (erreur {codes})": "eBayがリクエストを拒否しました：{detail}（エラー {codes}）",
+  "Aucun compte CardTrader n'est connecté : colle son jeton dans Réglages › Canaux de vente.": "CardTrader アカウントが接続されていません。設定 › 販売チャネルでトークンを貼り付けてください。",
+  "CardTrader refuse ce jeton : copie-le de nouveau depuis ton compte CardTrader.": "CardTrader がこのトークンを拒否しました。CardTrader アカウントからもう一度コピーしてください。",
+  "CardTrader ne répond pas pour l'instant. Réessaie dans quelques minutes.": "現在 CardTrader が応答していません。数分後にもう一度お試しください。",
 };

@@ -132,6 +132,19 @@ export type { ChannelId, ChannelMode, ListingBlocker, ListingSettings, PhotoStyl
 export type ChannelState = Json<ChannelStateRow>;
 
 export type { EbayAccountOptions, EbaySettings, EbayShippingService };
+/** Le compte CardTrader du vendeur (#258) ; son jeton ne revient jamais. */
+export interface CardTraderConnection {
+  account: { username: string | null; connectedAt: string } | null;
+}
+/** Les cartes du stock vendable face au catalogue de CardTrader. */
+export interface CardTraderCoverage {
+  cards: number;
+  matched: number;
+  /** Séries dont les fiches restent à lire : relancer tant qu'il en reste. */
+  pending: number;
+  unmatchedCount: number;
+  unmatched: { variantId: string; name: string; setName: string | null; number: string; language: string; reason: "NO_EXPANSION" | "NO_BLUEPRINT" | "LANGUAGE" }[];
+}
 /** Connexion du compte eBay et réglages du canal. */
 export interface EbayConnection {
   /** Les clés de l'application sont dans l'environnement du serveur. */
