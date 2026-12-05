@@ -47,6 +47,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 - Journaux : le pilote de la base n'écrit plus son avertissement SSL à chaque démarrage à froid. L'adresse qui porte
   `sslmode=require` lui est donnée avec le mode qu'il appliquait déjà, `verify-full` : la vérification du certificat ne
   change pas (#273).
+- Édition qui ajoute ses propres routes d'API : elle donne le texte de ses codes d'erreur dans `errors` de
+  `apps/web/config/edition.ts`, traduit comme ses autres textes. Jusque-là, le contrôle des messages d'erreur échouait
+  chez elle et l'interface n'avait qu'un texte général pour ces codes (#276).
 
 ## [0.14.0] — 2026-12-05
 
