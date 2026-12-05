@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
 import { formatDay, formatNumber } from "@/lib/format";
 import { intlLocale, t } from "@/lib/i18n";
-import { reviewMessage } from "@/lib/sales";
+import { receiptMentionHelp, reviewMessage } from "@/lib/sales";
 import type { AccountMarket, AppSettings, PriceSourceId } from "@/lib/types";
 
 type Form = Pick<AppSettings, "seller" | "slipPaper" | "reviewMessage">;
@@ -83,8 +83,8 @@ export default function ShopSettingsPage() {
               <Field label={t("Adresse")} hint={t("Une ligne par élément : rue, code postal et ville, pays.")}>
                 <Textarea value={form.seller.address} onChange={(e) => seller("address", e.target.value)} maxLength={300} className="min-h-20" />
               </Field>
-              <Field label={t("Mention du reçu")} hint={t("SIRET, régime de TVA… Imprimée en bas de chaque reçu.")}>
-                <Textarea value={form.seller.legal} onChange={(e) => seller("legal", e.target.value)} maxLength={300} className="min-h-16" placeholder={t("SIRET 000 000 000 00000 · TVA non applicable, art. 293 B du CGI")} />
+              <Field label={t("Mention du reçu")} hint={receiptMentionHelp().hint}>
+                <Textarea value={form.seller.legal} onChange={(e) => seller("legal", e.target.value)} maxLength={300} className="min-h-16" placeholder={receiptMentionHelp().placeholder} />
               </Field>
             </CardContent>
           </Card>

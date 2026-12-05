@@ -188,12 +188,16 @@ describe("orders coming from a channel", () => {
 
   it("simulates a buyer on a simulated listing only", async () => {
     await setChannelMode(sql, {}, "cardtrader", "SIMULATION", ACTOR);
-    const o = await offer({ quantity: 2, price: 900 });
+    const o = await offer({ quantity: 3, price: 900 });
     const listing = await publishListing(sql, {}, { offerId: o.id, channel: "cardtrader", actor: ACTOR });
     const { orderId, oversold } = await simulateOrder(sql, {}, { listingId: listing.id, qty: 1, actor: ACTOR });
     expect(oversold).toBe(false);
-    expect(await getOrderDetail(sql, orderId)).toMatchObject({ channel: "cardtrader", externalId: "SIM-000001", grossCents: 900, buyerName: "Acheteur de test" });
-    expect(await listingOf(o.id)).toMatchObject({ quantitySent: 1, status: "ACTIVE" });
+    expect(await getOrderDetail(sql, orderId)).toMatchObject({ channel: "cardtrader", externalId: "SIM-000001", grossCents: 900, buyerName: "Acheteur de test", country: null });
+    expect(await listingOf(o.id)).toMatchObject({ quantitySent: 2, status: "ACTIVE" });
+    // Un acheteur d'un autre pays : son pays de livraison suit la commande, pour ses documents (#227).
+    const abroad = await simulateOrder(sql, {}, { listingId: listing.id, qty: 1, actor: ACTOR, country: "DE" });
+    expect(await getOrderDetail(sql, abroad.orderId)).toMatchObject({ externalId: "SIM-000002", country: "DE" });
+    expect(await listingOf(o.id)).toMatchObject({ quantitySent: 1 });
 
     const ebay = fakeAdapter();
     await setChannelMode(sql, { ebay: ebay.adapter }, "ebay", "LIVE", ACTOR);

@@ -11,8 +11,8 @@ import { BackLink, EmptyState, PageHeader } from "@/components/ui/misc";
 import { SwitchRow } from "@/components/ui/switch";
 import { api } from "@/lib/api";
 import { dateFormat, formatMoney, variantLabel } from "@/lib/format";
-import { t, timeZone, tn } from "@/lib/i18n";
-import { shippingLabel } from "@/lib/sales";
+import { getLocale, hasDictionary, inLocale, intlLocale, loadDictionary, t, timeZone, tn } from "@/lib/i18n";
+import { buyerLocale, receiptMentionHelp, shippingLabel } from "@/lib/sales";
 import type { OrderDetail, Seller, ShippingRun, SlipPaper } from "@/lib/types";
 import { PreparationSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
@@ -102,12 +102,27 @@ function Document({ orders, seller, parts }: { orders: OrderDetail[]; seller: Se
           </ul>
         </Sheet>
       )}
-      {orders.map((order) => (
-        <Fragment key={order.id}>
+      {orders.map((order) => {
+        // Ce qui part avec le colis se lit dans la langue de l'acheteur (#227) ; la liste de prélèvement reste celle du vendeur.
+        const wanted = buyerLocale(order.country);
+        const { locale, intl } = hasDictionary(wanted.locale) ? wanted : { locale: getLocale(), intl: intlLocale() };
+        return <Fragment key={order.id}>{inLocale(locale, intl, () => buyerSheets(order, seller, parts, locale))}</Fragment>;
+      })}
+    </>
+  );
+}
+
+/**
+ * Bon de livraison et reçu d'une commande. Une fonction, pas un composant : ses textes sont tous calculés pendant
+ * l'appel, dans la langue posée par `inLocale`.
+ */
+function buyerSheets(order: OrderDetail, seller: Seller, parts: { slips: boolean; receipts: boolean }, lang: string) {
+  return (
+    <div lang={lang} className="contents">
           {parts.slips && (
             <Sheet title={t("Bon de livraison")} testId="sheet-slip">
               <SellerHeader seller={seller} />
-              <OrderHeader order={order} />
+              {OrderHeader({ order })}
               <ul className="grid gap-1 border-y border-black py-1.5 text-[11px] leading-snug">
                 {order.lines.map((line) => <li key={line.id}>{line.qty} × {cardLine(line)}</li>)}
               </ul>
@@ -117,7 +132,7 @@ function Document({ orders, seller, parts }: { orders: OrderDetail[]; seller: Se
           {parts.receipts && (
             <Sheet title={t("Reçu")} testId="sheet-receipt">
               <SellerHeader seller={seller} />
-              <OrderHeader order={order} />
+              {OrderHeader({ order })}
               <table className="w-full border-y border-black text-[11px] leading-snug">
                 <tbody>
                   {order.lines.map((line) => (
@@ -135,9 +150,7 @@ function Document({ orders, seller, parts }: { orders: OrderDetail[]; seller: Se
               {seller.legal && <p className="text-[10px] leading-snug whitespace-pre-line">{seller.legal}</p>}
             </Sheet>
           )}
-        </Fragment>
-      ))}
-    </>
+    </div>
   );
 }
 
@@ -175,13 +188,24 @@ function Preparation() {
     window.addEventListener("afterprint", done);
     return () => window.removeEventListener("afterprint", done);
   }, []);
+  // Les dictionnaires des langues des acheteurs (#227), chargés à la demande : le document se redessine quand ils sont là.
+  const buyerLocales = [...new Set(orders.map((o) => buyerLocale(o.country).locale))].sort().join(",");
+  const [dictionaries, setDictionaries] = useState("");
+  useEffect(() => {
+    let alive = true;
+    void Promise.all(buyerLocales.split(",").filter(Boolean).map((l) => loadDictionary(l as Parameters<typeof loadDictionary>[0])))
+      .then(() => alive && setDictionaries(buyerLocales));
+    return () => {
+      alive = false;
+    };
+  }, [buyerLocales]);
   // Lien « ?print=1 » : la boîte d'impression s'ouvre dès que le document est prêt (pratique en tâche de démarrage).
   useEffect(() => {
-    if (!autoPrint || launched.current || !run || orders.length === 0) return;
+    if (!autoPrint || launched.current || !run || orders.length === 0 || dictionaries !== buyerLocales) return;
     launched.current = true;
     const timer = setTimeout(() => window.print(), 300);
     return () => clearTimeout(timer);
-  }, [autoPrint, run, orders.length]);
+  }, [autoPrint, run, orders.length, dictionaries, buyerLocales]);
 
   const savePaper = (next: SlipPaper) => {
     setPaper(next);
@@ -263,8 +287,8 @@ function Preparation() {
               <Field label={t("Adresse")}>
                 <Textarea value={seller.address} onChange={(e) => setSeller({ ...seller, address: e.target.value })} onBlur={saveSeller} maxLength={300} className="min-h-16" />
               </Field>
-              <Field label={t("Mention du reçu")} hint={t("SIRET, régime de TVA… Imprimée en bas de chaque reçu.")}>
-                <Textarea value={seller.legal} onChange={(e) => setSeller({ ...seller, legal: e.target.value })} onBlur={saveSeller} maxLength={300} className="min-h-16" />
+              <Field label={t("Mention du reçu")} hint={receiptMentionHelp().hint}>
+                <Textarea value={seller.legal} onChange={(e) => setSeller({ ...seller, legal: e.target.value })} onBlur={saveSeller} maxLength={300} className="min-h-16" placeholder={receiptMentionHelp().placeholder} />
               </Field>
             </div>
           </div>

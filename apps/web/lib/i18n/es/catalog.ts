@@ -259,7 +259,7 @@ export const CATALOG: Record<string, string> = {
   "Aucune carte ne correspond": "Ninguna carta coincide",
 
   // Import du catalogue complet
-  "Le scan et la recherche trouvent les cartes des séries importées ; le catalogue français s'importe en entier, peu à peu. Réimporter une série met à jour ses cartes et ajoute les cotations du jour.": "El escaneo y la búsqueda encuentran las cartas de los sets importados; el catálogo en francés se importa entero, poco a poco. Reimportar un set actualiza sus cartas y añade los precios del día.",
+  "Le scan et la recherche trouvent les cartes des séries importées ; le catalogue s'importe en entier, peu à peu. Réimporter une série met à jour ses cartes et ajoute les cotations du jour.": "El escaneo y la búsqueda encuentran las cartas de los sets importados; el catálogo se importa entero, poco a poco. Reimportar un set actualiza sus cartas y añade los precios del día.",
   "Catalogue en {langue} complet": "Catálogo en {langue} completo",
   "Catalogue en {langue} : {imported} séries sur {total}": "Catálogo en {langue}: {imported} sets de {total}",
   "portugais": "portugués",

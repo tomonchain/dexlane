@@ -23,6 +23,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Bon de livraison et reçu dans la langue de l'acheteur : une commande livrée en Allemagne s'imprime en allemand, avec
+  les dates et les montants écrits à l'allemande ; l'anglais quand l'interface ne parle pas la langue du pays, la
+  langue du vendeur pour une vente directe. La liste de prélèvement reste dans la langue du vendeur. En simulation, un
+  acheteur fictif peut commander depuis un pays (`country` de `simulate-order`) (#227).
 - Allemand, espagnol, italien, portugais (du Brésil) et japonais : l'interface (Compte › Langue de l'interface, ou en
   bas de la page de connexion), les e-mails et les notifications, avec les dates, les nombres et les montants écrits à
   la manière de chaque langue. L'image de partage d'un récap reste en anglais pour le japonais (#225, #256).
@@ -90,6 +94,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
   à poser sur les coins de la carte et une loupe sous le doigt ; proposé aussi quand la carte n'a pas été repérée (#214).
 
 ### Modifié
+- Mention du reçu : son aide et son exemple suivent le pays du compte (numéro d'entreprise et de TVA, EIN aux
+  États-Unis, USt-IdNr. en Allemagne…) ; le SIRET et l'article 293 B ne se montrent plus qu'aux comptes français. Hors
+  de France, les frais de départ ne se décrivent plus comme ceux d'eBay.fr pour un particulier, et la page Catalogue ne
+  parle plus du « catalogue français » (#227).
 - Langues de l'interface : le dictionnaire d'une langue ne se télécharge que pour qui lit cette langue (plus rien en
   français), et l'accord en nombre suit les règles de chaque langue. Avant toute connexion, la langue est la première
   du navigateur que l'interface parle. Ajouter une langue se résume à un dictionnaire, que la vérification contrôle

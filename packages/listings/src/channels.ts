@@ -414,14 +414,17 @@ export async function applyOrderUpdates(
   return result;
 }
 
-/** Simulation : un acheteur fictif commande sur l'annonce, comme le ferait le canal. */
-export async function simulateOrder(sql: Db, live: ChannelAdapters, input: { listingId: string; qty: number; actor: string }): Promise<{ orderId: string; oversold: boolean }> {
+/**
+ * Simulation : un acheteur fictif commande sur l'annonce, comme le ferait le canal. `country` le fait acheter depuis
+ * un pays (« DE »), pour voir ses documents dans sa langue (#227).
+ */
+export async function simulateOrder(sql: Db, live: ChannelAdapters, input: { listingId: string; qty: number; actor: string; country?: string }): Promise<{ orderId: string; oversold: boolean }> {
   const listing = await liveListing(sql, input.listingId);
   if (!listing.simulated) throw new DomainError("NOT_SIMULATED", "orders can only be simulated on a simulated listing");
   if (!Number.isInteger(input.qty) || input.qty <= 0) throw new DomainError("INVALID_QUANTITY", "quantity must be a positive integer");
   const [seq] = await sql<{ n: string }[]>`select nextval('simulated_order_seq') as n`;
   const { orderId, oversold } = await ingestChannelOrder(sql, listing.channel, {
-    externalId: `SIM-${seq!.n.padStart(6, "0")}`, orderedAt: new Date(), buyerName: "Acheteur de test", shippingChargedCents: 0,
+    externalId: `SIM-${seq!.n.padStart(6, "0")}`, orderedAt: new Date(), buyerName: "Acheteur de test", shippingChargedCents: 0, countryCode: input.country ?? null,
     shippingMode: "LETTER_TRACKED", lines: [{ externalLineId: "1", offerSku: listing.offerSku, qty: input.qty, unitPriceCents: listing.priceCents }],
   }, input.actor);
   await syncQuantities(sql, live);

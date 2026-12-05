@@ -14,7 +14,7 @@ import { INTAKE, type IntakeMode } from "@/lib/intake";
 import { authMessage } from "@/lib/auth-messages";
 import { defaultCardLanguage } from "@/lib/catalog";
 import { country, t, tn } from "@/lib/i18n";
-import { shippingLabel } from "@/lib/sales";
+import { receiptMentionHelp, shippingLabel } from "@/lib/sales";
 import { sourceName } from "@/lib/pricing";
 import { LANGUAGES } from "@/lib/scan";
 import type { AppSettings, CatalogSet, PricingSettings, ShippingCosts } from "@/lib/types";
@@ -215,8 +215,8 @@ function ShopStep({ initial, onDone }: { initial: AppSettings | null; onDone: (s
           <Field label={t("Adresse")} hint={t("Une ligne par élément : rue, code postal et ville, pays.")}>
             <Textarea value={seller.address} onChange={(e) => setSeller({ ...seller, address: e.target.value })} maxLength={300} className="min-h-20" />
           </Field>
-          <Field label={t("Mention du reçu")} hint={t("SIRET, régime de TVA… Imprimée en bas de chaque reçu.")}>
-            <Textarea value={seller.legal} onChange={(e) => setSeller({ ...seller, legal: e.target.value })} maxLength={300} className="min-h-16" />
+          <Field label={t("Mention du reçu")} hint={receiptMentionHelp().hint}>
+            <Textarea value={seller.legal} onChange={(e) => setSeller({ ...seller, legal: e.target.value })} maxLength={300} className="min-h-16" placeholder={receiptMentionHelp().placeholder} />
           </Field>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </div>

@@ -127,7 +127,7 @@ export default function CatalogPage() {
     <div className="grid gap-5">
       <PageHeader
         title={t("Catalogue")}
-        description={t("Le scan et la recherche trouvent les cartes des séries importées ; le catalogue français s'importe en entier, peu à peu. Réimporter une série met à jour ses cartes et ajoute les cotations du jour.")}
+        description={t("Le scan et la recherche trouvent les cartes des séries importées ; le catalogue s'importe en entier, peu à peu. Réimporter une série met à jour ses cartes et ajoute les cotations du jour.")}
         actions={
           <Button variant="outline" onClick={refresh} disabled={refreshing || syncing !== null}>
             {refreshing ? <Spinner /> : <RefreshCw />} {sets?.length ? t("Actualiser la liste") : t("Charger la liste")}

@@ -17,7 +17,7 @@ import { Choice, ChoiceGroup } from "@/components/ui/toggle-group";
 import { ApiError, api } from "@/lib/api";
 import { CARD_CONDITIONS, parseAmount } from "@dexlane/shared";
 import { amountInput, formatMoney, formatNumber, inCurrency, parseMoney, variantLabel } from "@/lib/format";
-import { currency, t, tn } from "@/lib/i18n";
+import { country, currency, t, tn } from "@/lib/i18n";
 import { CATEGORY_LABEL, CATEGORY_VARIANT, DECIDABLE_CATEGORIES, FEE_PRESETS, age, moneyInput, minimumSingleCents, quoteLabel, reasonLabel, roundPrice, tierOf, type Category } from "@/lib/pricing";
 import { type FeePresets, type OfferPricing, type PricingSettings } from "@/lib/types";
 import { ListSkeleton } from "@/components/skeletons";
@@ -434,7 +434,7 @@ function Rules({ settings, onSaved }: { settings: PricingSettings; onSaved: (s: 
                   site: feePresets.site.label, percent: formatNumber(feePresets.presets[fees.sellerStatus].feeBasisPoints / 100),
                   perSale: formatMoney(feePresets.presets[fees.sellerStatus].feePerSaleCents),
                 })
-              : currency() !== "EUR"
+              : country() !== "FR" || currency() !== "EUR"
                 ? t("Frais de départ d'après ceux d'eBay.fr, à l'échelle de ta devise. Vérifie-les sur la page des frais de ton site eBay.")
               : fees.sellerStatus === "PROFESSIONAL"
                 ? t("eBay.fr, professionnel : 9 % et 0,35 % de frais réglementaires, plus 0,35 € par commande, TVA de 20 % comprise. Vérifie les montants sur la page des frais d'eBay.")

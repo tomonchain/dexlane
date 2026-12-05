@@ -1,7 +1,50 @@
-import { CARRIER_NAMES, carriersFor, detectCarrier as detectCarrierIn, trackingUrl as carrierTrackingUrl } from "@dexlane/shared";
+import { CARRIER_NAMES, cardLanguageOf, carriersFor, detectCarrier as detectCarrierIn, interfaceLocale, trackingUrl as carrierTrackingUrl } from "@dexlane/shared";
 import { ApiError } from "./api";
-import { country, t } from "./i18n";
+import { country, getLocale, intlLocale, t, type Locale } from "./i18n";
 import type { Carrier, OrderStage, ShippingMode } from "./types";
+
+/**
+ * La langue des documents remis à l'acheteur (bon de livraison, reçu, #227) : celle de son pays de livraison quand
+ * l'interface la parle, l'anglais ailleurs, avec les usages de ce pays pour les dates et les montants. Sans pays connu
+ * (vente directe), la langue et les usages du vendeur.
+ */
+export function buyerLocale(deliveryCountry: string | null): { locale: Locale; intl: string } {
+  if (!deliveryCountry) return { locale: getLocale(), intl: intlLocale() };
+  const locale = interfaceLocale(cardLanguageOf(deliveryCountry)) ?? "en";
+  return { locale, intl: `${locale}-${deliveryCountry}` };
+}
+
+/**
+ * Un exemple de mention du reçu par pays du compte (#227) : la forme des numéros qu'un vendeur y attend, jamais traduite.
+ * Un pays absent n'a pas d'exemple. Ce n'est pas un conseil : chacun y écrit ce que son régime lui demande.
+ */
+const RECEIPT_MENTION_EXAMPLES: Record<string, string> = {
+  FR: "SIRET 000 000 000 00000 · TVA non applicable, art. 293 B du CGI",
+  BE: "BE 0000.000.000",
+  DE: "USt-IdNr. DE000000000",
+  AT: "UID ATU00000000",
+  CH: "UID CHE-000.000.000",
+  IT: "P. IVA 00000000000",
+  ES: "NIF X0000000X",
+  PT: "NIF 000000000",
+  NL: "KVK 00000000 · btw NL000000000B00",
+  GB: "Company No. 00000000 · VAT No. GB 000 0000 00",
+  IE: "VAT No. IE0000000X",
+  US: "EIN 00-0000000",
+  CA: "GST/HST No. 000000000 RT0001",
+  AU: "ABN 00 000 000 000",
+  JP: "登録番号 T0000000000000",
+  BR: "CNPJ 00.000.000/0000-00",
+};
+
+/** L'aide du champ « Mention du reçu » : ce qu'un compte français y écrit ne se montre qu'à lui (#227). */
+export function receiptMentionHelp(): { hint: string; placeholder: string } {
+  const account = country();
+  return {
+    hint: account === "FR" ? t("SIRET, régime de TVA… Imprimée en bas de chaque reçu.") : t("Numéro d'entreprise, numéro de TVA… Imprimée en bas de chaque reçu."),
+    placeholder: RECEIPT_MENTION_EXAMPLES[account] ?? "",
+  };
+}
 
 /** Nom d'un mode d'envoi : ceux de La Poste en France, des noms qui valent pour toute poste ailleurs (#222). */
 export function shippingLabel(mode: ShippingMode): string {

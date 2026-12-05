@@ -71,7 +71,6 @@ export const SETTINGS: Record<string, string> = {
   "Une ligne par élément : rue, code postal et ville, pays.": "1項目につき1行：番地、郵便番号と市区町村、国。",
   "Mention du reçu": "領収書の記載事項",
   "SIRET, régime de TVA… Imprimée en bas de chaque reçu.": "事業者番号、課税区分など。各領収書の下部に印刷されます。",
-  "SIRET 000 000 000 00000 · TVA non applicable, art. 293 B du CGI": "SIRET 000 000 000 00000 · 付加価値税（TVA）適用外、CGI 第293条B",
   "Imprimante": "プリンター",
   "Le papier des bons et des reçus ; modifiable aussi au moment d'imprimer.": "納品書と領収書の用紙です。印刷時にも変更できます。",
   "Papier": "用紙",

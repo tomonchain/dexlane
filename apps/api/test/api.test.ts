@@ -1551,7 +1551,9 @@ describe("sales channels", () => {
     expect(await listing()).toMatchObject({ quantitySent: 2, status: "ACTIVE" });
 
     const order = await call("POST", `/api/listings/${published.json.id}/simulate-order`, { body: { qty: 2 } });
-    expect([order.status, order.json.channel, order.json.stage, order.json.oversold]).toEqual([201, "ebay", "TO_PREPARE", false]);
+    expect([order.status, order.json.channel, order.json.stage, order.json.oversold, order.json.country]).toEqual([201, "ebay", "TO_PREPARE", false, null]);
+    // Un acheteur fictif d'un autre pays : le pays de livraison suit la commande, pour ses documents (#227).
+    expect((await call("POST", `/api/listings/${published.json.id}/simulate-order`, { body: { qty: 1, country: "Allemagne" } })).status).toBe(400);
     expect(await listing()).toMatchObject({ quantitySent: 0, status: "PAUSED" });
     expect((await call("GET", "/api/orders")).json.counts.TO_PREPARE).toBe(2);
 
