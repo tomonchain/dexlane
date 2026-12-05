@@ -6,6 +6,7 @@
  * table de compte (`stock_items`, `offers`…) : elles additionneraient les données de tous les vendeurs.
  */
 import type { Db } from "@dexlane/db";
+import { currencyDecimals, type PriceSourceId } from "@dexlane/shared";
 
 /** « Écarlate et Violet — 151 » → « ecarlate-et-violet-151 ». */
 export function slugify(s: string): string {
@@ -59,9 +60,63 @@ export interface PublicSet {
   updatedAt: Date | null;
 }
 
+/** Une source de cotes et la façon de la lire dans la devise du marché servi (#247). */
+export interface PublicQuoteSource {
+  source: PriceSourceId;
+  /** Devise des cotes de la source : l'euro pour Cardmarket, le dollar pour TCGplayer. */
+  sourceCurrency: string;
+  /** Unités de la devise du marché pour une unité de celle de la source ; 1 sans conversion. */
+  rate: number;
+  /** Jour du taux (« 2026-12-04 ») ; null sans conversion. */
+  rateDay: string | null;
+}
+
+/**
+ * Le marché pour lequel les cotes publiques sont servies (#247) : sa devise, la source de son pays (TCGplayer aux
+ * États-Unis, Cardmarket ailleurs) et, quand la source est TCGplayer, Cardmarket en relais pour une carte qu'elle ne
+ * cote pas. Les pages publiques n'ont pas de compte : c'est l'appelant qui dit pour quel pays il affiche.
+ */
+export interface PublicMarket {
+  country: string;
+  /** Devise de tous les montants servis (`trendCents`, `fromCents`, historique). */
+  currency: string;
+  source: PublicQuoteSource;
+  fallback: PublicQuoteSource | null;
+}
+
+/** Le marché d'avant #247, servi quand rien n'est demandé : la tendance Cardmarket, en euros. */
+export const DEFAULT_PUBLIC_MARKET: PublicMarket = {
+  country: "FR", currency: "EUR", source: { source: "cardmarket", sourceCurrency: "EUR", rate: 1, rateDay: null }, fallback: null,
+};
+
+/** Ce qui se lit de chaque source : la tendance des annonces de Cardmarket, le prix du marché de TCGplayer. */
+const QUOTE_TYPE: Record<PriceSourceId, string> = { cardmarket: "LISTED_TREND", tcgplayer: "MARKET" };
+const sourcesOf = (market: PublicMarket): PublicQuoteSource[] => (market.fallback ? [market.source, market.fallback] : [market.source]);
+/** Multiplie une cote de la source pour l'écrire en unités mineures de la devise du marché (le yen n'a pas de centimes). */
+const factorOf = (q: PublicQuoteSource, market: PublicMarket) => q.rate * 10 ** (currencyDecimals(market.currency) - currencyDecimals(q.sourceCurrency));
+/** Les relevés `ps` d'une source. */
+const quotesOf = (sql: Db, q: PublicQuoteSource) => sql`ps.quote_type = ${QUOTE_TYPE[q.source]} and ps.currency = ${q.sourceCurrency}`;
+/** Les relevés `ps` de l'une des sources du marché. */
+const anyQuote = (sql: Db, market: PublicMarket) =>
+  sourcesOf(market).map((q) => sql`(${quotesOf(sql, q)})`).reduce((a, b) => sql`${a} or ${b}`);
+
+/** La dernière cote de la variante `v`, dans la devise du marché : celle de sa source, sinon celle du relais. */
+function latestCents(sql: Db, market: PublicMarket) {
+  const one = (q: PublicQuoteSource) => sql`
+    (select round(ps.amount_cents * ${factorOf(q, market)}::numeric)::int from price_snapshots ps
+      where ps.variant_id = v.id and ${quotesOf(sql, q)} order by ps.observed_at desc limit 1)`;
+  return sourcesOf(market).map(one).reduce((a, b) => sql`coalesce(${a}, ${b})`);
+}
+
+/** La plus basse des dernières cotes des variantes de la carte `c` (« à partir de »). */
+const fromCents = (sql: Db, market: PublicMarket) => sql`
+  (select min(${latestCents(sql, market)})::int from card_variants v where v.catalog_card_id = c.id)`;
+
 export interface PublicPrice {
-  /** Cote tendance Cardmarket, en centimes d'euro. */
+  /** La cote, en unités mineures de la devise du marché : tendance Cardmarket ou prix du marché TCGplayer. */
   trendCents: number;
+  /** La source de cette cote (#247). */
+  source: PriceSourceId;
   observedAt: Date;
   /** La source ne distingue pas cette variante d'une autre : la cote peut être celle de la carte en général. */
   ambiguous: boolean;
@@ -124,21 +179,15 @@ export interface PublicCard {
 }
 
 /** Colonnes d'un lien vers une carte (alias `c` pour la carte, `s` pour sa série). */
-const linkColumns = (sql: Db) => sql`
+const linkColumns = (sql: Db, market: PublicMarket) => sql`
   c.set_id, s.name as set_name, s.release_date::text as set_release_date, s.card_count_official as set_card_count_official,
   c.local_number, c.name, c.image_url,
-  (select min(p.amount_cents)::int
-     from card_variants v
-     cross join lateral (
-       select ps.amount_cents from price_snapshots ps
-        where ps.variant_id = v.id and ps.quote_type = 'LISTED_TREND' and ps.currency = 'EUR'
-        order by ps.observed_at desc limit 1) p
-    where v.catalog_card_id = c.id) as from_cents`;
+  ${fromCents(sql, market)} as from_cents`;
 
 /** Tri par numéro imprimé : 2 avant 10, puis les numéros à lettres (« TG01 »). */
 const numberOrder = (sql: Db) => sql`nullif(left(regexp_replace(c.local_number, '\\D', '', 'g'), 9), '')::int nulls last, c.local_number`;
 
-function setsQuery(sql: Db, language: string, setId?: string) {
+function setsQuery(sql: Db, language: string, market: PublicMarket, setId?: string) {
   return sql<PublicSet[]>`
     select s.id, s.name, s.serie_id, s.serie_name, s.release_date::text as release_date,
            s.card_count_official, s.card_count_total, s.logo_url, s.symbol_url,
@@ -146,7 +195,7 @@ function setsQuery(sql: Db, language: string, setId?: string) {
            count(c.id)::int as cards,
            count(c.id) filter (where exists (
              select 1 from card_variants v join price_snapshots ps on ps.variant_id = v.id
-              where v.catalog_card_id = c.id and ps.quote_type = 'LISTED_TREND' and ps.currency = 'EUR'))::int as priced_cards,
+              where v.catalog_card_id = c.id and (${anyQuote(sql, market)})))::int as priced_cards,
            greatest(max(c.synced_at), s.synced_at) as updated_at
       from catalog_sets s
       join catalog_cards c on c.set_id = s.id and c.language = s.language
@@ -156,28 +205,21 @@ function setsQuery(sql: Db, language: string, setId?: string) {
 }
 
 /** Séries qui ont au moins une carte dans le catalogue, les plus récentes d'abord. */
-export function listPublicSets(sql: Db, language: string): Promise<PublicSet[]> {
-  return setsQuery(sql, language);
+export function listPublicSets(sql: Db, language: string, market: PublicMarket = DEFAULT_PUBLIC_MARKET): Promise<PublicSet[]> {
+  return setsQuery(sql, language, market);
 }
 
 /** La série désignée par un segment d'adresse (« sv03.5-151 »), avec ses cartes dans l'ordre de la numérotation. */
-export async function getPublicSet(sql: Db, language: string, segment: string): Promise<{ set: PublicSet; cards: PublicSetCard[] } | null> {
+export async function getPublicSet(sql: Db, language: string, segment: string, market: PublicMarket = DEFAULT_PUBLIC_MARKET): Promise<{ set: PublicSet; cards: PublicSetCard[] } | null> {
   const [found] = await sql<{ id: string }[]>`
     select id from catalog_sets
      where language = ${language} and lower(id) = any(${slugPrefixes(segment)})
      order by length(id) desc limit 1`;
   if (!found) return null;
-  const [set] = await setsQuery(sql, language, found.id);
+  const [set] = await setsQuery(sql, language, market, found.id);
   if (!set) return null;
   const cards = await sql<PublicSetCard[]>`
-    select c.local_number, c.name, c.rarity, c.image_url,
-           (select min(p.amount_cents)::int
-              from card_variants v
-              cross join lateral (
-                select ps.amount_cents from price_snapshots ps
-                 where ps.variant_id = v.id and ps.quote_type = 'LISTED_TREND' and ps.currency = 'EUR'
-                 order by ps.observed_at desc limit 1) p
-             where v.catalog_card_id = c.id) as from_cents
+    select c.local_number, c.name, c.rarity, c.image_url, ${fromCents(sql, market)} as from_cents
       from catalog_cards c
      where c.set_id = ${set.id} and c.language = ${language}
      order by ${numberOrder(sql)}`;
@@ -185,8 +227,8 @@ export async function getPublicSet(sql: Db, language: string, segment: string): 
 }
 
 /** La carte désignée par sa série et un segment d'adresse (« 4-dracaufeu »), avec ses variantes et leurs cotes. */
-export async function getPublicCard(sql: Db, language: string, setSegment: string, cardSegment: string): Promise<PublicCard | null> {
-  const found = await getPublicSet(sql, language, setSegment);
+export async function getPublicCard(sql: Db, language: string, setSegment: string, cardSegment: string, market: PublicMarket = DEFAULT_PUBLIC_MARKET): Promise<PublicCard | null> {
+  const found = await getPublicSet(sql, language, setSegment, market);
   if (!found) return null;
   const prefixes = slugPrefixes(cardSegment);
   const [card] = await sql<(Omit<PublicCard, "set" | "variants" | "previous" | "next" | "related" | "relatedBy" | "sameIllustrator"> & { id: string })[]>`
@@ -196,18 +238,24 @@ export async function getPublicCard(sql: Db, language: string, setSegment: strin
      order by length(c.local_number) desc limit 1`;
   if (!card) return null;
 
+  // La cote d'une variante et son historique viennent de la même source : celle du marché, sinon son relais.
+  const price = (q: PublicQuoteSource) => sql`
+    (select jsonb_build_object('trendCents', round(ps.amount_cents * ${factorOf(q, market)}::numeric)::int, 'source', ${q.source}::text,
+                               'observedAt', ps.observed_at, 'ambiguous', ps.variant_ambiguous)
+       from price_snapshots ps
+      where ps.variant_id = v.id and ${quotesOf(sql, q)}
+      order by ps.observed_at desc limit 1)`;
+  const history = (q: PublicQuoteSource) => sql`
+    (select jsonb_agg(jsonb_build_object('day', d.day, 'cents', d.cents) order by d.day)
+       from (select ps.observed_at::date::text as day,
+                    round((array_agg(ps.amount_cents order by ps.observed_at desc))[1] * ${factorOf(q, market)}::numeric)::int as cents
+               from price_snapshots ps
+              where ps.variant_id = v.id and ${quotesOf(sql, q)} and ps.observed_at > now() - interval '180 days'
+              group by 1) d)`;
   const variants = await sql<(Omit<PublicVariant, "price"> & { price: (Omit<PublicPrice, "observedAt"> & { observedAt: string }) | null })[]>`
     select v.finish, v.edition, v.subtype, v.stamp,
-           (select jsonb_build_object('trendCents', ps.amount_cents, 'observedAt', ps.observed_at, 'ambiguous', ps.variant_ambiguous)
-              from price_snapshots ps
-             where ps.variant_id = v.id and ps.quote_type = 'LISTED_TREND' and ps.currency = 'EUR'
-             order by ps.observed_at desc limit 1) as price,
-           coalesce((select jsonb_agg(jsonb_build_object('day', d.day, 'cents', d.cents) order by d.day)
-                       from (select ps.observed_at::date::text as day, (array_agg(ps.amount_cents order by ps.observed_at desc))[1] as cents
-                               from price_snapshots ps
-                              where ps.variant_id = v.id and ps.quote_type = 'LISTED_TREND' and ps.currency = 'EUR'
-                                and ps.observed_at > now() - interval '180 days'
-                              group by 1) d), '[]'::jsonb) as history
+           ${sourcesOf(market).map(price).reduce((a, b) => sql`coalesce(${a}, ${b})`)} as price,
+           coalesce(${sourcesOf(market).map(history).reduce((a, b) => sql`${a}, ${b}`)}, '[]'::jsonb) as history
       from card_variants v
      where v.catalog_card_id = ${card.id}
      order by v.finish, v.edition, v.subtype, v.stamp`;
@@ -226,7 +274,7 @@ export async function getPublicCard(sql: Db, language: string, setSegment: strin
   // (Dresseur, Énergie), la carte du même nom dans d'autres séries. Les plus récentes d'abord.
   const relatedBy = card.dexIds?.length ? "pokedex" : "name";
   const related = await sql<PublicCardLink[]>`
-    select ${linkColumns(sql)}
+    select ${linkColumns(sql, market)}
       from catalog_cards c
       join catalog_sets s on s.id = c.set_id and s.language = c.language
      where c.language = ${language} and c.id <> ${card.id}
@@ -235,7 +283,7 @@ export async function getPublicCard(sql: Db, language: string, setSegment: strin
      limit 12`;
   const sameIllustrator = card.illustrator
     ? await sql<PublicCardLink[]>`
-        select ${linkColumns(sql)}
+        select ${linkColumns(sql, market)}
           from catalog_cards c
           join catalog_sets s on s.id = c.set_id and s.language = c.language
          where c.language = ${language} and c.id <> ${card.id} and c.illustrator = ${card.illustrator}
@@ -257,15 +305,15 @@ export async function getPublicCard(sql: Db, language: string, setSegment: strin
 }
 
 /** Pages de cartes à proposer aux moteurs : celles qui ont une cote (les autres n'apportent rien de plus que la série). */
-export function listPublicCardsForSitemap(sql: Db, language: string): Promise<{ setId: string; setName: string; localNumber: string; name: string; updatedAt: Date }[]> {
+export function listPublicCardsForSitemap(sql: Db, language: string, market: PublicMarket = DEFAULT_PUBLIC_MARKET): Promise<{ setId: string; setName: string; localNumber: string; name: string; updatedAt: Date }[]> {
   return sql`
     select c.set_id, s.name as set_name, c.local_number, c.name,
            greatest(c.synced_at, (select max(ps.observed_at) from card_variants v join price_snapshots ps on ps.variant_id = v.id
-                                   where v.catalog_card_id = c.id and ps.quote_type = 'LISTED_TREND')) as updated_at
+                                   where v.catalog_card_id = c.id and (${anyQuote(sql, market)}))) as updated_at
       from catalog_cards c
       join catalog_sets s on s.id = c.set_id and s.language = c.language
      where c.language = ${language}
        and exists (select 1 from card_variants v join price_snapshots ps on ps.variant_id = v.id
-                    where v.catalog_card_id = c.id and ps.quote_type = 'LISTED_TREND' and ps.currency = 'EUR')
+                    where v.catalog_card_id = c.id and (${anyQuote(sql, market)}))
      order by s.release_date desc nulls last, c.set_id, ${numberOrder(sql)}`;
 }

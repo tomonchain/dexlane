@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import {
-  createTcgdexClient, findCandidates, getSetDetail, getPublicCard, getPublicSet, listPublicCardsForSitemap, listPublicSets, setSetCode, catalogImportStatus, importNextSets, listSets, syncSet, syncSetList, type TcgdexClient, refreshTrackedPrices, searchCatalog,
+  createTcgdexClient, findCandidates, getSetDetail, getPublicCard, getPublicSet, listPublicCardsForSitemap, listPublicSets, DEFAULT_PUBLIC_MARKET, type PublicMarket, setSetCode, catalogImportStatus, importNextSets, listSets, syncSet, syncSetList, type TcgdexClient, refreshTrackedPrices, searchCatalog,
 } from "@dexlane/catalog";
 import { OWNER_ACCOUNT_ID, accountMarket, withAccount, withTx, type Db } from "@dexlane/db";
 import {
@@ -16,12 +16,12 @@ import {
 import {
   scanEbayDeals, listEbayDeals, updateEbayWatch, claimNewDeals, EBAY_DEAL_FEATURE, BUYING_FEATURE, type DealSource,
   estimateVariants, findDeals, listWatched, platformPrices, trendingCards, unwatchCard, updateWatched, watchCard, getPricingSettings, saleCostCents, priceHistory, listOfferPricing, quoteVariant, refreshOfferPricing, refreshPricing, savePricingSettings, setOfferPrice, getAlertSettings, getDashboard, listPriceMoves, saveAlertSettings, salesInsights,
-  ecbRates, feePresets, SITE_FEES, priceReference, refreshRates, type RatesSource,
+  ecbRates, feePresets, SITE_FEES, marketReference, priceReference, refreshRates, type RatesSource,
 } from "@dexlane/pricing";
 import {
   MAX_IMAGE_BYTES, RecognitionError, assertSupportedImage, identifyCard, type CardImage, type CardRecognizer, type ImageMediaType, addItem, createBatch, findItem, getBatch, listBatches, listItems, receiveBatch, receiveReady, setItemBack, updateBatch, updateItem,
 } from "@dexlane/scan";
-import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, DomainError, cardLanguageOf, interfaceLocale } from "@dexlane/shared";
+import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, DomainError, cardLanguageOf, currencyOf, defaultPriceSource, interfaceLocale } from "@dexlane/shared";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { categoryAvailable, emailLocale, openEditionCategories, registerTemplates, setEmailPreferences } from "@dexlane/email";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -1252,26 +1252,46 @@ export function createApp(deps: AppDeps) {
 
   // Pages publiques des séries et des cartes (dexlane.app/series) : catalogue commun et cotes seulement, jamais les
   // données d'un compte (voir @dexlane/catalog, public.ts).
+  /**
+   * Le marché du visiteur d'une page publique (#247) : la devise de son pays et la source de ses cotes, TCGplayer en
+   * dollars aux États-Unis, la tendance Cardmarket convertie au dernier taux connu ailleurs. Sans taux pour sa devise,
+   * les cotes sont servies dans celle de la source, sans conversion : `currency` le dit.
+   */
+  const publicMarket = async (country: string | undefined): Promise<PublicMarket> => {
+    if (!country) return DEFAULT_PUBLIC_MARKET;
+    const ref = await marketReference(sql, currencyOf(country), defaultPriceSource(country));
+    if (ref.rate === null) return { country, currency: ref.sourceCurrency, source: { source: ref.source, sourceCurrency: ref.sourceCurrency, rate: 1, rateDay: null }, fallback: null };
+    const { fallback } = ref;
+    return {
+      country, currency: ref.currency,
+      source: { source: ref.source, sourceCurrency: ref.sourceCurrency, rate: ref.rate, rateDay: ref.rateDay },
+      fallback: fallback && fallback.rate !== null ? { source: fallback.source, sourceCurrency: fallback.sourceCurrency, rate: fallback.rate, rateDay: fallback.rateDay } : null,
+    };
+  };
   app.get("/api/public/catalog/sets", async (c) => {
-    const { language } = parse(s.publicLanguageQuery, c.req.query());
-    return c.json({ sets: await listPublicSets(sql, language) });
+    const { language, country } = parse(s.publicCatalogQuery, c.req.query());
+    const market = await publicMarket(country);
+    return c.json({ sets: await listPublicSets(sql, language, market), market });
   });
   app.get("/api/public/catalog/sets/:set", async (c) => {
-    const { language } = parse(s.publicLanguageQuery, c.req.query());
-    const found = await getPublicSet(sql, language, parse(s.publicSegment, c.req.param("set")));
+    const { language, country } = parse(s.publicCatalogQuery, c.req.query());
+    const market = await publicMarket(country);
+    const found = await getPublicSet(sql, language, parse(s.publicSegment, c.req.param("set")), market);
     if (!found) throw new HttpError(404, "CATALOG_SET_NOT_FOUND", "this set is not known for this language");
-    return c.json(found);
+    return c.json({ ...found, market });
   });
   app.get("/api/public/catalog/sets/:set/cards/:card", async (c) => {
-    const { language } = parse(s.publicLanguageQuery, c.req.query());
-    const card = await getPublicCard(sql, language, parse(s.publicSegment, c.req.param("set")), parse(s.publicSegment, c.req.param("card")));
+    const { language, country } = parse(s.publicCatalogQuery, c.req.query());
+    const market = await publicMarket(country);
+    const card = await getPublicCard(sql, language, parse(s.publicSegment, c.req.param("set")), parse(s.publicSegment, c.req.param("card")), market);
     if (!card) throw new HttpError(404, "CATALOG_CARD_NOT_FOUND", "this card is not known for this language");
-    return c.json(card);
+    return c.json({ ...card, market });
   });
   app.get("/api/public/catalog/sitemap", async (c) => {
-    const { language } = parse(s.publicLanguageQuery, c.req.query());
-    const [sets, cards] = await Promise.all([listPublicSets(sql, language), listPublicCardsForSitemap(sql, language)]);
-    return c.json({ sets, cards });
+    const { language, country } = parse(s.publicCatalogQuery, c.req.query());
+    const market = await publicMarket(country);
+    const [sets, cards] = await Promise.all([listPublicSets(sql, language, market), listPublicCardsForSitemap(sql, language, market)]);
+    return c.json({ sets, cards, market });
   });
 
   // ───────────────────────── Synchronisation du catalogue ─────────────────────────

@@ -23,6 +23,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Catalogue public selon le marché du visiteur : les routes `GET /api/public/catalog/*` acceptent `country` et servent
+  alors les cotes dans la devise de ce pays, d'après sa source (prix du marché TCGplayer en dollars aux États-Unis,
+  tendance Cardmarket convertie au taux du jour ailleurs). Chaque réponse dit son marché (`market`) et chaque cote sa
+  source. Sans `country`, rien ne change (#247).
 - Bon de livraison et reçu dans la langue de l'acheteur : une commande livrée en Allemagne s'imprime en allemand, avec
   les dates et les montants écrits à l'allemande ; l'anglais quand l'interface ne parle pas la langue du pays, la
   langue du vendeur pour une vente directe. La liste de prélèvement reste dans la langue du vendeur. En simulation, un
