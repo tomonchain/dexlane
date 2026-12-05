@@ -1,13 +1,15 @@
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
+import { dailyPriceDeadline } from "@dexlane/shared";
 import { callApi } from "@/lib/backend";
 import { recordCronRun } from "@/lib/cron";
 
 export const dynamic = "force-dynamic";
+// La même durée que TASK_MAX_MS (@dexlane/shared), écrite en clair : Next lit cette valeur sans exécuter le module.
 export const maxDuration = 300;
 
-/** Au-delà de ce temps, les comptes restants attendent le passage suivant (la fonction s'arrête à `maxDuration`). */
-const BUDGET_MS = 240_000;
+/** Une étape plus longue que cela est écrite dans les journaux : si la tâche est arrêtée en route, on sait où (#271). */
+const SLOW_STEP_MS = 30_000;
 
 /**
  * Tâche quotidienne (Vercel Cron, voir vercel.json), appelée chaque heure : elle traite les comptes dont la journée
@@ -18,6 +20,10 @@ const BUDGET_MS = 240_000;
  * les avis à demander, recalcule la progression (ventes confirmées, niveau, succès) et génère les récaps dus, met en file
  * les e-mails du jour, puis envoie le résumé du matin sur les téléphones abonnés. Enfin, une fois pour l'installation, le rapport anonyme du jour (#131,
  * coupé par `DEXLANE_TELEMETRY=off`). Vercel présente `CRON_SECRET` en jeton porteur ; sans lui, rien ne s'exécute.
+ *
+ * La fonction est arrêtée net à `maxDuration` : le relevé des cotes, l'étape la plus longue, reçoit un délai tiré du
+ * temps qui reste (`dailyPriceDeadline`), et un compte qui n'aurait plus le temps d'aller au bout attend le passage
+ * suivant (#271).
  */
 export async function GET(req: NextRequest): Promise<Response> {
   const secret = process.env.CRON_SECRET ?? "";
@@ -28,12 +34,16 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
   const startedAt = new Date();
   const run = async (path: string, accountId?: string, body?: unknown) => {
+    const began = Date.now();
     try {
       const res = await callApi(path, { method: "POST", accountId, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       return { status: res.status, body: (await res.json().catch(() => null)) as unknown };
     } catch (e) {
       console.error(e);
       return { status: 502, body: null };
+    } finally {
+      const took = Date.now() - began;
+      if (took > SLOW_STEP_MS) console.warn(`[cron/daily] ${path.split("?")[0]} : ${Math.round(took / 1000)} s`);
     }
   };
   // Chaque compte actif a ses cartes, son planning, ses canaux et ses abonnements : la tâche tourne pour chacun, au
@@ -55,11 +65,13 @@ export async function GET(req: NextRequest): Promise<Response> {
   const accounts = [];
   let deferred = 0;
   for (const [index, accountId] of accountIds.entries()) {
-    if (Date.now() - startedAt.getTime() > BUDGET_MS) {
+    // Plus assez de temps pour un compte entier : lui et les suivants attendent le passage suivant.
+    const priceDeadline = dailyPriceDeadline(Date.now() - startedAt.getTime());
+    if (priceDeadline === null) {
       deferred = accountIds.length - index;
       break;
     }
-    const prices = await run("/api/prices/refresh", accountId);
+    const prices = await run(`/api/prices/refresh?deadlineMs=${priceDeadline}`, accountId);
     const publications = await run("/api/publications/run", accountId);
     const channels = await run("/api/channels/sync", accountId);
     // Où en sont les colis, puis les avis à demander pour les ventes livrées depuis 24 h.

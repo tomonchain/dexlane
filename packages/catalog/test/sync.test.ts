@@ -156,4 +156,21 @@ describe("refreshTrackedPrices", () => {
     });
     expect(await run).toEqual({ cards: 2, pricesInserted: missing.length, errors: 0, remaining: 0 });
   });
+
+  it("stops starting reads at its deadline and says what is left for the next run (#271)", async () => {
+    const cards = [card("swsh3-136"), card("base1-4")];
+    const client: TcgdexClient = fakeClient(cards);
+    await syncSet(sql, client, "fr", "swsh3");
+    await syncSet(sql, client, "fr", "base1");
+    // Une source lente : chaque carte prend plus longtemps que le délai donné au relevé.
+    const slow: TcgdexClient = fakeClient(cards, {
+      getCard: async (language, id) => {
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        return client.getCard(language, id);
+      },
+    });
+    const result = await refreshTrackedPrices(sql, slow, { bigFromCents: 1, concurrency: 1, deadlineMs: 60 });
+    // La lecture en cours va au bout ; la suivante n'est pas lancée, et elle est comptée comme restante.
+    expect(result).toMatchObject({ cards: 1, errors: 0, remaining: 1 });
+  });
 });

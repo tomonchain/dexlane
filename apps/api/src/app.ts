@@ -1132,7 +1132,8 @@ export function createApp(deps: AppDeps) {
   });
 
   app.post("/api/prices/refresh", async (c) => {
-    const refreshed = await refreshTrackedPrices(sql, catalogSource());
+    const { deadlineMs } = parse(s.priceRefreshQuery, c.req.query());
+    const refreshed = await refreshTrackedPrices(sql, catalogSource(), deadlineMs === undefined ? {} : { deadlineMs });
     // Des cotes converties bougent avec le taux du jour, même sans nouveau relevé (#220).
     const converted = (await priceReference(sql)).rate !== 1;
     return c.json({ ...refreshed, repriced: refreshed.pricesInserted > 0 || converted ? await refreshPricing(sql) : 0 });

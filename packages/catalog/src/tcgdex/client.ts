@@ -16,22 +16,36 @@ export interface HttpClientOptions {
   /** Requêtes simultanées maximum (API publique gratuite : rester raisonnable). */
   concurrency?: number;
   retries?: number;
+  /**
+   * Délai d'une requête, en millisecondes (15 secondes par défaut). Sans lui, une connexion qui reste ouverte sans
+   * répondre retient indéfiniment la tâche qui lit (#271). Un délai dépassé n'est pas retenté : la source peine déjà.
+   */
+  timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }
 
 export function createTcgdexClient(opts: HttpClientOptions = {}): TcgdexClient {
   const baseUrl = opts.baseUrl ?? "https://api.tcgdex.net/v2";
   const retries = opts.retries ?? 3;
+  const timeoutMs = opts.timeoutMs ?? 15_000;
   const doFetch = opts.fetchImpl ?? fetch;
   const limit = semaphore(opts.concurrency ?? 4);
 
   async function get<T>(path: string, allow404 = false): Promise<T | null> {
     return limit(async () => {
       for (let attempt = 0; ; attempt++) {
-        const res = await doFetch(`${baseUrl}${path}`, {
-          headers: { accept: "application/json", "user-agent": "dexlane-catalog-sync" },
-        });
-        if (res.ok) return (await res.json()) as T;
+        let res: Response;
+        try {
+          res = await doFetch(`${baseUrl}${path}`, {
+            headers: { accept: "application/json", "user-agent": "dexlane-catalog-sync" },
+            signal: AbortSignal.timeout(timeoutMs),
+          });
+          // Le corps se lit sous le même délai : une réponse commencée puis interrompue ne retient pas non plus.
+          if (res.ok) return (await res.json()) as T;
+        } catch (e) {
+          if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw new Error(`TCGdex ${path} → timeout`);
+          throw e;
+        }
         if (res.status === 404 && allow404) return null;
         const retryable = res.status === 429 || res.status >= 500;
         if (!retryable || attempt >= retries) {
