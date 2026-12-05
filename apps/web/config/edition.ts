@@ -41,6 +41,12 @@ export interface Edition {
    * façon, par un champ à son nom (#225).
    */
   en?: Record<string, string>;
+  /**
+   * Texte français des codes d'erreur que l'API de l'édition ajoute (`apps/api/src/edition.ts`), par code (#276) ;
+   * `{nom}` y est remplacé par `details.nom`, et le texte se traduit comme les autres textes de ce fichier (`en`).
+   * Absent : aucun (une installation n'émet que les codes du cœur, dans `lib/errors.ts`).
+   */
+  errors?: Record<string, string>;
 }
 
 export const EDITION: Edition = {

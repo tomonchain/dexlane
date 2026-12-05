@@ -1,3 +1,4 @@
+import { EDITION } from "../config/edition";
 import { t } from "./i18n";
 
 /*
@@ -8,6 +9,7 @@ import { t } from "./i18n";
  *
  * Un code à plusieurs causes les distingue par `details.reason` ; sans motif connu, il garde un texte général.
  * Chaque code que l'API émet doit figurer ici : `pnpm --filter @dexlane/web test` le vérifie (`scripts/errors-check.ts`).
+ * Ceux qu'une édition ajoute avec ses propres routes ont leur texte dans `config/edition.ts` (`errors`, #276).
  */
 
 type Details = Record<string, unknown>;
@@ -264,11 +266,28 @@ const TEXTS: Record<string, (d: Details) => string> = {
   REVIEW_MESSAGE_TOO_LONG: (d) => (text(d.max) ? t("Le message dépasse {max} caractères.", { max: text(d.max)! }) : t("Le message est trop long.")),
 };
 
-/** Les codes que l'interface sait dire. */
-export const KNOWN_ERROR_CODES: ReadonlySet<string> = new Set(Object.keys(TEXTS));
+/**
+ * Codes que l'API de l'édition ajoute (#276) : leur texte est dans `EDITION.errors`, `{nom}` y prend `details.nom`.
+ */
+const EDITION_TEXTS: Record<string, string> = EDITION.errors ?? {};
+function editionText(template: string, d: Details): string {
+  const vars: Record<string, string> = {};
+  for (const [key, value] of Object.entries(d)) {
+    const said = text(value);
+    if (said !== null) vars[key] = said;
+  }
+  return t(template, vars);
+}
+
+/** Les codes que l'interface sait dire : ceux du cœur, puis ceux de l'édition. */
+export const KNOWN_ERROR_CODES: ReadonlySet<string> = new Set([...Object.keys(TEXTS), ...Object.keys(EDITION_TEXTS)]);
 
 /** Le texte d'une erreur de l'API dans la langue de l'utilisateur ; null pour un code que la table ne connaît pas. */
 export function errorText(code: string | undefined, details?: unknown): string | null {
-  const entry = code ? TEXTS[code] : undefined;
-  return entry ? entry(details && typeof details === "object" ? (details as Details) : {}) : null;
+  if (!code) return null;
+  const d = details && typeof details === "object" ? (details as Details) : {};
+  const entry = TEXTS[code];
+  if (entry) return entry(d);
+  const template = EDITION_TEXTS[code];
+  return template === undefined ? null : editionText(template, d);
 }
