@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, CalendarClock, Check, ChevronUp, Copy, Download, Images, Megaphone, MoveRight, Package, RefreshCw, ScanLine, Search, ShoppingCart, SlidersHorizontal, Wand2, X } from "lucide-react";
+import { BadgeCheck, CalendarClock, Check, ChevronUp, Download, Images, MoveRight, Package, ScanLine, Search, SlidersHorizontal, X } from "lucide-react";
 import { DropdownMenu, Popover } from "radix-ui";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -9,65 +9,34 @@ import { toast } from "sonner";
 import { AddMenu } from "@/components/add-menu";
 import { CardThumb } from "@/components/card-chooser";
 import { LocationPicker } from "@/components/location-picker";
-import { OfferPhotos } from "@/components/offer-photos";
-import { PhotoStack, PhotoViewer, type ViewerPhoto } from "@/components/photo-viewer";
 import { PlanModal } from "@/components/plan-modal";
 import { useAccount } from "@/components/plan";
-import { CreateLotModal, GradingEditor, SuggestionsPanel } from "@/components/stock-extras";
-import { PriceHistory } from "@/components/price-history";
-import { SalesBasis } from "@/components/sales-basis";
+import { CreateLotModal } from "@/components/stock-extras";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { ActionBar } from "@/components/ui/action-bar";
 import { Code, Page, PageHeader, Spinner } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { Pagination, SegmentedTabs } from "@/components/ui/tabs";
-import { ApiError, api } from "@/lib/api";
-import { useCardImage } from "@/lib/card-image";
-import { dayLabel, formatMoney, formatNumber, inCurrency, moneyRange, moneySymbol, parseMoney, scaledAmount, variantLabel } from "@/lib/format";
+import { api } from "@/lib/api";
+import { formatMoney, formatNumber, moneyRange, parseMoney, scaledAmount } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { CONFIDENCE_LABEL, age, moneyInput, quoteLabel, reasonLabel, sourceNote } from "@/lib/pricing";
-import { type AccountSummary, type ChannelState, type ListingBlocker, type StockDetail, type StockFacets, type StockPage, type StockRow, type StockStatus } from "@/lib/types";
+import { CONFIDENCE_LABEL, age, moneyInput, quoteLabel, sourceNote } from "@/lib/pricing";
+import { type ChannelState, type StockFacets, type StockPage, type StockRow, type StockStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { composeMissingVisuals } from "@/lib/visuals";
 import { exportStockCsv } from "@/lib/export";
-import { InspectorSkeleton, StockRowsSkeleton } from "@/components/skeletons";
+import { StockRowsSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
 import { conditionCode, conditionLabel, conditionName } from "@/lib/conditions";
 import { StockPositions } from "@/components/stock-positions";
 import { StockTabs, stockCategory } from "@/components/stock-tabs";
 import { SuppliesView } from "@/components/supplies";
-import { MovementsView, RecentMovements } from "@/components/stock-movements";
+import { MovementsView } from "@/components/stock-movements";
+import { StatusMark, StockCard, stockMessage, stockSubtitle } from "@/components/stock-card";
 
 const PAGE_SIZE = 50;
 type Filter = StockStatus | "ALL";
 type Sort = "recent" | "value" | "name";
-
-const STATUS: Record<StockStatus, { label: string; dot: string }> = {
-  TO_PRICE: { label: "À tarifer", dot: "bg-brand" },
-  READY: { label: "Prête", dot: "bg-foreground/35" },
-  LISTED: { label: "En ligne", dot: "bg-success" },
-  DRAFT: { label: "Brouillon", dot: "border border-muted-foreground/70" },
-};
-const BLOCKERS: Record<ListingBlocker, string> = { PRICE: "un prix", PHOTO: "une photo de l'exemplaire", VARIANT: "une variante confirmée" };
-const ERRORS: Record<string, string> = {
-  FLOOR_ABOVE_TARGET: "Ce prix est inférieur au plancher de l'offre.",
-  CHANNEL_DISABLED: "Ce canal est désactivé.",
-  LISTING_NOT_READY: "Il manque un prix, une photo ou une variante confirmée pour publier.",
-  OFFER_NOT_SELLABLE: "Cette carte n'a plus de stock vendable.",
-};
-const message = (e: unknown) => (e instanceof ApiError ? (ERRORS[e.code] ? t(ERRORS[e.code]!) : e.message) : (e as Error).message);
-const subtitle = (r: StockRow) => `${r.setName ?? r.setId.toUpperCase()} · ${r.localNumber} · ${variantLabel(r)}`;
-
-
-function StatusMark({ status, plannedOn }: { status: StockStatus; plannedOn?: string | null }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap">
-      <span className={cn("size-2 rounded-full", STATUS[status].dot)} aria-hidden />
-      {plannedOn && status === "READY" ? t("Planifiée {day}", { day: dayLabel(plannedOn) }) : t(STATUS[status].label)}
-    </span>
-  );
-}
 
 /** Prix d'une ligne, modifiable sur place : cliquer, taper, Entrée. Un prix suggéré s'accepte d'un clic. */
 function PriceCell({ row, onSaved }: { row: StockRow; onSaved: () => void }) {
@@ -81,7 +50,7 @@ function PriceCell({ row, onSaved }: { row: StockRow; onSaved: () => void }) {
       setDraft(null);
       onSaved();
     } catch (e) {
-      toast.error(message(e));
+      toast.error(stockMessage(e));
     } finally {
       setSaving(false);
     }
@@ -465,7 +434,7 @@ function Stock({ tabs }: { tabs: ReactNode }) {
       }
       toast.success(tn(done, "{n} prix accepté", "{n} prix acceptés"));
     } catch (e) {
-      toast.error(message(e));
+      toast.error(stockMessage(e));
     } finally {
       setAccepting(false);
       changed();
@@ -504,7 +473,7 @@ function Stock({ tabs }: { tabs: ReactNode }) {
       );
       setChecked(new Map());
     } catch (e) {
-      toast.error(message(e));
+      toast.error(stockMessage(e));
     } finally {
       setBulkBusy(false);
       changed();
@@ -515,8 +484,9 @@ function Stock({ tabs }: { tabs: ReactNode }) {
     setFilters((current) => ({ ...current, [key]: value }));
     setPage(1);
   };
+  const closeCard = useCallback(() => setSelected(null), []);
   const inspector = selected && (
-    <Inspector key={selected} offerId={selected} version={version} channels={channels} account={account} onChanged={changed} onClose={() => setSelected(null)} />
+    <StockCard key={selected} layout="panel" offerId={selected} version={version} channels={channels} account={account} onChanged={changed} onMissing={closeCard} onClose={closeCard} />
   );
 
   return (
@@ -676,7 +646,7 @@ function Stock({ tabs }: { tabs: ReactNode }) {
                             : <CardThumb imageUrl={row.imageUrl} size="sm" className="w-8 rounded-[3px]" />}
                           <span className="grid min-w-0">
                             <span className="truncate font-medium">{row.name}</span>
-                            <span className="truncate text-xs text-muted-foreground"><span className="sm:hidden">{conditionCode(row.condition)} · {row.setCode} · </span>{subtitle(row)}</span>
+                            <span className="truncate text-xs text-muted-foreground"><span className="sm:hidden">{conditionCode(row.condition)} · {row.setCode} · </span>{stockSubtitle(row)}</span>
                           </span>
                         </span>
                       </td>
@@ -771,284 +741,3 @@ function useIsDesktop() {
   }, []);
   return desktop;
 }
-
-function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="grid gap-2.5 border-t px-4 py-4">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Figure({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-0.5" title={hint}>
-      <dt className="text-xs text-muted-foreground">{label}{hint && <span className="sr-only">{t(" : {hint}", { hint })}</span>}</dt>
-      <dd className="tabular text-sm font-medium">{children}</dd>
-    </div>
-  );
-}
-
-/** Panneau d'une carte : tout ce qui sert à la vendre, au même endroit. */
-function Inspector({ offerId, version, channels, account, onChanged, onClose }: {
-  offerId: string;
-  version: number;
-  channels: ChannelState[];
-  account: AccountSummary | null;
-  onChanged: () => void;
-  onClose: () => void;
-}) {
-  const [detail, setDetail] = useCachedState<StockDetail>(`stock:detail:${offerId}`);
-  const [supplies, setSupplies] = useState(0);
-  const [price, setPrice] = useState("");
-  const [busy, setBusy] = useState(false);
-  // Après une action, la fiche attend d'être relue : ses photos affichées peuvent ne plus exister (#78).
-  const [reloading, setReloading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const loadedFor = useRef<string | null>(null);
-  // Sleeve et top-loader : ce que coûte chaque carte vendue, en plus de son prix d'achat.
-  useEffect(() => {
-    // Fournitures par carte : d'après les prix du stock s'ils sont renseignés, sinon les frais d'envoi.
-    api.shippingCosts().then((c) => setSupplies(c.stock ? c.stock.perCardCents : c.supplies.sleeveCents + c.supplies.toploaderCents)).catch(() => setSupplies(0));
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    api.stockDetail(offerId)
-      .then((d) => {
-        if (cancelled) return;
-        setDetail(d);
-        setReloading(false);
-        // Le champ suit le prix enregistré, sans écraser une saisie en cours sur la même carte.
-        if (loadedFor.current !== `${offerId}:${d.targetPriceCents}`) setPrice(d.targetPriceCents === null ? "" : moneyInput(d.targetPriceCents));
-        loadedFor.current = `${offerId}:${d.targetPriceCents}`;
-      })
-      .catch((e: ApiError) => {
-        if (cancelled) return;
-        setReloading(false);
-        if (e.status === 404) onClose();
-        else setError(e.message);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [offerId, version, onClose]);
-
-  async function run(action: () => Promise<string | void>) {
-    setBusy(true);
-    setError(null);
-    try {
-      const done = await action();
-      if (done) toast.success(done);
-    } catch (e) {
-      setError(message(e));
-    } finally {
-      setReloading(true);
-      setBusy(false);
-      onChanged();
-    }
-  }
-
-  // Avant tout retour anticipé : un hook s'appelle à chaque rendu.
-  const catalogPicture = useCardImage(detail?.imageUrl ?? null, "high");
-  const [viewing, setViewing] = useState<number | null>(null);
-  if (!detail) {
-    return error ? <aside className="rounded-lg border bg-card p-4 text-sm text-muted-foreground lg:sticky lg:top-6">{error}</aside> : <InspectorSkeleton />;
-  }
-  const d = detail;
-  const cents = parseMoney(price);
-  const dirty = cents !== null && cents !== d.targetPriceCents;
-  const savePrice = (value: number) => run(async () => {
-    await api.setOfferPrice(d.offerId, { targetPriceCents: value });
-  });
-  const copy = (text: string, done: string) => void navigator.clipboard?.writeText(text).then(() => toast.success(done));
-  // Les vues de l'exemplaire : scans recto et verso, visuels d'annonce, puis l'image du catalogue.
-  const frontScan = d.photos.find((p) => p.kind === "SCAN_FRONT");
-  const backScan = d.photos.find((p) => p.kind === "SCAN_BACK");
-  const visuals = d.photos.filter((p) => p.kind === "LISTING");
-  const views: ViewerPhoto[] = [
-    ...(frontScan ? [{ src: frontScan.url, label: t("Recto") }] : []),
-    ...(backScan ? [{ src: backScan.url, label: t("Verso") }] : []),
-    ...visuals.map((p, i) => ({ src: p.url, label: visuals.length > 1 ? t("Photo d'annonce {n}", { n: i + 1 }) : t("Photo d'annonce"), shape: "square" as const })),
-    ...(catalogPicture.src ? [{ src: catalogPicture.src, label: t("Image du catalogue") }] : []),
-  ];
-
-  return (
-    <aside className="overflow-hidden rounded-lg border bg-card lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto" aria-label={t("Carte {name}", { name: d.name })} data-testid="stock-inspector">
-      <div className="flex gap-3 p-4">
-        {views.length > 0
-          ? <PhotoStack front={views[0]!} back={frontScan && backScan ? views[1] : null} onOpen={setViewing} className="w-24" />
-          : <CardThumb imageUrl={null} size="lg" />}
-        {viewing !== null && <PhotoViewer photos={views} start={viewing} title={`${d.name} · ${conditionCode(d.condition)}`} onClose={() => setViewing(null)} />}
-        <div className="grid min-w-0 flex-1 content-start gap-1">
-          <h2 className="text-base leading-snug font-semibold [overflow-wrap:anywhere]">
-            <Link href={`/card/${d.catalogCardId}`} className="underline-offset-2 outline-none hover:underline focus-visible:underline" title={t("Fiche de la carte : toutes ses variantes et tous ses exemplaires")}>{d.name}</Link>
-          </h2>
-          <p className="text-[13px] text-muted-foreground"><Code className="font-medium text-foreground/80">{d.setCode}</Code> · {subtitle(d)} · {conditionCode(d.condition)}</p>
-          <div className="mt-1"><StatusMark status={d.status} /></div>
-        </div>
-        <button type="button" onClick={onClose} aria-label={t("Fermer la fiche")} className="hidden size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/30 lg:flex">
-          <X className="size-4" />
-        </button>
-      </div>
-
-      <dl className="grid grid-cols-4 gap-3 border-t px-4 py-3">
-        <Figure label={t("En stock")}>{d.onHand}</Figure>
-        <Figure label={t("Vendable")}>{d.available}</Figure>
-        <Figure label={t("Coût")}>{formatMoney(d.averageCostCents)}</Figure>
-        <Figure label={t("Marge")} hint={t("{formula}. L'affranchissement et l'enveloppe se comptent sur la vente, en face du port facturé.", {
-          formula: supplies > 0 ? t("Prix − coût d'achat − fournitures par carte ({price})", { price: formatMoney(supplies) }) : t("Prix − coût d'achat"),
-        })}>
-          <span data-testid="stock-margin">{d.targetPriceCents === null ? "—" : formatMoney(d.targetPriceCents - d.averageCostCents - supplies)}</span>
-        </Figure>
-      </dl>
-
-      <Section title={t("Prix")}>
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (cents !== null && dirty) void savePrice(cents);
-          }}
-        >
-          <span className="relative min-w-0 flex-1">
-            <input
-              inputMode="decimal"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              placeholder={d.suggestedPriceCents === null ? t("Prix de vente") : moneyInput(d.suggestedPriceCents)}
-              aria-label={inCurrency(t("Prix de vente"))}
-              aria-invalid={price !== "" && cents === null}
-              className="tabular h-10 w-full rounded-md border border-input bg-card pr-8 pl-3 text-base font-medium outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/15 aria-invalid:border-destructive"
-            />
-            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">{moneySymbol()}</span>
-          </span>
-          <Button type="submit" disabled={busy || !dirty}>{t("Enregistrer")}</Button>
-        </form>
-        <div className="flex items-end justify-between gap-3">
-          <div className="grid gap-1 text-[13px] text-muted-foreground">
-            <SalesBasis reference={d.reference} sales={d.sales} />
-            {d.suggestedPriceCents !== null && d.suggestedPriceCents !== d.targetPriceCents && (
-              <p>
-                {t("Suggéré pour cet état :")} <span className="tabular font-medium text-foreground">{formatMoney(d.suggestedPriceCents)}</span>{" "}
-                <button type="button" disabled={busy} onClick={() => savePrice(d.suggestedPriceCents!)} className="font-medium text-foreground underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring/40">
-                  {t("Accepter")}
-                </button>
-              </p>
-            )}
-            {d.priceReasons.map((r) => <p key={r} className="text-warning">{reasonLabel(r)}</p>)}
-          </div>
-        </div>
-      </Section>
-
-      <section className="border-t px-4 py-4">
-        <PriceHistory variantId={d.variantId} />
-      </section>
-
-      <Section title={t("Gradation")}>
-        <GradingEditor detail={d} onSaved={(next) => { setDetail(next); onChanged(); }} />
-      </Section>
-
-      <Section title={t("Annonce")} aside={<Link href="/settings/listing" className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">{t("Modèle et photos")}</Link>}>
-        <div className="flex items-start gap-2">
-          <p className="flex-1 text-sm leading-snug [overflow-wrap:anywhere]" data-testid="stock-listing-title">{d.text.title}</p>
-          <Button variant="ghost" size="icon-sm" onClick={() => copy(d.text.title, t("Titre copié"))} aria-label={t("Copier le titre")}><Copy /></Button>
-        </div>
-        <SuggestionsPanel detail={d} account={account} onChanged={(next) => { if (next) setDetail(next); onChanged(); }} />
-        <details className="text-[13px]">
-          <summary className="cursor-pointer text-muted-foreground outline-none select-none hover:text-foreground focus-visible:underline">{t("Description")}</summary>
-          <div className="mt-2 flex items-start gap-2">
-            <p className="flex-1 whitespace-pre-wrap">{d.text.description}</p>
-            <Button variant="ghost" size="icon-sm" onClick={() => copy(d.text.description, t("Description copiée"))} aria-label={t("Copier la description")}><Copy /></Button>
-          </div>
-        </details>
-        <OfferPhotos offerId={d.offerId} photos={d.photos} disabled={busy || reloading} run={(action) => void run(action)} onOpen={(photo) => setViewing(Math.max(0, views.findIndex((v) => v.src === photo.url)))} />
-        {d.photos.some((p) => p.kind === "SCAN_FRONT" || p.kind === "SCAN_BACK") && (
-          <Button
-            variant="outline" size="sm" className="justify-self-start" disabled={busy}
-            onClick={() => run(async () => {
-              const n = await composeMissingVisuals([d.offerId], undefined, { force: true, all: true });
-              return tn(n, "{n} photo d'annonce composée", "{n} photos d'annonce composées");
-            })}
-          >
-            <Wand2 /> {d.photos.some((p) => p.kind === "LISTING") ? t("Recomposer les photos d'annonce") : t("Composer les photos d'annonce")}
-          </Button>
-        )}
-        {d.missing.length > 0 && <p className="text-[13px] text-muted-foreground">{t("Pour publier, il manque {list}.", { list: d.missing.map((m) => t(BLOCKERS[m])).join(t(" et ")) })}</p>}
-        {d.missing.includes("VARIANT") && (
-          // Série récente : le catalogue ne connaît pas encore ses finitions ; le vendeur confirme, carte en main (#164).
-          <div className="grid gap-2 rounded-lg bg-warning-soft px-3 py-2.5 text-[13px]" data-testid="confirm-variant">
-            <p>{t("Série récente : le catalogue ne connaît pas encore toutes ses variantes. Vérifie sur ta carte qu'il s'agit bien de : {variant}.", { variant: variantLabel(d) })}</p>
-            <Button size="sm" variant="outline" className="justify-self-start" disabled={busy}
-              onClick={() => run(async () => { await api.confirmVariant(d.offerId); return t("Variante confirmée"); })}>
-              <BadgeCheck /> {t("C'est bien cette variante")}
-            </Button>
-          </div>
-        )}
-        {d.planned && (
-          <p className="flex items-center gap-2 text-[13px]">
-            <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden />
-            <span className="flex-1">{t("Mise en ligne prévue {day}", { day: dayLabel(d.planned.plannedOn) })}</span>
-            <button type="button" disabled={busy} onClick={() => run(async () => { await api.cancelPublications({ offerId: d.offerId }); return t("Mise en ligne annulée"); })} className="font-medium underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring/40">
-              {t("Annuler")}
-            </button>
-          </p>
-        )}
-        {channels.map((channel) => {
-          const listing = d.listings.find((l) => l.channel === channel.id);
-          return (
-            <div key={channel.id} className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2" data-testid={`stock-channel-${channel.id}`}>
-              <span className="text-sm font-medium">{channel.label}</span>
-              {(listing ? listing.simulated : channel.mode === "SIMULATION") && <span className="text-xs text-muted-foreground">{t("simulation")}</span>}
-              {listing ? (
-                <>
-                  <span className="tabular text-xs text-muted-foreground">
-                    {listing.status === "ACTIVE" ? t("en ligne") : listing.status === "PAUSED" ? t("en pause") : t("erreur")} · {listing.quantitySent} × {formatMoney(listing.priceCents)}
-                  </span>
-                  <span className="ml-auto flex gap-1">
-                    {listing.simulated && listing.status === "ACTIVE" && (
-                      <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={t("Simuler un achat")} title={t("Simuler un achat")} onClick={() => run(async () => t("Commande {id} reçue", { id: (await api.simulateOrder(listing.id)).externalId }))}><ShoppingCart /></Button>
-                    )}
-                    {d.available > 0 && (
-                      <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={t("Mettre à jour l'annonce {channel}", { channel: channel.label })} title={t("Mettre à jour")} onClick={() => run(async () => { await api.publishListing(d.offerId, channel.id); return t("Annonce mise à jour"); })}><RefreshCw /></Button>
-                    )}
-                    <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={t("Retirer l'annonce {channel}", { channel: channel.label })} title={t("Retirer")} onClick={() => run(async () => { await api.endListing(listing.id); return t("Annonce retirée"); })}><X /></Button>
-                  </span>
-                </>
-              ) : (
-                <Button size="sm" variant="outline" className="ml-auto" disabled={busy || d.missing.length > 0 || d.available === 0} onClick={() => run(async () => { await composeMissingVisuals([d.offerId]); await api.publishListing(d.offerId, channel.id); return t("Publiée sur {channel}", { channel: channel.label }); })}>
-                  <Megaphone /> {t("Publier")}
-                </Button>
-              )}
-            </div>
-          );
-        })}
-      </Section>
-
-      <Section title={d.positions.length > 1 ? t("{n} positions", { n: formatNumber(d.positions.length) }) : t("Position")} aside={<span className="text-[11px] text-muted-foreground">{t("Corriger ou déplacer : ouvre la position")}</span>}>
-        <ul className="grid gap-1">
-          {d.positions.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 text-[13px]">
-              <Link href={`/inventory/${p.unitSku}`} className="font-mono text-xs font-medium underline-offset-2 outline-none hover:underline focus-visible:underline">{p.unitSku}</Link>
-              <Code className="text-xs text-muted-foreground">{p.locationCode}</Code>
-              <span className="tabular ml-auto">× {p.onHand}</span>
-              {p.lifecycle === "DRAFT" && (
-                <Button variant="outline" size="sm" disabled={busy} onClick={() => run(async () => { await api.activate(p.id); return t("Position validée"); })}>{t("Valider")}</Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </Section>
-      <Section title={t("Derniers mouvements")}>
-        <RecentMovements offerId={d.offerId} version={version} />
-      </Section>
-      {error && <p role="alert" className="border-t px-4 py-3 text-sm text-destructive">{error}</p>}
-    </aside>
-  );
-}
-
-/** Planning des mises en ligne : ce qui part, quel jour, et ce qui n'a pas pu partir. */
