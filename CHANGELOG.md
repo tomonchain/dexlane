@@ -22,6 +22,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+### Modifié
+- Fonctionnalités en test : un bandeau de chantier « En chantier, pour test only » en haut de l'écran, sur toute la
+  largeur du contenu ; Achats l'affiche à la place de son alerte (#278).
+
 ### Ajouté
 - CardTrader en réel (en test, accès anticipé) : dans Réglages › Canaux de vente, le vendeur connecte son compte
   CardTrader en collant son jeton personnel — vérifié auprès de CardTrader, gardé chiffré, jamais réaffiché — et le canal

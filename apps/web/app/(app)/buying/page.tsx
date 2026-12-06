@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { cardmarketSearchUrl, ebaySearchUrl } from "@/lib/shops";
 import { toast } from "sonner";
-import { Beta, BetaBadge, useBetaAccess, useBetaFeature } from "@/components/beta";
+import { Beta, BetaBanner, useBetaAccess, useBetaFeature } from "@/components/beta";
 import { EbayDealsSettings, EbayWatchPanel } from "@/components/buying/ebay-deals";
 import { CardThumb } from "@/components/card-chooser";
 import { PriceHistory } from "@/components/price-history";
@@ -524,12 +524,7 @@ function Purchases() {
         description={pageDescription()}
         actions={<Button variant="outline" onClick={refresh} disabled={refreshing}>{refreshing ? <Spinner /> : <RefreshCw />} {t("Actualiser les prix")}</Button>}
       />
-      <Alert variant="warning" data-testid="buying-beta">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <BetaBadge />
-          {t("Achats est en test, ouvert en accès anticipé : la page peut encore changer. Dis-nous ce que tu en penses depuis Réglages › Support.")}
-        </span>
-      </Alert>
+      <BetaBanner feature="buying" />
       {error && <Alert variant="destructive">{error}</Alert>}
       <div>
         <SegmentedTabs
