@@ -2039,8 +2039,8 @@ test("achats : suivre une carte avec un prix cible, ses prix sur Cardmarket et T
   await page.getByTestId("more-button").click();
   await page.getByTestId("more-sheet").getByRole("link", { name: "Achats" }).click();
   await expect(page.getByRole("heading", { name: "Achats" })).toBeVisible();
-  await expect(page.getByTestId("buying-beta")).toContainText("Achats est en test, ouvert en accès anticipé : la page peut encore changer.");
-  await expect(page.getByTestId("buying-beta")).toContainText("En test");
+  // Page en test : le bandeau de chantier, en haut de l'écran (#278).
+  await expect(page.getByTestId("beta-banner")).toContainText("Achats : en chantier, pour test only");
 
   // Suivre le Dracaufeu du Set de Base (impression illimitée) avec un prix cible de 100 €.
   const rows = page.getByTestId("watched-card");
@@ -2758,7 +2758,7 @@ test("achats : sans accès anticipé, la page explique qu'elle est en test, son 
   const locked = page.getByTestId("buying-locked");
   await expect(locked).toContainText("Achats est en test");
   await expect(locked.getByRole("link", { name: "Voir l'accès anticipé" })).toHaveAttribute("href", "/progress");
-  await expect(page.getByTestId("buying-beta")).toHaveCount(0);
+  await expect(page.getByTestId("beta-banner")).toHaveCount(0);
   await expect(page.getByTestId("ebay-deals-settings")).toHaveCount(0);
   for (const path of ["/api/watchlist", "/api/deals", "/api/buying/ebay"]) {
     const res = await page.request.get(path);

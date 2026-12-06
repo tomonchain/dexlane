@@ -178,7 +178,7 @@ export const SALES: Record<string, string> = {
   "Les cartes à surveiller avant d'acheter, et les bonnes affaires du moment sur les cartes de plus de {montant}.": "Las cartas que vigilar antes de comprar y las gangas del momento en cartas de más de {montant}.",
   // Achats en accès anticipé (#185)
   "Les cartes à surveiller avant d'acheter, avec un prix cible, et les bonnes affaires du moment sur les cartes de plus de 10 €.": "Las cartas que vigilar antes de comprar, con un precio objetivo, y las gangas del momento en cartas de más de 10 €.",
-  "Achats est en test, ouvert en accès anticipé : la page peut encore changer. Dis-nous ce que tu en penses depuis Réglages › Support.": "Compras está en pruebas, abierto en acceso anticipado: la página aún puede cambiar. Cuéntanos qué te parece desde Ajustes › Soporte.",
+  "{feature} : en chantier, pour test only": "{feature}: en obras, solo para pruebas",
   "Chargement des achats": "Cargando compras",
   "Achats est en test": "Compras está en pruebas",
   "Pour l'instant, cette page est réservée aux comptes en accès anticipé, le temps de la mettre au point. Elle s'ouvrira à tous à son lancement.": "Por ahora, esta página está reservada a las cuentas con acceso anticipado, mientras la ponemos a punto. Se abrirá a todos en su lanzamiento.",

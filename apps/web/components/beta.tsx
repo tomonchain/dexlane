@@ -1,11 +1,13 @@
 "use client";
 
 import { betaFeature } from "@dexlane/shared";
-import { FlaskConical } from "lucide-react";
+import { Construction, FlaskConical } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n";
+import { useTopBannerSlot } from "@/lib/page-actions";
 
 /*
  * Fonctionnalités en test (#97) : `<Beta feature="id">` ne montre son contenu qu'aux comptes en accès anticipé, tant
@@ -49,4 +51,28 @@ export function BetaBadge() {
 
 export function Beta({ feature, children }: { feature: string; children: ReactNode }) {
   return useBetaFeature(feature) ? <>{children}</> : null;
+}
+
+/** Rayures de chantier, jaune et noir. */
+const STRIPES = "repeating-linear-gradient(-45deg, #facc15 0 10px, #171717 10px 20px)";
+
+/**
+ * Bandeau d'une page en test (#278) : collé en haut de l'écran, sur toute la largeur du contenu, au visuel de chantier.
+ * Tant que la fonctionnalité figure dans BETA_FEATURES ; lancée pour tous, il disparaît de lui-même.
+ */
+export function BetaBanner({ feature }: { feature: string }) {
+  const slot = useTopBannerSlot();
+  const def = betaFeature(feature);
+  if (!slot || !def) return null;
+  return createPortal(
+    <div role="note" data-testid="beta-banner" className="pt-[env(safe-area-inset-top)] shadow-sm" style={{ backgroundColor: "#facc15" }}>
+      <div aria-hidden className="h-1.5" style={{ background: STRIPES }} />
+      <p className="flex items-center justify-center gap-2 px-4 py-1.5 text-center text-[13px] leading-tight font-semibold text-neutral-900">
+        <Construction className="size-4 shrink-0" aria-hidden />
+        <span>{t("{feature} : en chantier, pour test only", { feature: t(def.name) })}</span>
+      </p>
+      <div aria-hidden className="h-1.5" style={{ background: STRIPES }} />
+    </div>,
+    slot,
+  );
 }

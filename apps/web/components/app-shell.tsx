@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n";
-import { setMobileCornerSlot } from "@/lib/page-actions";
+import { setMobileCornerSlot, setTopBannerSlot } from "@/lib/page-actions";
 import { cn } from "@/lib/utils";
 import { CommandMenu } from "./command-menu";
 import { AchievementNotifier } from "./insights/notifier";
@@ -167,6 +167,9 @@ export function AppShell({ children, signedIn }: { children: ReactNode; signedIn
         </div>
       </aside>
 
+      {/* Bandeau d'une page en test (#278) : en haut, sur toute la largeur du contenu. Le coin du téléphone (recherche,
+          ajout) se place en dessous, puisqu'il suit le bloc suivant. */}
+      <div ref={setTopBannerSlot} className="sticky top-0 z-30 empty:hidden lg:ml-56 print:hidden" data-testid="top-banner" />
       <div className="relative lg:pl-56 print:!pl-0">
         {/*
           Sur téléphone, pas de barre d'en-tête : la page commence directement par son titre, et la recherche et les

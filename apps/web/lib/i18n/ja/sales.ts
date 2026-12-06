@@ -178,7 +178,7 @@ export const SALES: Record<string, string> = {
   "Les cartes à surveiller avant d'acheter, et les bonnes affaires du moment sur les cartes de plus de {montant}.": "購入前にチェックしておきたいカードと、{montant} を超えるカードの今のお買い得情報です。",
   // Achats en accès anticipé (#185)
   "Les cartes à surveiller avant d'acheter, avec un prix cible, et les bonnes affaires du moment sur les cartes de plus de 10 €.": "購入前にチェックしておきたいカード（目標価格つき）と、10 € を超えるカードの今のお買い得情報です。",
-  "Achats est en test, ouvert en accès anticipé : la page peut encore changer. Dis-nous ce que tu en penses depuis Réglages › Support.": "仕入れはテスト中で、先行アクセスで公開しています。ページは今後変わる可能性があります。ご意見は 設定 › サポート からお寄せください。",
+  "{feature} : en chantier, pour test only": "{feature}：工事中、テスト専用",
   "Chargement des achats": "仕入れを読み込み中",
   "Achats est en test": "仕入れはテスト中です",
   "Pour l'instant, cette page est réservée aux comptes en accès anticipé, le temps de la mettre au point. Elle s'ouvrira à tous à son lancement.": "このページは、調整が終わるまで先行アクセスのアカウント限定です。正式リリース時にどなたでも利用できるようになります。",

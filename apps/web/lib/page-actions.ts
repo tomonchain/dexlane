@@ -41,3 +41,11 @@ export const usePageActionsSlot = pageActions.use;
 const mobileCorner = slotStore();
 export const setMobileCornerSlot = mobileCorner.set;
 export const useMobileCornerSlot = mobileCorner.use;
+
+/**
+ * Bandeau en haut de l'écran, sur toute la largeur du contenu (hors barre latérale) : une page en test y place son
+ * bandeau « En chantier » (#278).
+ */
+const topBanner = slotStore();
+export const setTopBannerSlot = topBanner.set;
+export const useTopBannerSlot = topBanner.use;
