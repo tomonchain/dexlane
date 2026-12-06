@@ -41,6 +41,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 - Assistant de démarrage (en test, accès anticipé) : à l'étape « Ta boutique », le propriétaire d'un compte neuf
   choisit son pays et sa devise avant son premier prix. Le pays de l'appareil est proposé, avec sa devise ; les étapes
   suivantes (frais d'envoi, prix) s'affichent aussitôt dans cette devise (#236).
+- Stock : la fiche d'une carte s'ouvre aussi en pleine page (`/stock/…`), depuis l'icône « Ouvrir en pleine page » de
+  son panneau. Le même contenu — prix, historique, gradation, annonce et publication, positions, derniers mouvements —
+  sur toute la largeur, en deux colonnes sur ordinateur (#279).
 
 ### Corrigé
 - Tâche quotidienne : elle ne dépasse plus sa durée maximale quand la source des cotes répond lentement. Le relevé des

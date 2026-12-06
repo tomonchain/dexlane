@@ -2537,6 +2537,48 @@ test("stock › cartes : les derniers mouvements d'une carte dans sa fiche, et l
   await expect(page.getByTestId("stock-movement").filter({ hasText: "abîmée" })).toContainText("Fouinar");
 });
 
+test("stock › cartes : la fiche d'une carte ouverte en pleine page depuis son panneau, puis retour au stock", async ({ page }) => {
+  await login(page);
+  const { candidates } = (await (await page.request.get("/api/catalog/cards?name=fouinar")).json()) as { candidates: { variants: { id: string }[] }[] };
+  await page.request.post("/api/locations", { data: { code: "BOX-PP" } });
+  const received = (await (await page.request.post("/api/inventory/receive", {
+    data: { variantId: candidates[0]!.variants[0]!.id, condition: "PL", quantity: 3, locationCode: "BOX-PP", unitCostCents: 5 },
+    headers: { "Idempotency-Key": `e2e-pleine-page-${Date.now()}` },
+  })).json()) as { offer: { id: string; offerSku: string }; stockItem: { unitSku: string } };
+  await page.request.post(`/api/pricing/offers/${received.offer.id}/price`, { data: { targetPriceCents: 125 } });
+
+  const panel = await openStockCard(page, received.offer.offerSku);
+  await panel.getByRole("link", { name: "Ouvrir en pleine page" }).click();
+  await page.waitForURL(new RegExp(`/stock/${received.offer.id}$`));
+
+  // Le même contenu que le panneau : nom et référence en titre, prix, exemplaires et leur position, mouvements.
+  const card = page.getByTestId("stock-card-page");
+  await expect(card.getByTestId("stock-card-name")).toHaveText("Fouinar");
+  await expect(card.getByTestId("stock-card-sku")).toHaveText(received.offer.offerSku);
+  await expect(card.getByLabel(/^Prix de vente/)).toHaveValue("1,25");
+  await expect(card.getByTestId("stock-margin")).toBeVisible();
+  await expect(card.getByRole("link", { name: received.stockItem.unitSku })).toBeVisible();
+  await expect(card.getByTestId("recent-movements").getByTestId("stock-movement").first()).toBeVisible();
+  await expect(card.getByTestId("stock-listing-title")).toContainText("Fouinar");
+  await expect(page.getByRole("navigation", { name: "Navigation principale" }).first().getByRole("link", { name: "Stock" })).toHaveAttribute("aria-current", "page");
+
+  // Le prix se modifie ici comme dans le panneau.
+  await card.getByLabel(/^Prix de vente/).fill("1,50");
+  await card.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(card.getByTestId("stock-margin")).not.toHaveText("—");
+  await expect.poll(async () => ((await (await page.request.get(`/api/stock/${received.offer.id}`)).json()) as { targetPriceCents: number }).targetPriceCents).toBe(150);
+
+  // Retour au stock.
+  await card.getByRole("link", { name: "Stock", exact: true }).click();
+  await page.waitForURL(/\/stock$/);
+  await expect(page.getByLabel("Rechercher dans le stock")).toBeVisible();
+
+  // Une adresse qui ne mène à aucune carte : un état vide, avec le retour au stock.
+  await page.goto("/stock/00000000-0000-4000-8000-000000000000");
+  await expect(page.getByText("Carte introuvable")).toBeVisible();
+  await expect(page.getByTestId("stock-card-page")).toHaveCount(0);
+});
+
 test("agents : jeton créé dans les réglages, serveur MCP joignable avec ce jeton, puis révoqué", async ({ page }) => {
   await login(page);
   await page.goto("/settings/agents");
