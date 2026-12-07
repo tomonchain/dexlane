@@ -295,4 +295,10 @@ export const STOCK: Record<string, string> = {
   "Afficher {n} de plus": "さらに {n} 件を表示",
   "{n} autre carte prête dans le stock": "在庫にほかの準備完了カードが {n} 枚",
   "{n} autres cartes prêtes dans le stock": "在庫にほかの準備完了カードが {n} 枚",
+  "Annonce et photos": "出品内容と写真",
+  "Modèle d'annonce et style des photos": "出品テンプレートと写真のスタイル",
+  "Aucun canal de vente n'est actif.": "有効な販売チャネルがありません。",
+  "Activer un canal": "チャネルを有効にする",
+  "{n} photos": "写真 {n} 枚",
+  "{n} photo": "写真 {n} 枚",
 };

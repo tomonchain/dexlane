@@ -295,4 +295,10 @@ export const STOCK: Record<string, string> = {
   "Afficher {n} de plus": "Mostra altre {n}",
   "{n} autre carte prête dans le stock": "{n} altra carta pronta in magazzino",
   "{n} autres cartes prêtes dans le stock": "{n} altre carte pronte in magazzino",
+  "Annonce et photos": "Annuncio e foto",
+  "Modèle d'annonce et style des photos": "Modello di annuncio e stile delle foto",
+  "Aucun canal de vente n'est actif.": "Nessun canale di vendita è attivo.",
+  "Activer un canal": "Attiva un canale",
+  "{n} photos": "{n} foto",
+  "{n} photo": "{n} foto",
 };
