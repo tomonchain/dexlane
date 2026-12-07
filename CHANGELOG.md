@@ -23,6 +23,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Modifié
+- Fiche d'une carte du stock : l'essentiel d'abord — le prix, puis la mise en ligne avec son bouton « Publier » par
+  canal, sans défiler — et le détail en blocs repliables (annonce et photos, évolution du prix, positions, gradation,
+  mouvements), résumés en quelques mots et rouverts comme on les a laissés ; un bloc qui attend quelque chose (photo
+  manquante, position à valider) s'ouvre de lui-même (#284).
 - Fonctionnalités en test : un bandeau de chantier « En chantier, pour test only » en haut de l'écran, sur toute la
   largeur du contenu ; Achats l'affiche à la place de son alerte (#278).
 

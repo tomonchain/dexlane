@@ -1,5 +1,5 @@
 import { deflateSync, crc32 } from "node:zlib";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { EDITION } from "../config/edition";
 import { E2E_API_PORT, E2E_CRON_SECRET, E2E_EMAIL, E2E_PASSWORD, E2E_TOKEN } from "./constants";
 
@@ -70,7 +70,20 @@ async function openStockCard(page: Page, offerSku: string) {
   await page.getByTestId(`stock-${offerSku}`).click();
   const panel = page.getByTestId("stock-inspector");
   await expect(panel).toBeVisible();
+  await unfold(panel);
   return panel;
+}
+
+/**
+ * Déplie les blocs repliés de la fiche d'une carte (#284) : les parcours en lisent tout le contenu. Le choix est gardé
+ * sur l'appareil : dans un même parcours, les fiches suivantes s'ouvrent dépliées.
+ */
+async function unfold(card: Locator) {
+  await expect(card.getByTestId("stock-fold-listing")).toBeVisible();
+  for (const id of ["listing", "history", "positions", "grading", "movements"]) {
+    const toggle = card.getByTestId(`stock-fold-${id}`).getByRole("button").first();
+    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  }
 }
 
 const confirm = (page: Page) => page.getByTestId("confirm");
@@ -904,6 +917,12 @@ test("stock : une ligne par carte, prix accepté d'un clic ou saisi sur place, f
   const reverse = page.getByTestId("stock-OF-SWSH3-136-FR-R-PO");
   await reverse.click();
   const panel = page.getByTestId("stock-inspector");
+  // L'essentiel d'abord (#284) : le prix puis la mise en ligne, avant l'annonce et le reste, repliés.
+  await expect(panel.getByLabel(/^Prix de vente/)).toBeVisible();
+  await expect(panel.getByTestId("stock-channel-ebay").getByRole("button", { name: "Publier" })).toBeVisible();
+  await expect(panel.getByTestId("stock-fold-listing").getByRole("button").first()).toHaveAttribute("aria-expanded", "false");
+  await expect(panel.getByTestId("stock-listing-title")).toHaveCount(0);
+  await unfold(panel);
   await expect(panel.getByTestId("stock-listing-title")).toContainText("Fouinar 136/189");
   // La photo de l'exemplaire s'agrandit dans une visionneuse.
   await panel.getByTestId("photo-stack").click();
@@ -2553,6 +2572,7 @@ test("stock › cartes : la fiche d'une carte ouverte en pleine page depuis son 
 
   // Le même contenu que le panneau : nom et référence en titre, prix, exemplaires et leur position, mouvements.
   const card = page.getByTestId("stock-card-page");
+  await unfold(card);
   await expect(card.getByTestId("stock-card-name")).toHaveText("Fouinar");
   await expect(card.getByTestId("stock-card-sku")).toHaveText(received.offer.offerSku);
   await expect(card.getByLabel(/^Prix de vente/)).toHaveValue("1,25");

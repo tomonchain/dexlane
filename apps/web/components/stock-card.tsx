@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, CalendarClock, Copy, Maximize2, Megaphone, RefreshCw, ShoppingCart, Wand2, X } from "lucide-react";
+import { BadgeCheck, CalendarClock, ChevronDown, Copy, Maximize2, Megaphone, RefreshCw, ShoppingCart, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -69,6 +69,62 @@ function Section({ title, aside, boxed, children }: { title?: string; aside?: Re
   );
 }
 
+/** Ce que la personne a ouvert ou refermé sur cet appareil : la fiche suivante s'ouvre de la même façon. */
+const FOLD_KEY = "dexlane:stock-card:folds";
+function savedFolds(): Record<string, boolean> {
+  try {
+    return JSON.parse(localStorage.getItem(FOLD_KEY) ?? "{}") as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Un bloc repliable de la fiche (#284) : l'essentiel (prix, mise en ligne) reste ouvert au-dessus, le détail se déplie
+ * à la demande. Fermé, il se résume en quelques mots (`summary`) ; son contenu n'est chargé qu'à l'ouverture.
+ * `attention` : quelque chose y attend la personne (une photo manquante, une position à valider), il s'ouvre de lui-même.
+ */
+function Fold({ id, title, summary, boxed, openByDefault, attention = false, children }: {
+  id: string;
+  title: string;
+  summary?: ReactNode;
+  boxed: boolean;
+  openByDefault: boolean;
+  attention?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(() => attention || (savedFolds()[id] ?? openByDefault));
+  useEffect(() => {
+    if (attention) setOpen(true);
+  }, [attention]);
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    try {
+      localStorage.setItem(FOLD_KEY, JSON.stringify({ ...savedFolds(), [id]: next }));
+    } catch {
+      // Stockage indisponible (navigation privée) : le choix vaut pour cette fiche seulement.
+    }
+  };
+  return (
+    <section className={cn(boxed ? "rounded-lg border bg-card" : "border-t")} data-testid={`stock-fold-${id}`}>
+      <h3>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent"
+        >
+          <span className="text-sm font-medium">{title}</span>
+          {!open && summary && <span className="min-w-0 flex-1 truncate text-right text-[13px] text-muted-foreground">{summary}</span>}
+          <ChevronDown className={cn("ml-auto size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden />
+        </button>
+      </h3>
+      {open && <div className="grid gap-2.5 px-4 pb-4">{children}</div>}
+    </section>
+  );
+}
+
 function Figure({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="grid gap-0.5" title={hint}>
@@ -79,8 +135,9 @@ function Figure({ label, hint, children }: { label: string; hint?: string; child
 }
 
 /**
- * La fiche d'une carte du stock : tout ce qui sert à la vendre, au même endroit. Deux mises en page pour le même
- * contenu : le panneau latéral du stock (une feuille sur téléphone), et la page `/stock/[offerId]` (#279).
+ * La fiche d'une carte du stock : tout ce qui sert à la vendre, au même endroit. L'essentiel d'abord (prix, mise en
+ * ligne), le détail en blocs repliables (#284). Deux mises en page pour le même contenu : le panneau latéral du stock
+ * (une feuille sur téléphone), et la page `/stock/[offerId]` (#279).
  */
 export function StockCard({ offerId, version, channels, account, layout, onChanged, onMissing, onClose }: {
   offerId: string;
@@ -235,19 +292,24 @@ export function StockCard({ offerId, version, channels, account, layout, onChang
   );
 
   const history = (
-    <Section boxed={page}>
-      <PriceHistory variantId={d.variantId} />
-    </Section>
+    <Fold id="history" title={t("Évolution du prix")} boxed={page} openByDefault={page}>
+      <PriceHistory variantId={d.variantId} title={null} />
+    </Fold>
   );
 
   const grading = (
-    <Section title={t("Gradation")} boxed={page}>
+    <Fold id="grading" title={t("Gradation")} boxed={page} openByDefault={false} summary={d.grader && d.grade ? `${d.grader} ${d.grade}` : t("Non gradée")}>
       <GradingEditor detail={d} onSaved={(next) => { setDetail(next); onChanged(); }} />
-    </Section>
+    </Fold>
   );
 
+  // Ce que l'annonce montrera : ses photos composées, à défaut les scans de l'exemplaire.
+  const listingPhotos = visuals.length || d.photos.filter((p) => p.kind === "SCAN_FRONT" || p.kind === "SCAN_BACK").length;
   const listing = (
-    <Section title={t("Annonce")} boxed={page} aside={<Link href="/settings/listing" className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">{t("Modèle et photos")}</Link>}>
+    <Fold
+      id="listing" title={t("Annonce et photos")} boxed={page} openByDefault={page} attention={d.missing.includes("PHOTO")}
+      summary={d.missing.includes("PHOTO") ? <span className="text-warning">{t("Photo manquante")}</span> : tn(listingPhotos, "{n} photo", "{n} photos")}
+    >
       <div className="flex items-start gap-2">
         <p className="flex-1 text-sm leading-snug [overflow-wrap:anywhere]" data-testid="stock-listing-title">{d.text.title}</p>
         <Button variant="ghost" size="icon-sm" onClick={() => copy(d.text.title, t("Titre copié"))} aria-label={t("Copier le titre")}><Copy /></Button>
@@ -272,7 +334,15 @@ export function StockCard({ offerId, version, channels, account, layout, onChang
           <Wand2 /> {d.photos.some((p) => p.kind === "LISTING") ? t("Recomposer les photos d'annonce") : t("Composer les photos d'annonce")}
         </Button>
       )}
-      {d.missing.length > 0 && <p className="text-[13px] text-muted-foreground">{t("Pour publier, il manque {list}.", { list: d.missing.map((m) => t(BLOCKERS[m])).join(t(" et ")) })}</p>}
+      <Link href="/settings/listing" className="justify-self-start text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">{t("Modèle d'annonce et style des photos")}</Link>
+    </Fold>
+  );
+
+  // Mise en ligne : ce qui manque pour publier, la date prévue, puis chaque canal avec son action. Juste sous le prix,
+  // sans avoir à défiler (#284).
+  const publication = (
+    <Section title={t("Mise en ligne")} boxed={page}>
+      {d.missing.length > 0 && <p className="text-[13px] text-warning" data-testid="stock-missing">{t("Pour publier, il manque {list}.", { list: d.missing.map((m) => t(BLOCKERS[m])).join(t(" et ")) })}</p>}
       {d.missing.includes("VARIANT") && (
         // Série récente : le catalogue ne connaît pas encore ses finitions ; le vendeur confirme, carte en main (#164).
         <div className="grid gap-2 rounded-lg bg-warning-soft px-3 py-2.5 text-[13px]" data-testid="confirm-variant">
@@ -314,18 +384,30 @@ export function StockCard({ offerId, version, channels, account, layout, onChang
                 </span>
               </>
             ) : (
-              <Button size="sm" variant="outline" className="ml-auto" disabled={busy || d.missing.length > 0 || d.available === 0} onClick={() => run(async () => { await composeMissingVisuals([d.offerId]); await api.publishListing(d.offerId, channel.id); return t("Publiée sur {channel}", { channel: channel.label }); })}>
+              <Button size="sm" className="ml-auto" disabled={busy || d.missing.length > 0 || d.available === 0} onClick={() => run(async () => { await composeMissingVisuals([d.offerId]); await api.publishListing(d.offerId, channel.id); return t("Publiée sur {channel}", { channel: channel.label }); })}>
                 <Megaphone /> {t("Publier")}
               </Button>
             )}
           </div>
         );
       })}
+      {channels.length === 0 && (
+        <p className="text-[13px] text-muted-foreground">
+          {t("Aucun canal de vente n'est actif.")}{" "}
+          <Link href="/settings/channels" className="font-medium text-foreground underline underline-offset-2 hover:no-underline">{t("Activer un canal")}</Link>
+        </p>
+      )}
     </Section>
   );
 
+  const locations = [...new Set(d.positions.map((p) => p.locationCode))];
   const positions = (
-    <Section boxed={page} title={d.positions.length > 1 ? t("{n} positions", { n: formatNumber(d.positions.length) }) : t("Position")} aside={<span className="text-[11px] text-muted-foreground">{t("Corriger ou déplacer : ouvre la position")}</span>}>
+    <Fold
+      id="positions" title={d.positions.length > 1 ? t("{n} positions", { n: formatNumber(d.positions.length) }) : t("Position")} boxed={page} openByDefault={page}
+      attention={d.positions.some((p) => p.lifecycle === "DRAFT")}
+      summary={<Code>{locations.slice(0, 2).join(" · ")}{locations.length > 2 ? " …" : ""}</Code>}
+    >
+      <p className="text-[11px] text-muted-foreground">{t("Corriger ou déplacer : ouvre la position")}</p>
       <ul className="grid gap-1">
         {d.positions.map((p) => (
           <li key={p.id} className="flex items-center gap-3 text-[13px]">
@@ -338,13 +420,13 @@ export function StockCard({ offerId, version, channels, account, layout, onChang
           </li>
         ))}
       </ul>
-    </Section>
+    </Fold>
   );
 
   const movements = (
-    <Section title={t("Derniers mouvements")} boxed={page}>
+    <Fold id="movements" title={t("Derniers mouvements")} boxed={page} openByDefault={false}>
       <RecentMovements offerId={d.offerId} version={version} />
-    </Section>
+    </Fold>
   );
 
   if (page) {
@@ -372,12 +454,13 @@ export function StockCard({ offerId, version, channels, account, layout, onChang
               </div>
             </section>
             {pricing}
-            {history}
+            {publication}
+            {positions}
             {grading}
           </div>
           <div className="grid gap-4">
             {listing}
-            {positions}
+            {history}
             {movements}
           </div>
         </div>
@@ -407,14 +490,15 @@ export function StockCard({ offerId, version, channels, account, layout, onChang
           )}
         </div>
       </div>
+      {error && <p role="alert" className="border-t px-4 py-3 text-sm text-destructive">{error}</p>}
       {figures}
       {pricing}
-      {history}
-      {grading}
+      {publication}
       {listing}
+      {history}
       {positions}
+      {grading}
       {movements}
-      {error && <p role="alert" className="border-t px-4 py-3 text-sm text-destructive">{error}</p>}
     </aside>
   );
 }
