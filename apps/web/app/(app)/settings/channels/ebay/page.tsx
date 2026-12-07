@@ -51,7 +51,9 @@ export default function EbayConsentReturnPage() {
     }
     api.ebayCompleteConsent({ state, code })
       .then((c) => {
-        toast.success(c.account?.username ? t("Compte eBay connecté : {name}", { name: c.account.username }) : t("Compte eBay connecté"));
+        // Le nom de la boutique quand eBay vient de le donner (#283), sinon le pseudo.
+        const name = c.profile?.store?.name ?? c.account?.username;
+        toast.success(name ? t("Compte eBay connecté : {name}", { name }) : t("Compte eBay connecté"));
         router.replace("/settings/channels");
       })
       .catch((e: unknown) => setError(ebayMessage(e)));

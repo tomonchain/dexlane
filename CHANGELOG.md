@@ -31,6 +31,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
   largeur du contenu ; Achats l'affiche à la place de son alerte (#278).
 
 ### Ajouté
+- eBay : dans Réglages › Canaux de vente, le compte connecté montre son profil de vendeur — logo et nom de la boutique
+  (ou le pseudo), professionnel ou particulier, nombre d'évaluations et part de positives, année d'inscription, lien
+  vers la boutique ou le profil eBay. Il est lu à la connexion, relu chaque jour par la tâche quotidienne et à la
+  demande (« Actualiser »), sans nouvelle autorisation : un compte déjà connecté l'obtient au premier relevé (#283).
 - CardTrader en réel (en test, accès anticipé) : dans Réglages › Canaux de vente, le vendeur connecte son compte
   CardTrader en collant son jeton personnel — vérifié auprès de CardTrader, gardé chiffré, jamais réaffiché — et le canal
   passe en « Réel ». Une carte publiée devient un produit sur sa fiche CardTrader, retrouvée par son identifiant

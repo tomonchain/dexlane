@@ -51,7 +51,7 @@ import { HttpError, errorBody, idempotent, parse, parseJsonBody, secretEquals, s
 import {
   cancelPublications, getPublicationCalendar, getPublicationDay, reschedulePublication, endListing, getActivity, getCardDetail, getListingSettings, getSchedule, getStockDetail, listChannels, listStock, stockFacets, planPublications, publishNow, queuePublications, runDuePublications, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder,
   syncChannels, syncPrices, syncQuantities, stockSuggestions, hasFeature, requireFeature, useEntitlements, type EntitlementsSource, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
-  EBAY_MARKETPLACES, EBAY_MARKETPLACE_IDS, cardTraderAdapter, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbaySettings, missingEbaySettings, sendReviewRequest,
+  EBAY_MARKETPLACES, EBAY_MARKETPLACE_IDS, cardTraderAdapter, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbayProfile, getEbaySettings, missingEbaySettings, refreshEbayProfile, sendReviewRequest,
   saveEbaySettings, ebayAppKeysFromEnv, ebayPublicKeys, type EbayClient, EbayBrowse, browseConfigFromEnv, type EbayMarketplaceId,
 } from "@dexlane/listings";
 import type { Env } from "./env";
@@ -1179,6 +1179,8 @@ export function createApp(deps: AppDeps) {
       configured: !!ebay,
       environment: ebay?.config.environment ?? null,
       account: ebay ? await ebay.account() : null,
+      // Ce qu'eBay montre du vendeur (#283), tel qu'au dernier relevé ; null sans compte connecté.
+      profile: ebay ? await getEbayProfile(sql, ebay, settings.marketplaceId) : null,
       settings,
       missing: missingEbaySettings(settings),
       marketplaces: EBAY_MARKETPLACE_IDS
@@ -1201,7 +1203,19 @@ export function createApp(deps: AppDeps) {
     await sql`
       insert into audit_events (actor, action, entity, entity_id, after)
       values (${c.var.actor}, 'channel_connected', 'channel', 'ebay', ${sql.json({ environment: ebayClient().config.environment, username })})`;
+    // Le profil du vendeur, pour l'afficher aussitôt (#283) : son échec ne défait pas la connexion.
+    await refreshEbayProfile(sql, ebayClient(), (await getEbaySettings(sql)).marketplaceId).catch(deps.onError ?? console.error);
     return c.json(await ebayConnection());
+  });
+
+  /**
+   * Relit chez eBay le profil du vendeur (#283) : à la demande, et une fois par jour par la tâche quotidienne, qui passe
+   * ici pour chaque compte. Sans clés d'application ni compte connecté, il n'y a rien à relire. Une lecture refusée par
+   * eBay n'est pas une erreur : elle est notée dans les journaux, et `refreshed` dit si quelque chose a pu être relu.
+   */
+  app.post("/api/channels/ebay/profile/refresh", async (c) => {
+    const refreshed = ebay ? (await refreshEbayProfile(sql, ebay, (await getEbaySettings(sql)).marketplaceId)).refreshed : false;
+    return c.json({ ...(await ebayConnection()), refreshed });
   });
 
   app.delete("/api/channels/ebay/connection", async (c) => {

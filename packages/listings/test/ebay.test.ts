@@ -6,6 +6,7 @@ import {
   EbayClient, buildAspects, createEbayDefaults, descriptionHtml, ebayAdapter, ebayConfigFromEnv, getEbaySettings, listChannels, listListingOffers,
   EBAY_MARKETPLACES, defaultEbayMarketplace, ebayPolicyNames, parseShippingServices, publishListing, saveEbaySettings, setChannelMode, shippingModeOf, syncChannels, syncQuantities, toChannelOrder,
   buyerMessageXml, ingestChannelOrder, sendReviewRequest,
+  ebayMemberUrl, getEbayProfile, parseIdentityUser, parseStore, parseTradingUser, refreshEbayProfile,
   type CategoryAspect, type EbayConfig, type EbayOrder,
 } from "../src";
 
@@ -665,5 +666,161 @@ describe("review request (#201)", () => {
   it("needs the buyer and an item sold in eBay's answer", () => {
     expect(() => buyerMessageXml({ ...SOLD, buyer: {} }, { subject: "s", body: "b" })).toThrow(/acheteur/);
     expect(() => buyerMessageXml({ ...SOLD, lineItems: [{ lineItemId: "L1", quantity: 1 }] }, { subject: "s", body: "b" })).toThrow(/annonce vendue/);
+  });
+});
+
+describe("seller profile (#283)", () => {
+  // Compte et boutique fictifs. Les réponses portent aussi ce qu'eBay renvoie de privé (e-mail, nom, adresse) : rien de
+  // cela ne doit être gardé.
+  const IDENTITY = {
+    userId: "u-0001", username: "cartes-de-sam", accountType: "BUSINESS", registrationMarketplaceId: "EBAY_FR",
+    businessAccount: {
+      name: "Cartes de Sam SARL", email: "contact@cartes-de-sam.example", primaryContact: { firstName: "Sam", lastName: "Exemple" },
+      address: { addressLine1: "1 rue de l'Exemple", city: "Lyon", postalCode: "69000", country: "FR" },
+    },
+  };
+  const userXml = (seller: string, user = "<FeedbackScore>1234</FeedbackScore><PositiveFeedbackPercent>99.8</PositiveFeedbackPercent>") =>
+    `<?xml version="1.0" encoding="UTF-8"?><GetUserResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>Success</Ack><User>`
+    + `<Email>contact@cartes-de-sam.example</Email>${user}`
+    + "<RegistrationAddress><Name>Sam Exemple</Name><Street>1 rue de l'Exemple</Street><CityName>Lyon</CityName></RegistrationAddress>"
+    + "<RegistrationDate>2015-03-14T09:26:53.000Z</RegistrationDate><Site>France</Site><UserID>cartes-de-sam</UserID>"
+    + `<SellerInfo>${seller}</SellerInfo></User></GetUserResponse>`;
+  const WITH_STORE = "<StoreOwner>true</StoreOwner><StoreURL>http://www.ebay.fr/str/cartesdesam</StoreURL><SellerBusinessType>Commercial</SellerBusinessType>";
+  const STORE_XML = '<?xml version="1.0" encoding="UTF-8"?><GetStoreResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>Success</Ack><Store>'
+    + "<CustomCategories><CustomCategory><CategoryID>1</CategoryID><Name>Autres</Name><Order>1</Order></CustomCategory></CustomCategories>"
+    + "<Name>Les Cartes de Sam &amp; Cie</Name><URLPath>cartesdesam</URLPath><URL>https://www.ebay.fr/str/cartesdesam</URL>"
+    + "<SubscriptionLevel>Basic</SubscriptionLevel><Description>Cartes Pokémon à l&apos;unité.&lt;br&gt;\n   Envoi soigné.</Description>"
+    + "<Logo><URL>http://i.ebayimg.com/images/g/demo/s-l140.png</URL></Logo></Store></GetStoreResponse>";
+  const FAILURE = '<?xml version="1.0" encoding="UTF-8"?><GetStoreResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>Failure</Ack>'
+    + "<Errors><ShortMessage>Internal error.</ShortMessage><ErrorCode>10007</ErrorCode><SeverityCode>Error</SeverityCode></Errors></GetStoreResponse>";
+
+  /** Faux eBay dont chaque lecture du profil se règle : une réponse, ou `null` pour une panne. */
+  function profileEbay(answers: { identity?: unknown; user?: string | null; store?: string | null }) {
+    const state = { identity: IDENTITY as unknown, user: userXml(WITH_STORE) as string | null, store: STORE_XML as string | null, ...answers };
+    const ebay = fakeEbay(({ url, headers }) => {
+      if (url.pathname === "/commerce/identity/v1/user/") return state.identity ? { json: state.identity } : { status: 503, json: {} };
+      if (url.pathname !== "/ws/api.dll") return undefined;
+      const answer = headers.get("x-ebay-api-call-name") === "GetUser" ? state.user : state.store;
+      return answer ? { text: answer } : { status: 503, text: "" };
+    });
+    const trading = (name: string) => ebay.find("POST", "/ws/api.dll").filter((c) => c.headers.get("x-ebay-api-call-name") === name);
+    return { ...ebay, state, trading };
+  }
+  const COMPLETE = {
+    username: "cartes-de-sam", accountType: "BUSINESS", businessName: "Cartes de Sam SARL", registrationMarketplaceId: "EBAY_FR",
+    feedbackScore: 1234, positiveFeedbackPercent: 99.8, registeredAt: "2015-03-14T09:26:53.000Z",
+    store: {
+      name: "Les Cartes de Sam & Cie", url: "https://www.ebay.fr/str/cartesdesam", logoUrl: "https://i.ebayimg.com/images/g/demo/s-l140.png",
+      description: "Cartes Pokémon à l'unité. Envoi soigné.",
+    },
+    missing: [],
+  };
+
+  it("reads the account, the feedback and the store with the seller's token, and keeps nothing private", async () => {
+    const { client, find, trading } = profileEbay({});
+    expect(await refreshEbayProfile(sql, client, "EBAY_FR")).toEqual({ profile: null, refreshed: false });
+    await connect(client);
+    // Connecté, pas encore relevé : pas de profil.
+    expect(await getEbayProfile(sql, client, "EBAY_FR")).toBeNull();
+
+    expect(await refreshEbayProfile(sql, client, "EBAY_FR")).toEqual({ profile: COMPLETE, refreshed: true });
+    const identity = find("GET", "/commerce/identity/v1/user/").at(-1)!;
+    expect([identity.url.origin, identity.headers.get("authorization")]).toEqual(["https://apiz.sandbox.ebay.com", "Bearer access-1"]);
+    const [user] = trading("GetUser");
+    expect([user!.headers.get("x-ebay-api-siteid"), user!.headers.get("x-ebay-api-iaf-token")]).toEqual(["71", "access-1"]);
+    // Sans UserID : l'utilisateur du jeton.
+    expect(user!.body).not.toContain("UserID");
+    expect(trading("GetStore")).toHaveLength(1);
+
+    const view = await getEbayProfile(sql, client, "EBAY_FR");
+    expect(view).toMatchObject({ ...COMPLETE, url: "https://www.ebay.fr/str/cartesdesam" });
+    expect(view!.fetchedAt).toBeInstanceOf(Date);
+    const [row] = await sql<{ profile: unknown }[]>`select profile from channel_accounts`;
+    expect(JSON.stringify(row!.profile)).not.toMatch(/example|Exemple|Lyon|rue/);
+  });
+
+  it("shows a seller without a store by the member page of the site, and does not ask for a store", async () => {
+    const { client, trading } = profileEbay({ identity: { username: "sam_cartes", accountType: "INDIVIDUAL", registrationMarketplaceId: "EBAY_DE" }, user: userXml("<StoreOwner>false</StoreOwner>") });
+    await connect(client);
+    await sql`update channel_accounts set username = 'ancien_pseudo'`;
+    const { profile } = await refreshEbayProfile(sql, client, "EBAY_FR");
+    expect(profile).toEqual({ ...COMPLETE, username: "sam_cartes", accountType: "INDIVIDUAL", businessName: null, registrationMarketplaceId: "EBAY_DE", store: null });
+    expect(trading("GetStore")).toHaveLength(0);
+    // Le bac à sable n'a qu'une adresse ; en production, celle du site où le compte vend.
+    expect((await getEbayProfile(sql, client, "EBAY_FR"))!.url).toBe("https://sandbox.ebay.com/usr/sam_cartes");
+    const production = new EbayClient(sql, { ...CONFIG, environment: "production" }, fetch);
+    expect(ebayMemberUrl(production, "EBAY_DE", "sam cartes")).toBe("https://www.ebay.de/usr/sam%20cartes");
+    // Le pseudo du compte suit celui d'eBay.
+    expect(await client.account()).toMatchObject({ username: "sam_cartes" });
+  });
+
+  it("keeps what the other calls answered when one fails, and the previous reading of the one that failed", async () => {
+    const { client, state } = profileEbay({ store: FAILURE });
+    await connect(client);
+    // La boutique ne répond pas, jamais lue : son adresse seule, donnée par GetUser.
+    expect((await refreshEbayProfile(sql, client, "EBAY_FR")).profile).toEqual({
+      ...COMPLETE, store: { name: null, url: "https://www.ebay.fr/str/cartesdesam", logoUrl: null, description: null }, missing: ["store"],
+    });
+    state.store = STORE_XML;
+    expect((await refreshEbayProfile(sql, client, "EBAY_FR")).profile).toEqual(COMPLETE);
+
+    // GetUser en panne : les évaluations et la boutique du relevé précédent restent, le reste est relu.
+    state.user = null;
+    state.identity = { ...IDENTITY, accountType: "INDIVIDUAL", businessAccount: undefined };
+    expect(await refreshEbayProfile(sql, client, "EBAY_FR")).toEqual({
+      profile: { ...COMPLETE, accountType: "INDIVIDUAL", businessName: null, missing: ["user"] }, refreshed: true,
+    });
+    // L'identité en panne : le type de compte reste, les évaluations sont relues.
+    state.identity = null;
+    state.user = userXml(WITH_STORE, "<FeedbackScore>1240</FeedbackScore><PositiveFeedbackPercent>100.0</PositiveFeedbackPercent>");
+    state.store = null;
+    expect((await refreshEbayProfile(sql, client, "EBAY_FR")).profile).toEqual({
+      ...COMPLETE, accountType: "INDIVIDUAL", businessName: null, feedbackScore: 1240, positiveFeedbackPercent: 100, missing: ["identity", "store"],
+    });
+
+    // Rien ne répond : le profil gardé ne bouge pas, et rien n'est levé.
+    const before = await getEbayProfile(sql, client, "EBAY_FR");
+    state.user = null;
+    expect(await refreshEbayProfile(sql, client, "EBAY_FR")).toMatchObject({ refreshed: false, profile: { feedbackScore: 1240 } });
+    expect(await getEbayProfile(sql, client, "EBAY_FR")).toEqual(before);
+  });
+
+  it("reads nothing once the connection is lost, and forgets the profile at the next connection", async () => {
+    let refuse = false;
+    const { client, find } = fakeEbay(({ url, body, headers }) => {
+      if (url.pathname === "/identity/v1/oauth2/token" && refuse && new URLSearchParams(body as string).get("grant_type") === "refresh_token") return { status: 400, json: { error: "invalid_grant" } };
+      if (url.pathname === "/commerce/identity/v1/user/") return { json: IDENTITY };
+      if (url.pathname === "/ws/api.dll") return { text: headers.get("x-ebay-api-call-name") === "GetUser" ? userXml(WITH_STORE) : STORE_XML };
+      return undefined;
+    });
+    await connect(client);
+    expect((await refreshEbayProfile(sql, client, "EBAY_FR")).refreshed).toBe(true);
+    const lost: string[] = [];
+    client.onConnectionLost = async (cause) => void lost.push(cause);
+    refuse = true;
+    await sql`update channel_accounts set access_expires_at = now() - interval '1 minute'`;
+    const calls = find("POST", "/ws/api.dll").length;
+    expect(await refreshEbayProfile(sql, client, "EBAY_FR")).toMatchObject({ refreshed: false, profile: { username: "cartes-de-sam" } });
+    // Un seul essai de renouvellement, aucune lecture.
+    expect(lost).toEqual(["revoked"]);
+    expect(find("POST", "/ws/api.dll")).toHaveLength(calls);
+
+    // Reconnexion (peut-être un autre compte eBay) : le profil d'avant n'est plus montré.
+    refuse = false;
+    await connect(client);
+    expect(await getEbayProfile(sql, client, "EBAY_FR")).toBeNull();
+  });
+
+  it("reads eBay's answers leniently", () => {
+    expect(parseIdentityUser(null)).toEqual({ username: null, accountType: null, businessName: null, registrationMarketplaceId: null });
+    expect(parseIdentityUser({ username: " sam ", accountType: "PARTNER" })).toMatchObject({ username: "sam", accountType: null });
+    expect(parseTradingUser("<GetUserResponse><Ack>Success</Ack></GetUserResponse>")).toEqual({
+      username: null, feedbackScore: null, positiveFeedbackPercent: null, registeredAt: null, storeOwner: false, storeUrl: null,
+    });
+    expect(parseStore("<GetStoreResponse><Ack>Success</Ack></GetStoreResponse>")).toBeNull();
+    // Une adresse qui n'est pas du web n'est pas gardée ; une description longue est coupée.
+    const store = parseStore(`<Store><Name>Sam</Name><URL>javascript:alert(1)</URL><Logo><URL>data:image/png;base64,AAAA</URL></Logo><Description>${"a".repeat(400)}</Description></Store>`);
+    expect(store).toMatchObject({ name: "Sam", url: null, logoUrl: null });
+    expect(store!.description).toHaveLength(300);
   });
 });

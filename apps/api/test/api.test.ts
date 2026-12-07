@@ -5,7 +5,7 @@ import { setTestTimezone, testDatabaseUrl, useTestDb } from "@dexlane/db/testing
 import { RecognitionError, type CardReadingRaw, type CardRecognizer } from "@dexlane/scan";
 import { card, fakeClient } from "../../../packages/catalog/test/fixtures";
 import { DomainError, UNLIMITED, type Entitlements, type Feature } from "@dexlane/shared";
-import type { EntitlementsSource } from "@dexlane/listings";
+import { EbayClient, type EntitlementsSource } from "@dexlane/listings";
 import type { RatesSource } from "@dexlane/pricing";
 import { createApp } from "../src/app";
 import type { Mail } from "../src/mailer";
@@ -1606,6 +1606,70 @@ describe("sales channels", () => {
     expect((await call("PUT", "/api/channels/ebay/settings", { body: { marketplaceId: "EBAY_XX" } })).status).toBe(400);
     // Les réglages eBay ne changent rien au mode du canal.
     expect((await call("GET", "/api/channels")).json.channels[0]).toMatchObject({ mode: "OFF", liveAvailable: false, liveBlocker: null });
+  });
+
+  it("keeps the seller's eBay profile: read when the account connects, shown with the connection, read again on demand (#283)", async () => {
+    // Faux eBay, compte et boutique fictifs.
+    let score = 1234;
+    let down = false;
+    const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/identity/v1/oauth2/token") return Response.json({ access_token: "access-1", expires_in: 7200, refresh_token: "refresh-1", refresh_token_expires_in: 47_304_000 });
+      if (down) return new Response("", { status: 503 });
+      if (url.pathname === "/commerce/identity/v1/user/") {
+        return Response.json({ username: "cartes-de-sam", accountType: "BUSINESS", registrationMarketplaceId: "EBAY_FR", businessAccount: { name: "Cartes de Sam SARL" } });
+      }
+      const trading = new Headers(init?.headers).get("x-ebay-api-call-name");
+      if (trading === "GetUser") {
+        return new Response(`<GetUserResponse><Ack>Success</Ack><User><FeedbackScore>${score}</FeedbackScore><PositiveFeedbackPercent>99.8</PositiveFeedbackPercent>`
+          + "<RegistrationDate>2015-03-14T09:26:53.000Z</RegistrationDate><UserID>cartes-de-sam</UserID>"
+          + "<SellerInfo><StoreOwner>true</StoreOwner><StoreURL>https://www.ebay.fr/str/cartesdesam</StoreURL></SellerInfo></User></GetUserResponse>");
+      }
+      if (trading === "GetStore") {
+        return new Response("<GetStoreResponse><Ack>Success</Ack><Store><Name>Les Cartes de Sam</Name><URL>https://www.ebay.fr/str/cartesdesam</URL>"
+          + "<Logo><URL>https://i.ebayimg.com/images/g/demo/s-l140.png</URL></Logo></Store></GetStoreResponse>");
+      }
+      return new Response("{}", { status: 404 });
+    }) as typeof fetch;
+    const ebayApp = createApp({
+      sql, token: TOKEN, entitlements: testLimits, recognizer: () => ({ recognize: (image) => recognize(image) }), photos: createMemoryPhotoStore(), tcgdex: () => tcgdex, onError: (e) => errors.push(e),
+      ebay: new EbayClient(sql, { environment: "production", clientId: "app-id", clientSecret: "cert-id", ruName: "Dexlane-RuName" }, fetcher),
+    });
+    const ecall = async (method: string, path: string, body?: unknown) => {
+      const res = await ebayApp.request(path, { method, headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: res.status, json: (await res.json()) as any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+
+    // Pas de compte connecté : pas de profil, et rien à relire.
+    expect((await ecall("GET", "/api/channels/ebay/connection")).json).toMatchObject({ configured: true, account: null, profile: null });
+    expect(await ecall("POST", "/api/channels/ebay/profile/refresh")).toMatchObject({ status: 200, json: { refreshed: false, account: null, profile: null } });
+
+    // Le profil est lu à la fin de la connexion.
+    const consent = new URL((await ecall("POST", "/api/channels/ebay/connect")).json.url);
+    const connected = await ecall("POST", "/api/channels/ebay/connect/complete", { state: consent.searchParams.get("state"), code: "auth-code" });
+    const profile = {
+      username: "cartes-de-sam", accountType: "BUSINESS", businessName: "Cartes de Sam SARL", registrationMarketplaceId: "EBAY_FR",
+      feedbackScore: 1234, positiveFeedbackPercent: 99.8, registeredAt: "2015-03-14T09:26:53.000Z",
+      store: { name: "Les Cartes de Sam", url: "https://www.ebay.fr/str/cartesdesam", logoUrl: "https://i.ebayimg.com/images/g/demo/s-l140.png", description: null },
+      missing: [], url: "https://www.ebay.fr/str/cartesdesam", fetchedAt: expect.any(String),
+    };
+    expect(connected).toMatchObject({ status: 200, json: { account: { username: "cartes-de-sam" }, profile } });
+    expect((await ecall("GET", "/api/channels/ebay/connection")).json.profile).toEqual(profile);
+
+    // À la demande : ce qu'eBay dit maintenant.
+    score = 1250;
+    const refreshed = await ecall("POST", "/api/channels/ebay/profile/refresh");
+    expect(refreshed).toMatchObject({ status: 200, json: { refreshed: true, profile: { ...profile, feedbackScore: 1250 } } });
+    // eBay en panne : pas d'erreur (la tâche quotidienne passe par ici), le profil gardé reste.
+    down = true;
+    const kept = await ecall("POST", "/api/channels/ebay/profile/refresh");
+    expect(kept).toMatchObject({ status: 200, json: { refreshed: false, profile: { feedbackScore: 1250, fetchedAt: refreshed.json.profile.fetchedAt } } });
+    expect(errors).toEqual([]);
+
+    // Sans les clés de l'application (eBay en simulation), pas de profil ; déconnecté, plus de profil.
+    expect((await call("GET", "/api/channels/ebay/connection")).json).toMatchObject({ configured: false, profile: null });
+    expect(await call("POST", "/api/channels/ebay/profile/refresh")).toMatchObject({ status: 200, json: { refreshed: false, profile: null } });
+    expect((await ecall("DELETE", "/api/channels/ebay/connection")).json).toMatchObject({ account: null, profile: null });
   });
 
   it("offers the eBay sites of the account: those in euros, the others with early access or in its currency (#221)", async () => {

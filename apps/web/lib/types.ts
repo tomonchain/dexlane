@@ -6,7 +6,7 @@ import type {
 } from "@dexlane/inventory";
 import type {
   Activity as ActivityRow, CardDetail as CardDetailRow, ChannelId, ChannelMode, ChannelState as ChannelStateRow, ListingBlocker, ListingOffer as ListingOfferRow, ListingSettings,
-  EbayAccountOptions, EbaySettings, EbayShippingService,
+  EbayAccountOptions, EbayProfileView, EbaySettings, EbayShippingService,
   ListingState as ListingStateRow, PhotoStyle, PlanResult, PublishNowResult, Schedule as ScheduleRow, StockDetail as StockDetailRow, StockFacets, StockPage as StockPageRow, StockRow as StockRowRaw, StockStatus,
 } from "@dexlane/listings";
 import type {
@@ -145,12 +145,15 @@ export interface CardTraderCoverage {
   unmatchedCount: number;
   unmatched: { variantId: string; name: string; setName: string | null; number: string; language: string; reason: "NO_EXPANSION" | "NO_BLUEPRINT" | "LANGUAGE" }[];
 }
+export type EbayProfile = Json<EbayProfileView>;
 /** Connexion du compte eBay et réglages du canal. */
 export interface EbayConnection {
   /** Les clés de l'application sont dans l'environnement du serveur. */
   configured: boolean;
   environment: "sandbox" | "production" | null;
   account: { username: string | null; connectedAt: string; refreshExpiresAt: string | null } | null;
+  /** Ce qu'eBay montre du vendeur (#283), au dernier relevé ; null sans compte connecté ou avant le premier relevé. */
+  profile: EbayProfile | null;
   settings: EbaySettings;
   /** Ce qui manque pour publier : FULFILLMENT_POLICY, PAYMENT_POLICY, RETURN_POLICY, LOCATION. */
   missing: string[];

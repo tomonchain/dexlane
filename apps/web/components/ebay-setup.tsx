@@ -3,6 +3,7 @@
 import { ExternalLink, LogOut, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { EbayProfileCard } from "@/components/ebay-profile";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -86,6 +87,12 @@ export function EbaySetup({ onChanged }: { onChanged: () => void }) {
     setOptions(null);
     toast.success(t("Compte eBay déconnecté"));
   });
+  const refreshProfile = () => run(async () => {
+    const { refreshed, ...next } = await api.refreshEbayProfile();
+    setConnection(next);
+    if (!refreshed) throw new Error(t("eBay n'a pas répondu : le profil n'a pas été actualisé. Réessaie dans quelques minutes."));
+    toast.success(t("Profil eBay actualisé"));
+  });
   const save = (change: Partial<EbaySettings>) => run(async () => {
     applied(await api.saveEbaySettings(change));
     if (change.marketplaceId) loadOptions();
@@ -110,6 +117,7 @@ export function EbaySetup({ onChanged }: { onChanged: () => void }) {
         </>
       ) : (
         <>
+          <EbayProfileCard profile={connection.profile} username={connection.account.username} busy={busy} onRefresh={refreshProfile} />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p>
               {t("Connecté")}{connection.account.username && <> : <strong>{connection.account.username}</strong></>}
