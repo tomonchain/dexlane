@@ -22,6 +22,12 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+### À faire en mettant à jour
+- Nouvelle tâche planifiée `/cron/orders`, à appeler chaque heure : déclarée dans `apps/web/vercel.json`. Hors de
+  Vercel, l'appeler soi-même avec `Authorization: Bearer $CRON_SECRET` ; une édition qui a son propre `vercel.json` y
+  ajoute `{ "path": "/cron/orders", "schedule": "44 * * * *" }`. Sans elle, les commandes entrent une fois par jour,
+  comme avant (#287).
+
 ### Modifié
 - Fiche d'une carte du stock : l'essentiel d'abord — le prix, puis la mise en ligne avec son bouton « Publier » par
   canal, sans défiler — et le détail en blocs repliables (annonce et photos, évolution du prix, positions, gradation,
@@ -31,6 +37,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
   largeur du contenu ; Achats l'affiche à la place de son alerte (#278).
 
 ### Ajouté
+- Canaux de vente : les commandes des canaux réels (eBay, CardTrader) entrent dans Dexlane dans l'heure, sans
+  attendre la tâche quotidienne : cartes réservées, envoi à préparer, frais, remboursements et annulations, puis
+  quantités mises à jour sur les autres annonces. Nouvelle tâche planifiée `/cron/orders`, chaque heure, pour les
+  comptes qui ont un canal en réel et une annonce en cours ; les prix restent revus une fois par jour (#287).
 - eBay : dans Réglages › Canaux de vente, le compte connecté montre son profil de vendeur — logo et nom de la boutique
   (ou le pseudo), professionnel ou particulier, nombre d'évaluations et part de positives, année d'inscription, lien
   vers la boutique ou le profil eBay. Il est lu à la connexion, relu chaque jour par la tâche quotidienne et à la

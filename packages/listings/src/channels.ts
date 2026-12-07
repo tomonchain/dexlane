@@ -341,12 +341,13 @@ export function ingestChannelOrder(sql: Db, channel: ChannelId, order: ChannelOr
 }
 
 /**
- * Synchronisation complète : commandes des canaux réels, puis quantités annoncées. Une commande qui ne passe pas
- * (référence d'offre inconnue, par exemple) n'empêche pas les autres d'entrer ; la date de synchronisation n'avance
- * alors pas, pour qu'elle soit retentée.
+ * Synchronisation complète : commandes des canaux réels, puis quantités annoncées, puis prix révisés. Une commande qui
+ * ne passe pas (référence d'offre inconnue, par exemple) n'empêche pas les autres d'entrer ; la date de synchronisation
+ * n'avance alors pas, pour qu'elle soit retentée. `prices: false` (tâche horaire, #287) : commandes et quantités
+ * seulement, la révision des prix reste à la tâche quotidienne.
  */
 export async function syncChannels(
-  sql: Db, live: ChannelAdapters, actor: string, onError?: (err: unknown) => void,
+  sql: Db, live: ChannelAdapters, actor: string, onError?: (err: unknown) => void, opts: { prices?: boolean } = {},
 ): Promise<{ orders: number; updated: number; revised: number; errors: number }> {
   let orders = 0;
   let errors = 0;
@@ -381,7 +382,7 @@ export async function syncChannels(
     }
   }
   const quantities = await syncQuantities(sql, live);
-  const prices = await syncPrices(sql, live, actor);
+  const prices = opts.prices === false ? { revised: 0, errors: 0 } : await syncPrices(sql, live, actor);
   return { orders, updated: quantities.updated, revised: prices.revised, errors: errors + quantities.errors + prices.errors };
 }
 

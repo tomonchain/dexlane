@@ -490,4 +490,4 @@ export const ebayWatchBody = z.strictObject({
   minCondition: dealCondition.nullable().optional(),
 });
 export const ebayScanBody = z.strictObject({ watchedId: z.uuid().optional() });
-export const activeAccountsQuery = z.object({ beta: z.enum(["true", "false"]).optional() });
+export const activeAccountsQuery = z.object({ beta: z.enum(["true", "false"]).optional(), channels: z.enum(["live"]).optional() });

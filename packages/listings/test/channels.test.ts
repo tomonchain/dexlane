@@ -144,6 +144,19 @@ describe("orders coming from a channel", () => {
     lines: [{ externalLineId: "1", offerSku: sku, qty, unitPriceCents: 1500 }],
   });
 
+  it("leaves prices to the daily sync when only orders and quantities are asked for (hourly task)", async () => {
+    const ebay = fakeAdapter();
+    const live = { ebay: ebay.adapter };
+    await setChannelMode(sql, live, "ebay", "LIVE", ACTOR);
+    const o = await offer({ quantity: 3 });
+    await publishListing(sql, live, { offerId: o.id, channel: "ebay", actor: ACTOR });
+    await sql`update offers set target_price_cents = target_price_cents + 100 where id = ${o.id}`;
+
+    ebay.pending.push(order(o.sku, 1));
+    expect(await syncChannels(sql, live, ACTOR, undefined, { prices: false })).toEqual({ orders: 1, updated: 1, revised: 0, errors: 0 });
+    expect(await syncChannels(sql, live, ACTOR)).toEqual({ orders: 0, updated: 0, revised: 1, errors: 0 });
+  });
+
   it("imports an order once, reserves the cards, prepares the shipment and updates the listed quantity", async () => {
     const ebay = fakeAdapter();
     const live = { ebay: ebay.adapter };
