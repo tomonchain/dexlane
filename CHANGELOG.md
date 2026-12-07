@@ -22,6 +22,13 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+## [0.15.0] — 2026-12-07
+
+Les commandes d'eBay entrent dans Dexlane dans l'heure, et non plus le lendemain matin : une carte vendue y est
+réservée et son envoi mis à préparer dans la foulée. La fiche d'une carte du stock met l'essentiel d'abord et s'ouvre
+en pleine page, et le compte eBay connecté montre son profil de vendeur. En accès anticipé, CardTrader se connecte en
+réel.
+
 ### À faire en mettant à jour
 - Nouvelle tâche planifiée `/cron/orders`, à appeler chaque heure : déclarée dans `apps/web/vercel.json`. Hors de
   Vercel, l'appeler soi-même avec `Authorization: Bearer $CRON_SECRET` ; une édition qui a son propre `vercel.json` y
@@ -469,7 +476,8 @@ sans facturation (Stripe à venir avec la 1.0).
 - Statistiques des ventes et des mises en vente, notifications push.
 - Serveur MCP pour les agents.
 
-[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.14.0...HEAD
+[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/tomonchain/dexlane/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/tomonchain/dexlane/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/tomonchain/dexlane/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/tomonchain/dexlane/compare/v0.11.0...v0.12.0
