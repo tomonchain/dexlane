@@ -7,6 +7,7 @@ export * from "./aspects";
 export * from "./deletion";
 export * from "./adapter";
 export * from "./setup";
+export * from "./profile";
 export * from "./browse";
 
 /** Client eBay d'après l'environnement (EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, EBAY_RU_NAME, EBAY_ENV) ; null sans identifiants. */

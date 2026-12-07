@@ -224,6 +224,8 @@ export const api = {
   ebayConnect: () => request<{ url: string }>("POST", "/channels/ebay/connect"),
   ebayCompleteConsent: (input: { state: string; code: string }) => request<EbayConnection>("POST", "/channels/ebay/connect/complete", { json: input }),
   ebayDisconnect: () => request<EbayConnection>("DELETE", "/channels/ebay/connection"),
+  /** Relit le profil du vendeur chez eBay ; `refreshed` est faux quand eBay n'a rien renvoyé. */
+  refreshEbayProfile: () => request<EbayConnection & { refreshed: boolean }>("POST", "/channels/ebay/profile/refresh"),
   ebayOptions: () => request<EbayAccountOptions>("GET", "/channels/ebay/options"),
   ebayShippingServices: () => request<{ services: EbayShippingService[] }>("GET", "/channels/ebay/shipping-services"),
   saveEbaySettings: (change: Partial<EbaySettings>) => request<EbayConnection>("PUT", "/channels/ebay/settings", { json: change }),

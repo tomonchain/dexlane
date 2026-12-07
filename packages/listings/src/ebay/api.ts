@@ -130,7 +130,8 @@ export class EbayClient {
       on conflict (account_id, channel) do update set
         environment = excluded.environment, username = excluded.username, refresh_token = excluded.refresh_token,
         refresh_expires_at = excluded.refresh_expires_at, access_token = excluded.access_token,
-        access_expires_at = excluded.access_expires_at, connected_at = now(), broken_at = null, broken_cause = null
+        access_expires_at = excluded.access_expires_at, connected_at = now(), broken_at = null, broken_cause = null,
+        profile = null, profile_fetched_at = null
       returning connected_at`;
     // Chaque connexion est un fait daté (une reconnexion en est une autre).
     if (connected) {
@@ -233,7 +234,7 @@ export class EbayClient {
   async request<T>(
     method: string,
     path: string,
-    opts: { body?: unknown; language?: string; allowNotFound?: boolean; host?: "api" | "apiz"; step?: string } = {},
+    opts: { body?: unknown; language?: string; allowNotFound?: boolean; host?: "api" | "apiz"; step?: string; timeoutMs?: number } = {},
   ): Promise<T> {
     for (let attempt = 1; ; attempt++) {
       const headers: Record<string, string> = { Authorization: `Bearer ${await this.accessToken(attempt > 1)}`, Accept: "application/json" };
@@ -247,7 +248,7 @@ export class EbayClient {
         method,
         headers,
         body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
       });
       if (res.status === 401 && attempt === 1) continue;
       const text = await res.text();
@@ -275,9 +276,10 @@ export class EbayClient {
 
   /**
    * Appel à l'ancienne API Trading (XML), pour ce que les API REST n'exposent pas (liste des services d'envoi, message à
-   * l'acheteur). Elle n'a pas de portées OAuth : le jeton d'accès du compte vendeur suffit.
+   * l'acheteur, évaluations et boutique du vendeur). Elle n'a pas de portées OAuth : le jeton d'accès du compte vendeur
+   * suffit.
    */
-  async trading(call: string, siteId: number, xmlBody: string): Promise<string> {
+  async trading(call: string, siteId: number, xmlBody: string, opts: { timeoutMs?: number } = {}): Promise<string> {
     const res = await this.fetcher(`${this.hosts.api}/ws/api.dll`, {
       method: "POST",
       headers: {
@@ -288,7 +290,7 @@ export class EbayClient {
         "Content-Type": "text/xml",
       },
       body: `<?xml version="1.0" encoding="utf-8"?><${call}Request xmlns="urn:ebay:apis:eBLBaseComponents">${xmlBody}</${call}Request>`,
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
     });
     const xml = await res.text();
     if (!res.ok || /<Ack>Failure<\/Ack>/.test(xml)) {
@@ -316,7 +318,7 @@ export function describeErrors(errors: EbayErrorDetail[]): string {
 }
 
 /** Texte d'un élément XML de l'API Trading, entités décodées. */
-const xmlDecode = (s: string) => s
+export const xmlDecode = (s: string) => s
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'")
   .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n))).replace(/&amp;/g, "&");
 

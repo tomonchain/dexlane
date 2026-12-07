@@ -2897,7 +2897,7 @@ test("tâche quotidienne : chaque compte traité une fois pour sa journée, puis
   // Sans le secret de la tâche planifiée, rien ne s'exécute.
   expect((await page.request.get("/cron/daily")).status()).toBe(401);
   expect((await page.request.get("/cron/daily", { headers: { Authorization: "Bearer autre-secret" } })).status()).toBe(401);
-  type Pass = { accounts: { accountId: string; publications: { status: number } }[]; deferred: number; system: boolean };
+  type Pass = { accounts: { accountId: string; publications: { status: number }; ebayProfile: { status: number } }[]; deferred: number; system: boolean };
   const daily = async () => (await (await page.request.get("/cron/daily", { headers: { Authorization: `Bearer ${E2E_CRON_SECRET}` }, timeout: 200_000 })).json()) as Pass;
 
   // Premier passage, sans passage récent : tous les comptes, et les étapes communes à l'installation (#234).
@@ -2906,6 +2906,8 @@ test("tâche quotidienne : chaque compte traité une fois pour sa journée, puis
   expect(first.deferred).toBe(0);
   expect(first.system).toBe(true);
   expect(first.accounts.every((a) => a.publications.status === 200)).toBe(true);
+  // Le profil du vendeur sur eBay se relit pour chaque compte (#283) : sans compte eBay connecté, il n'y a rien à lire.
+  expect(first.accounts.every((a) => a.ebayProfile.status === 200)).toBe(true);
   // Le passage suivant (une heure plus tard, chez Vercel) : chaque compte a eu sa journée, l'installation aussi.
   const second = await daily();
   expect(second).toMatchObject({ accounts: [], deferred: 0, system: false });

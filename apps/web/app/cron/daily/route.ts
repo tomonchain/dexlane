@@ -16,7 +16,8 @@ const SLOW_STEP_MS = 30_000;
  * vient de commencer (5 h dans leur fuseau, #234) et qu'elle n'a pas encore traités ce jour-là ; appelée une seule fois
  * par jour, elle les traite tous. D'abord, une fois par jour pour l'installation, les taux de change du jour
  * (#220). Puis, pour chaque compte à traiter : relève les cotations des cartes en stock,
- * publie les annonces planifiées pour aujourd'hui, synchronise les canaux de vente, suit les colis en route et rappelle
+ * publie les annonces planifiées pour aujourd'hui, synchronise les canaux de vente, relit le profil du vendeur sur eBay
+ * (#283), suit les colis en route et rappelle
  * les avis à demander, recalcule la progression (ventes confirmées, niveau, succès) et génère les récaps dus, met en file
  * les e-mails du jour, puis envoie le résumé du matin sur les téléphones abonnés. Enfin, une fois pour l'installation, le rapport anonyme du jour (#131,
  * coupé par `DEXLANE_TELEMETRY=off`). Vercel présente `CRON_SECRET` en jeton porteur ; sans lui, rien ne s'exécute.
@@ -74,6 +75,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     const prices = await run(`/api/prices/refresh?deadlineMs=${priceDeadline}`, accountId);
     const publications = await run("/api/publications/run", accountId);
     const channels = await run("/api/channels/sync", accountId);
+    // Le profil du vendeur sur eBay (#283) : évaluations, boutique. Son échec ne fait pas échouer la tâche.
+    const ebayProfile = await run("/api/channels/ebay/profile/refresh", accountId);
     // Où en sont les colis, puis les avis à demander pour les ventes livrées depuis 24 h.
     const tracking = await run("/api/shipments/tracking/refresh", accountId);
     const reviews = await run("/api/sales/reviews/remind", accountId);
@@ -88,7 +91,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     const notifications = await run("/api/notifications/digest", accountId);
     // Le compte est traité pour aujourd'hui, étapes en erreur comprises : il ne revient pas au passage suivant.
     await run("/api/accounts/daily/done", accountId, { startedAt: startedAt.toISOString() });
-    accounts.push({ accountId, prices, publications, channels, tracking, reviews, progression, edition, emails, notifications });
+    accounts.push({ accountId, prices, publications, channels, ebayProfile: { status: ebayProfile.status }, tracking, reviews, progression, edition, emails, notifications });
   }
   // Sessions et liens échus, pour toute l'installation (#127).
   const retention = system ? await run("/api/system/retention") : null;
