@@ -2897,6 +2897,9 @@ test("tâche quotidienne : chaque compte traité une fois pour sa journée, puis
   // Sans le secret de la tâche planifiée, rien ne s'exécute.
   expect((await page.request.get("/cron/daily")).status()).toBe(401);
   expect((await page.request.get("/cron/daily", { headers: { Authorization: "Bearer autre-secret" } })).status()).toBe(401);
+  // La tâche horaire des commandes (#287) : protégée de même, et elle passe.
+  expect((await page.request.get("/cron/orders")).status()).toBe(401);
+  expect((await page.request.get("/cron/orders", { headers: { Authorization: `Bearer ${E2E_CRON_SECRET}` }, timeout: 200_000 })).status()).toBe(200);
   type Pass = { accounts: { accountId: string; publications: { status: number }; ebayProfile: { status: number } }[]; deferred: number; system: boolean };
   const daily = async () => (await (await page.request.get("/cron/daily", { headers: { Authorization: `Bearer ${E2E_CRON_SECRET}` }, timeout: 200_000 })).json()) as Pass;
 

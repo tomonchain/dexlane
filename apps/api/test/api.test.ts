@@ -2102,6 +2102,18 @@ describe("accounts", () => {
     }
     const [aliceOffer, bobOffer] = [stocked.get(alice.accountId)!, stocked.get(bob.accountId)!];
     expect(aliceOffer).not.toBe(bobOffer);
+
+    // La tâche horaire des commandes (#287) n'interroge que les comptes qui ont un canal réel et une annonce réelle en cours.
+    expect((await req("GET", "/api/accounts/active?channels=live")).json.accountIds).toEqual([]);
+    for (const who of [alice, bob]) {
+      await sql`insert into channel_settings (account_id, channel, mode) values (${who.accountId}, 'ebay', 'LIVE')
+                on conflict (account_id, channel) do update set mode = 'LIVE'`;
+    }
+    await sql`insert into listings (account_id, offer_id, channel, price_cents, status) values (${alice.accountId}, ${aliceOffer}, 'ebay', 100, 'ACTIVE')`;
+    await sql`insert into listings (account_id, offer_id, channel, price_cents, status, simulated) values (${bob.accountId}, ${bobOffer}, 'ebay', 100, 'ACTIVE', true)`;
+    expect((await req("GET", "/api/accounts/active?channels=live")).json.accountIds).toEqual([alice.accountId]);
+    await sql`delete from listings where offer_id in (${aliceOffer}, ${bobOffer})`;
+    await sql`delete from channel_settings where account_id in (${alice.accountId}, ${bob.accountId})`;
     const stockOf = async (opts: { cookie?: string }) => (await req("GET", "/api/stock", opts)).json.items.map((i: { offerId: string; onHand: number }) => [i.offerId, i.onHand]);
     expect(await stockOf(alice)).toEqual([[aliceOffer, 3]]);
     expect(await stockOf(bob)).toEqual([[bobOffer, 1]]);

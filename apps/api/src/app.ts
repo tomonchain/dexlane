@@ -474,14 +474,26 @@ export function createApp(deps: AppDeps) {
   /** Les comptes pour lesquels les tâches planifiées tournent. */
   app.get("/api/accounts/active", async (c) => {
     if (c.req.header("X-Dexlane-Browser") === "1") throw new HttpError(403, "FORBIDDEN", "reserved to the server");
-    const ids = await activeAccountIds(root);
-    // `?beta=true` : les comptes en accès anticipé seulement (tâches des fonctionnalités en test).
-    if (parse(s.activeAccountsQuery, c.req.query()).beta !== "true") return c.json({ accountIds: ids });
-    // Accès anticipé ouvert à toute l'installation (#132) : tous les comptes.
-    if ((await getInstanceSettings(root)).earlyAccess.all) return c.json({ accountIds: ids });
-    const beta = ids.length ? await root<{ accountId: string }[]>`select account_id from account_progress where beta and account_id in ${root(ids)}` : [];
-    const set = new Set(beta.map((b) => b.accountId));
-    return c.json({ accountIds: ids.filter((id) => set.has(id)) });
+    const query = parse(s.activeAccountsQuery, c.req.query());
+    let ids = await activeAccountIds(root);
+    // `?beta=true` : les comptes en accès anticipé seulement (tâches des fonctionnalités en test). Accès anticipé ouvert
+    // à toute l'installation (#132) : tous les comptes.
+    if (query.beta === "true" && ids.length && !(await getInstanceSettings(root)).earlyAccess.all) {
+      const beta = await root<{ accountId: string }[]>`select account_id from account_progress where beta and account_id in ${root(ids)}`;
+      const set = new Set(beta.map((b) => b.accountId));
+      ids = ids.filter((id) => set.has(id));
+    }
+    // `?channels=live` : les comptes qui ont un canal en mode réel et au moins une annonce réelle en cours, les seuls
+    // que la tâche horaire des commandes a à interroger (#287).
+    if (query.channels === "live" && ids.length) {
+      const live = await root<{ accountId: string }[]>`
+        select distinct s.account_id from channel_settings s
+         where s.mode = 'LIVE' and s.account_id in ${root(ids)}
+           and exists (select 1 from listings l where l.account_id = s.account_id and l.channel = s.channel and not l.simulated and l.status <> 'ENDED')`;
+      const set = new Set(live.map((r) => r.accountId));
+      ids = ids.filter((id) => set.has(id));
+    }
+    return c.json({ accountIds: ids });
   });
 
   // Forfait, quota, équipe et support (account.ts).
@@ -1152,6 +1164,8 @@ export function createApp(deps: AppDeps) {
 
   /** Commandes des canaux réels, puis quantités annoncées. */
   app.post("/api/channels/sync", async (c) => c.json(await syncChannels(sql, live, c.var.actor, deps.onError ?? console.error)));
+  // Tâche horaire (/cron/orders, #287) : les commandes et les quantités, sans la révision des prix.
+  app.post("/api/channels/orders/sync", async (c) => c.json(await syncChannels(sql, live, c.var.actor, deps.onError ?? console.error, { prices: false })));
 
   registerCardTraderRoutes(app, {
     sql, client: cardtrader, fetcher: deps.cardtraderFetch,

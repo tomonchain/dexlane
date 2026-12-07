@@ -13,6 +13,7 @@ import { HttpError, parseJsonBody } from "./http";
 export const CRON_TASKS: Record<string, { label: string; maxAgeHours: number }> = {
   daily: { label: "tâche quotidienne (/cron/daily)", maxAgeHours: 26 },
   catalog: { label: "catalogue (/cron/catalog, chaque heure)", maxAgeHours: 3 },
+  orders: { label: "commandes des canaux (/cron/orders, chaque heure)", maxAgeHours: 3 },
   emails: { label: "file des e-mails (/cron/emails, chaque minute)", maxAgeHours: 1 },
 };
 

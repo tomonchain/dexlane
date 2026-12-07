@@ -12,6 +12,10 @@
       "schedule": "41 * * * *"
     },
     {
+      "path": "/cron/orders",
+      "schedule": "44 * * * *"
+    },
+    {
       "path": "/cron/emails",
       "schedule": "* * * * *"
     }
