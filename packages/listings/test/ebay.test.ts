@@ -5,7 +5,7 @@ import {
   ebayCondition,
   EbayClient, buildAspects, createEbayDefaults, descriptionHtml, ebayAdapter, ebayConfigFromEnv, getEbaySettings, listChannels, listListingOffers,
   EBAY_MARKETPLACES, defaultEbayMarketplace, ebayPolicyNames, parseShippingServices, publishListing, saveEbaySettings, setChannelMode, shippingModeOf, syncChannels, syncQuantities, toChannelOrder,
-  buyerMessageXml, ingestChannelOrder, sendReviewRequest,
+  buyerMessageXml, ingestChannelOrder, sendReviewRequest, getListingSettings, saveListingSettings,
   ebayMemberUrl, getEbayProfile, parseIdentityUser, parseStore, parseTradingUser, refreshEbayProfile,
   type CategoryAspect, type EbayConfig, type EbayOrder,
 } from "../src";
@@ -211,6 +211,22 @@ describe("publishing", () => {
     expect(publish).toHaveLength(1);
     expect(publish[0]!.headers.get("accept-language")).toBe("fr-FR");
     expect(publish[0]!.headers.get("content-language")).toBeNull();
+    // La mention de l'outil, en bas de la description HTML, sans lien (#297).
+    const description = (created!.body as { listingDescription: string }).listingDescription;
+    expect(description).toMatch(/<p style="[^"]*">Annonce créée avec Dexlane<\/p>$/);
+    expect(description).not.toMatch(/<a |https?:/);
+  });
+
+  it("leaves the tool's mention out of the description once the seller turns it off (#297)", async () => {
+    const { client, find } = fakeEbay();
+    await connect(client);
+    await setUp();
+    const live = { ebay: ebayAdapter(sql, client) };
+    await setChannelMode(sql, live, "ebay", "LIVE", ACTOR);
+    await saveListingSettings(sql, { ...(await getListingSettings(sql)), credit: false }, ACTOR);
+    const o = await offer();
+    await publishListing(sql, live, { offerId: o.id, channel: "ebay", actor: ACTOR });
+    expect((find("POST", "/sell/inventory/v1/offer")[0]!.body as { listingDescription: string }).listingDescription).not.toContain("Dexlane");
   });
 
   it("refuses to publish prices in another currency than the one of the eBay site (#219)", async () => {
@@ -424,6 +440,8 @@ describe("eBay sites outside the euro zone (#221)", () => {
     });
     expect(find("GET", "/commerce/taxonomy/v1/get_default_category_tree_id")[0]!.url.searchParams.get("marketplace_id")).toBe("EBAY_US");
     expect(find("POST", "/sell/inventory/v1/offer")[0]!.body).toMatchObject({ marketplaceId: "EBAY_US", pricingSummary: { price: { value: "12.50", currency: "USD" } } });
+    // La mention de l'outil suit la langue du site (#297).
+    expect((find("POST", "/sell/inventory/v1/offer")[0]!.body as { listingDescription: string }).listingDescription).toContain("Listing created with Dexlane");
 
     // Le même compte ne publie pas sur eBay.co.uk : ses prix sont en dollars.
     await saveEbaySettings(sql, { marketplaceId: "EBAY_GB", fulfillmentPolicyId: "F1", paymentPolicyId: "P1", returnPolicyId: "R1" }, ACTOR);
@@ -555,6 +573,7 @@ describe("listing content", () => {
 
   it("turns the plain-text description into simple HTML", () => {
     expect(descriptionHtml("Dracaufeu <holo>\nNM\n\nEnvoi soigné")).toBe("<p>Dracaufeu &lt;holo&gt;<br>NM</p><p>Envoi soigné</p>");
+    expect(descriptionHtml("Dracaufeu", "Annonce créée avec Dexlane")).toBe('<p>Dracaufeu</p><p style="font-size:12px;color:#767676">Annonce créée avec Dexlane</p>');
   });
 });
 

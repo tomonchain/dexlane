@@ -79,10 +79,12 @@ interface EbayOffer {
 
 const INVENTORY = "/sell/inventory/v1";
 
-/** Le texte de l'annonce est du texte brut : eBay attend du HTML. */
-export function descriptionHtml(text: string): string {
-  const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return text.split(/\n{2,}/).map((p) => `<p>${p.split("\n").map(escape).join("<br>")}</p>`).join("");
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Le texte de l'annonce est du texte brut : eBay attend du HTML. La mention de l'outil (#297), en petit, sans lien. */
+export function descriptionHtml(text: string, credit?: string): string {
+  const body = text.split(/\n{2,}/).map((p) => `<p>${p.split("\n").map(escapeHtml).join("<br>")}</p>`).join("");
+  return credit ? `${body}<p style="font-size:12px;color:#767676">${escapeHtml(credit)}</p>` : body;
 }
 
 /** Montants d'eBay : une valeur décimale et sa devise. Les nôtres sont en unités mineures de cette devise (#219). */
@@ -158,7 +160,7 @@ export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
       // 2. L'offre (site, catégorie, prix, règles de vente).
       const offer = {
         sku: input.offerSku, marketplaceId: settings.marketplaceId, format: "FIXED_PRICE", categoryId: settings.categoryId,
-        availableQuantity: input.quantity, listingDescription: descriptionHtml(input.description),
+        availableQuantity: input.quantity, listingDescription: descriptionHtml(input.description, input.credit),
         pricingSummary: { price: money(input.priceCents, market.currency) },
         listingPolicies: {
           fulfillmentPolicyId: settings.fulfillmentPolicyId, paymentPolicyId: settings.paymentPolicyId, returnPolicyId: settings.returnPolicyId,

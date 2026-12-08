@@ -4,7 +4,7 @@ import { Check, Copy, ImagePlus, Megaphone, RefreshCw, Search, ShoppingCart, Upl
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { TITLE_MAX, VARIABLES, buildListingText, type ListingSubject } from "@dexlane/listings/template";
+import { TITLE_MAX, VARIABLES, buildListingText, creditLine, type ListingSubject } from "@dexlane/listings/template";
 import { CardThumb } from "@/components/card-chooser";
 import { Beta } from "@/components/beta";
 import { CardTraderSetup } from "@/components/cardtrader-setup";
@@ -187,6 +187,21 @@ export function TemplateEditor({ settings, onSaved }: { settings: ListingSetting
               ))}
             </div>
           </div>
+          <div className="border-t pt-4">
+            <SwitchRow
+              label={t("Mention « {mention} »", { mention: creditLine(settings.language ?? "fr") })}
+              description={t("Une ligne discrète en bas de la description, sans lien, comme eBay l'autorise pour l'outil qui a créé l'annonce.")}
+              checked={settings.credit}
+              onCheckedChange={async (credit) => {
+                try {
+                  onSaved(await api.saveListingSettings({ ...settings, credit }));
+                  toast.success(credit ? t("Mention ajoutée aux prochaines annonces") : t("Mention retirée des prochaines annonces"));
+                } catch (e) {
+                  setError(message(e));
+                }
+              }}
+            />
+          </div>
           {error && <Alert variant="destructive">{error}</Alert>}
           {dirty && (
             <SaveBar message={t("Modèle d'annonce modifié")} saveLabel={t("Enregistrer le modèle")} saving={saving} onSave={save}
@@ -204,7 +219,7 @@ export function TemplateEditor({ settings, onSaved }: { settings: ListingSetting
             </span>
           </div>
           <p className="text-[15px] leading-snug font-semibold [overflow-wrap:anywhere]" data-testid="template-preview-title">{preview.title}</p>
-          <p className="rounded-lg bg-muted/40 px-3 py-2 text-sm whitespace-pre-wrap" data-testid="template-preview-description">{preview.description}</p>
+          <p className="rounded-lg bg-muted/40 px-3 py-2 text-sm whitespace-pre-wrap" data-testid="template-preview-description">{preview.description}{settings.credit && <span className="mt-3 block text-xs text-muted-foreground" data-testid="template-preview-credit">{creditLine(settings.language ?? "fr")}</span>}</p>
           {preview.warnings.includes("TITLE_TOO_LONG") && <Alert variant="warning">{t("Titre trop long pour cette carte : il a été coupé à {max} caractères.", { max: TITLE_MAX })}</Alert>}
           {preview.warnings.includes("UNKNOWN_VARIABLE") && <Alert variant="warning">{t("Une variable entre accolades n'existe pas : elle resterait telle quelle dans l'annonce.")}</Alert>}
         </CardContent>

@@ -232,6 +232,7 @@ export const listingSettingsBody = z.strictObject({
   }),
   promoPhotoId: z.uuid().nullable().default(null),
   autoCompose: z.boolean().default(true),
+  credit: z.boolean().default(true),
 });
 export const listingOffersQuery = z.object({
   q: z.string().max(100).optional(),

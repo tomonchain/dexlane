@@ -1506,6 +1506,12 @@ test("pays et devise : avec l'accès anticipé, un compte neuf passe aux États-
   await expect(page.getByTestId("template-preview-title")).toHaveText("Dracaufeu 4/102 Set de Base Holo FR NM Pokémon Card");
   await expect(page.getByTestId("template-preview-description")).toContainText("Language: French");
   await expect(page.getByTestId("template-preview-description")).toContainText("Condition: Near Mint (NM)");
+  // La mention de l'outil, dans la langue du site, se retire d'un geste (#297).
+  await expect(page.getByTestId("template-preview-credit")).toHaveText("Listing created with Dexlane");
+  await page.getByRole("switch", { name: "Mention « Listing created with Dexlane »" }).click();
+  await expect(page.getByTestId("template-preview-credit")).toHaveCount(0);
+  await page.getByRole("switch", { name: "Mention « Listing created with Dexlane »" }).click();
+  await expect(page.getByTestId("template-preview-credit")).toBeVisible();
 
   // Les cartes de son pays sont en anglais : le catalogue, l'ajout d'une carte et un lot de scan partent de là (#223).
   await page.goto("/catalog");

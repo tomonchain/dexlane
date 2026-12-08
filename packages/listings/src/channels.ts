@@ -1,7 +1,8 @@
 import { accountMarket, recordEvent, withTx, type Db } from "@dexlane/db";
 import { allocateOrder, cancelOrder, createShipment, importOrder, refundOrder, setOrderFees, type CardCondition, type ShippingMode } from "@dexlane/inventory";
 import { DomainError } from "@dexlane/shared";
-import { listListingOffers, listingBlockers, listingColumns, promoPhotoUrl, type ListingState } from "./store";
+import { getListingSettings, listListingOffers, listingBlockers, listingColumns, promoPhotoUrl, type ListingState } from "./store";
+import { creditLine } from "./template";
 import { CHANNELS, type ChannelId } from "./channel-ids";
 import type { CardDetails } from "./ebay/aspects";
 import { checkQuota, hasFeature, recordPublication, type PublicationBatch } from "./quota";
@@ -20,6 +21,8 @@ export interface PublishInput {
   imageUrls: string[];
   /** Ce qu'on sait de la carte, pour les caractéristiques structurées du canal (jeu, extension, langue…). */
   details?: CardDetails;
+  /** Mention de l'outil en bas de la description (#297), déjà dans la langue de l'annonce ; absente : aucune. */
+  credit?: string;
 }
 
 /** Commande reçue d'un canal, ramenée à ce dont le stock a besoin. */
@@ -184,11 +187,13 @@ export async function publishListing(
 
   const composed = offer.photos.filter((p) => p.kind === "LISTING");
   const promo = await promoPhotoUrl(sql);
+  const { credit, language } = await getListingSettings(sql);
   const published = await adapter.publish({
     offerSku: offer.offerSku, title: offer.text.title, description: offer.text.description, priceCents: offer.targetPriceCents!,
     quantity: offer.available, condition: offer.condition, details: offer.details,
     // Les photos de la carte d'abord (pour un lot : une par carte) ; l'image commerciale toujours en dernier.
     imageUrls: [...(offer.kind === "LOT" || composed.length === 0 ? offer.photos : composed).map((p) => p.url), ...(promo ? [promo] : [])],
+    ...(credit ? { credit: creditLine(language ?? "fr") } : {}),
   });
   return withTx(sql, async (tx) => {
     const [existing] = await tx<{ id: string }[]>`
