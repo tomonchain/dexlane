@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { localTimeOn } from "@dexlane/email";
+import { localParts, localTimeOn } from "@dexlane/email";
 import { testDatabaseUrl, useTestDb } from "@dexlane/db/testing";
 import { createApp } from "../src/app";
 import { apiEdition } from "../src/edition";
@@ -368,8 +368,9 @@ describe("eBay and orders", () => {
     await req("PUT", "/api/email/preferences", { body: { categories: { digest: true } }, cookie: u.cookie });
     expect((await req("POST", "/api/emails/daily", { account: u.accountId })).json).toEqual({ queued: 1 });
     const [row] = await sql<{ sendAfter: Date }[]>`select send_after from email_log where template = 'orders_digest'`;
-    const hour = Number(new Intl.DateTimeFormat("fr-FR", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Paris" }).format(row!.sendAfter));
-    expect(hour === 8 || row!.sendAfter.getTime() <= Date.now()).toBe(true);
+    // Avant 8 h (heure de Paris), l'envoi attend 8 h ; après, il part tout de suite.
+    const { hour, minute } = localParts(row!.sendAfter, "Europe/Paris");
+    expect((hour === 8 && minute === 0) || row!.sendAfter.getTime() <= Date.now()).toBe(true);
     await processQueue();
     expect(subjects()).toEqual(["1 commande à préparer"]);
     expect(mails[0]!.text).toContain("Commande 12-34567-89012");
