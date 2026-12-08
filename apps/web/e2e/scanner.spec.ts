@@ -1429,7 +1429,10 @@ test.describe("navigateur à New York", () => {
     const far = ["Pacific/Kiritimati", "Pacific/Pago_Pago"].find((tz) => dayIn(tz) !== dayIn("America/New_York"))!;
     await page.goto("/account");
     await expect(page.getByTestId("timezone")).toHaveValue("America/New_York");
+    // Le changement recharge la page : l'attendre, sinon il coupe la navigation suivante (#302).
+    const reloaded = page.waitForEvent("load");
     await page.getByTestId("timezone").selectOption(far);
+    await reloaded;
     await expect.poll(cookie).toBe(far);
     expect((await account()).timezone).toBe(far);
     const activity = (await (await page.request.get("/api/stats/activity")).json()) as { days: { day: string }[] };
