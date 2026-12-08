@@ -28,6 +28,9 @@ const config: NextConfig = {
   transpilePackages: ["@dexlane/api", "@dexlane/catalog", "@dexlane/db", "@dexlane/email", "@dexlane/insights", "@dexlane/inventory", "@dexlane/pricing", "@dexlane/listings", "@dexlane/scan", "@dexlane/shared"],
   // Client SMTP (e-mails d'une installation sans Resend, #156) : chargé tel quel par Node, pas mis en paquet.
   serverExternalPackages: ["nodemailer"],
+  // Journaux des versions lus par le serveur à la racine du dépôt (Réglages › Nouveautés, #293) : celui du cœur, et celui
+  // d'une édition (`CHANGELOG.*.md`, config/edition.ts).
+  outputFileTracingIncludes: { "/settings/changelog": ["../../CHANGELOG*.md"], "/version": ["../../CHANGELOG*.md"] },
   poweredByHeader: false,
   // Deux layouts racine (site marketing et application) : la page 404 de tout le site est app/global-not-found.tsx.
   experimental: { globalNotFound: true },

@@ -449,4 +449,14 @@ export const SETTINGS: Record<string, string> = {
   "Passe le canal en « Réel » pour publier tes cartes sur CardTrader : prix et quantités suivent ton stock, et les commandes payées arrivent dans Ventes. L'import des commandes est en rodage : vérifie ta première vente CardTrader. Les lots et les cartes gradées n'y vont pas encore.": "チャネルを「本番」に切り替えると、カードを CardTrader に出品できます。価格と数量は在庫に連動し、支払い済みの注文は「販売」に届きます。注文の取り込みはまだ調整中です。CardTrader での最初の販売を確認してください。ロットと鑑定済みカードにはまだ対応していません。",
   "Avec l'accès anticipé, colle-le dans « Compte CardTrader », sur cette page : il est vérifié, puis gardé chiffré. Le mode réel s'ouvre alors.": "先行アクセスがあれば、このページの「CardTrader アカウント」に貼り付けてください。確認したうえで、暗号化して保存します。その後、本番モードが使えるようになります。",
   "CardTrader en réel : le compte du vendeur connecté par son jeton personnel, ses cartes publiées sur CardTrader avec un prix et une quantité qui suivent le stock, ses commandes importées dans Ventes. Les lots et les cartes gradées n'y vont pas encore.": "CardTrader の本番連携：出品者のアカウントを個人トークンで接続し、在庫に連動する価格と数量でカードを CardTrader に出品し、注文を「販売」に取り込みます。ロットと鑑定済みカードにはまだ対応していません。",
+  // Réglages › Nouveautés (#293)
+  "Nouveautés": "新着情報",
+  "Ce qui change d'une version à l'autre.": "バージョンごとの変更点。",
+  "À jour": "最新",
+  "v{version} publiée, pas encore en ligne ici": "v{version} 公開済み、ここではまだ未反映",
+  "cœur v{version}": "コア v{version}",
+  "Cœur open source": "オープンソースのコア",
+  "Journaux des versions": "変更履歴",
+  "Aucune version publiée.": "公開済みのバージョンはまだありません。",
+  "Voir sur GitHub": "GitHub で見る",
 };

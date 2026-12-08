@@ -449,4 +449,14 @@ export const SETTINGS: Record<string, string> = {
   "Passe le canal en « Réel » pour publier tes cartes sur CardTrader : prix et quantités suivent ton stock, et les commandes payées arrivent dans Ventes. L'import des commandes est en rodage : vérifie ta première vente CardTrader. Les lots et les cartes gradées n'y vont pas encore.": "Switch the channel to “Live” to list your cards on CardTrader: prices and quantities follow your stock, and paid orders arrive in Sales. Order import is still being broken in: check your first CardTrader sale. Lots and graded cards are not supported there yet.",
   "Avec l'accès anticipé, colle-le dans « Compte CardTrader », sur cette page : il est vérifié, puis gardé chiffré. Le mode réel s'ouvre alors.": "With early access, paste it into “CardTrader account” on this page: it is checked, then stored encrypted. Live mode then opens.",
   "CardTrader en réel : le compte du vendeur connecté par son jeton personnel, ses cartes publiées sur CardTrader avec un prix et une quantité qui suivent le stock, ses commandes importées dans Ventes. Les lots et les cartes gradées n'y vont pas encore.": "CardTrader for real: the seller's account connected with their personal token, their cards listed on CardTrader with a price and a quantity that follow the stock, their orders imported into Sales. Lots and graded cards are not supported there yet.",
+  // Réglages › Nouveautés (#293)
+  "Nouveautés": "What's new",
+  "Ce qui change d'une version à l'autre.": "What changes from one version to the next.",
+  "À jour": "Up to date",
+  "v{version} publiée, pas encore en ligne ici": "v{version} released, not live here yet",
+  "cœur v{version}": "core v{version}",
+  "Cœur open source": "Open-source core",
+  "Journaux des versions": "Changelogs",
+  "Aucune version publiée.": "No released version yet.",
+  "Voir sur GitHub": "View on GitHub",
 };

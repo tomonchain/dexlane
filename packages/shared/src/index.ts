@@ -7,3 +7,4 @@ export * from "./carriers";
 export * from "./conditions";
 export * from "./locales";
 export * from "./tasks";
+export * from "./changelog";

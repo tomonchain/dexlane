@@ -5,14 +5,11 @@ import type { ReactNode } from "react";
 import { AdminRow } from "@/components/admin-row";
 import { ExportStockRow } from "@/components/export-stock";
 import { InstanceRows } from "@/components/instance-rows";
+import { VersionFooter } from "@/components/version-status";
 import Link from "next/link";
 import { Page, PageHeader } from "@/components/ui/misc";
 import { t } from "@/lib/i18n";
 import { EDITION } from "@/config/edition";
-import { GITHUB_URL } from "@/config/site";
-
-const VERSION = process.env.NEXT_PUBLIC_APP_VERSION;
-const COMMIT = process.env.NEXT_PUBLIC_APP_COMMIT;
 
 const SECTIONS: { title: string; items: { href: string; label: string; hint: string; icon: LucideIcon }[]; extra?: ReactNode }[] = [
   {
@@ -96,14 +93,7 @@ export default function SettingsPage() {
           </div>
         </section>
       ))}
-      {VERSION && (
-        <p className="px-1 text-center text-xs text-muted-foreground">
-          <a href={`${GITHUB_URL}/releases/tag/v${VERSION}`} target="_blank" rel="noopener noreferrer" className="hover:text-foreground hover:underline">
-            dexlane v{VERSION}
-          </a>
-          {COMMIT && <span className="font-mono"> · {COMMIT}</span>}
-        </p>
-      )}
+      <VersionFooter />
     </Page>
   );
 }
