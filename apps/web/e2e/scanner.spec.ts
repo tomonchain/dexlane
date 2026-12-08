@@ -94,6 +94,15 @@ const confirm = (page: Page) => page.getByTestId("confirm");
 const onHand = (page: Page) => page.getByTestId("on-hand");
 /** Où mène « / » sans session : la page d'accueil publique, ou la connexion pour une instance qui n'en a pas. */
 const signedOutHome = (url: URL) => url.pathname === (EDITION.landing ? "/" : "/login");
+
+/**
+ * Ferme la session par requête. La page quitte d'abord l'application : sinon une de ses requêtes encore en route reçoit
+ * 401 et l'envoie vers /login?next=…, en concurrence avec la navigation suivante du parcours (#299).
+ */
+async function signOut(page: Page) {
+  await page.goto("about:blank");
+  await page.request.post("/api/auth/sign-out", { data: {} });
+}
 /** Bandeau d'erreur de l'application (Next ajoute son propre role="alert" pour l'annonce des pages). */
 const errorBanner = (page: Page) => page.locator('[data-slot="alert"][data-variant="destructive"]');
 
@@ -1327,7 +1336,7 @@ test.describe("navigateur en anglais", () => {
   test("inscription en anglais : écrans de compte et e-mails dans la langue du navigateur, qui devient celle du compte et le suit sur un autre appareil", async ({ page, browser, baseURL }) => {
     // L'installation a son propriétaire : la connexion montre son formulaire, pas la première utilisation.
     await login(page);
-    await page.request.post("/api/auth/sign-out", { data: {} });
+    await signOut(page);
 
     const email = `seller-${Date.now()}@example.com`;
     const password = "a-good-seller-password";
@@ -1352,7 +1361,7 @@ test.describe("navigateur en anglais", () => {
     // session, renverrait la page vers la connexion pendant que le parcours va ailleurs.
     await expect(page.getByRole("heading", { name: "Your shop" })).toBeVisible();
     await page.waitForLoadState("networkidle");
-    await page.request.post("/api/auth/sign-out", { data: {} });
+    await signOut(page);
 
     // Mot de passe oublié, lien expiré, page introuvable : aucun écran de compte ne reste en français.
     await page.goto("/forgot-password");
@@ -1395,7 +1404,7 @@ test.describe("navigateur à New York", () => {
     await page.goto("/");
     await expect(page.getByTestId("stock-totals").or(page.getByRole("heading", { level: 1 })).first()).toBeVisible();
     expect((await account()).timezone).toBe("Europe/Paris");
-    await page.request.post("/api/auth/sign-out", { data: {} });
+    await signOut(page);
 
     const email = `new-york-${Date.now()}@example.com`;
     await page.goto("/signup");
@@ -1652,7 +1661,7 @@ test("invitation : sans compte, la connexion propose d'en créer un, et la véri
   expect((await page.request.post("/api/team/invitations", { data: { email } })).status()).toBe(201);
   const invitation = await lastMail(page, email);
   expect(invitation.path).toMatch(/^\/join\?token=/);
-  await page.request.post("/api/auth/sign-out", { data: {} });
+  await signOut(page);
 
   // Le lien de l'invitation, sans session : la connexion, qui propose de créer son compte pour revenir ici ensuite.
   await page.goto(invitation.path);
@@ -1689,7 +1698,7 @@ test("inscription : compte créé depuis /signup, adresse vérifiée par le lien
     headers: { "Idempotency-Key": `e2e-inscription-${Date.now()}` },
   });
   expect(((await (await page.request.get("/api/stock")).json()) as { items: unknown[] }).items.length).toBeGreaterThan(0);
-  await page.request.post("/api/auth/sign-out", { data: {} });
+  await signOut(page);
 
   const email = `vendeur-${Date.now()}@example.com`;
   const password = "mot-de-passe-vendeur";
@@ -1757,7 +1766,7 @@ test("inscription : compte créé depuis /signup, adresse vérifiée par le lien
   // Une fois l'adresse vérifiée, le lien n'ouvre plus de session : il mène à l'accueil public sans connexion (à la
   // connexion pour une instance sans page d'accueil). Attendre d'y être : la page du lien y redirige elle-même, et sinon
   // cette redirection tardive l'emporte sur la suite.
-  await page.request.post("/api/auth/sign-out", { data: {} });
+  await signOut(page);
   await page.goto(verification.path);
   await page.waitForURL(signedOutHome);
   expect((await page.request.get("/api/account")).status()).toBe(401);
@@ -1770,7 +1779,7 @@ test("inscription : compte créé depuis /signup, adresse vérifiée par le lien
   await page.getByLabel("Mot de passe", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("heading", { name: "Aujourd'hui" })).toBeVisible();
-  await page.request.post("/api/auth/sign-out", { data: {} });
+  await signOut(page);
 
   // Mot de passe oublié : lien par e-mail, nouveau mot de passe, session ouverte.
   await page.goto("/login");
