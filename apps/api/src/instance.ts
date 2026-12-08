@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Db } from "@dexlane/db";
 import type { Env } from "./env";
 import { HttpError, parseJsonBody } from "./http";
+import { refreshSecrets, unreadableSecrets } from "./secrets";
 
 /*
  * Réglages de l'installation (#132), communs à tous les comptes et modifiables par l'administrateur sans redéployer :
@@ -76,7 +77,13 @@ export function requireInstanceAdmin(user: Env["Variables"]["user"]): void {
 
 export function registerInstanceRoutes(app: Hono<Env>, deps: { root: Db; sql: Db }): void {
   /** Le bandeau en cours, pour tout utilisateur connecté. */
-  app.get("/api/instance/notice", async (c) => c.json({ notice: activeNotice(await getInstanceSettings(deps.sql)) }));
+  // L'administrateur voit aussi les clés d'API saisies qui ne se lisent plus (#275), sans ouvrir Réglages › Clés d'API.
+  app.get("/api/instance/notice", async (c) => {
+    const notice = activeNotice(await getInstanceSettings(deps.sql));
+    if (c.var.user?.role !== "admin") return c.json({ notice });
+    await refreshSecrets(deps.root);
+    return c.json({ notice, unreadableSecrets: unreadableSecrets() });
+  });
 
   // Sous /api/instance (et non /api/system, que le relais du serveur web réserve au serveur) : l'administrateur y
   // accède depuis son navigateur (#135).

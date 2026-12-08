@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useTestDb } from "@dexlane/db/testing";
 import { createApp } from "../src/app";
-import { decryptSecret, encryptSecret, refreshSecrets } from "../src/secrets";
+import { decryptSecret, encryptSecret, refreshSecrets, unreadableSecrets } from "../src/secrets";
 
 /* Clés d'API saisies dans l'application (#137) : chiffrées, jamais rendues, appliquées sans redémarrer. */
 
@@ -75,8 +75,26 @@ describe("API keys", () => {
     expect((await req("PUT", "/api/instance/secrets/RESEND_API_KEY", { value: "  " })).status).toBe(400);
 
     // Chiffrée avec une autre clé (jeton d'installation changé) : illisible, à ressaisir ; l'environnement reprend.
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     await sql`insert into instance_secrets (name, ciphertext, preview) values ('MONDIAL_RELAY_PRIVATE_KEY', 'aaaa:bbbb:cccc', '…zzzz')`;
     await refreshSecrets(sql, true);
     expect(find((await req("GET", "/api/instance/secrets")).json, "MONDIAL_RELAY_PRIVATE_KEY")).toMatchObject({ unreadable: true, source: null, preview: null });
+
+    // Ne plus se taire (#275) : les journaux nomment la clé (une fois, pas à chaque relecture), jamais sa valeur…
+    expect(unreadableSecrets()).toEqual(["MONDIAL_RELAY_PRIVATE_KEY"]);
+    await refreshSecrets(sql, true);
+    expect(logged.mock.calls.filter(([m]) => String(m).includes("MONDIAL_RELAY_PRIVATE_KEY"))).toHaveLength(1);
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("aaaa:bbbb");
+    logged.mockRestore();
+    // … et la surveillance le voit : /health/tasks passe en 503, avec le nombre de clés, sans leurs noms (route publique).
+    const health = await req("GET", "/api/public/health/tasks");
+    expect(health.status).toBe(503);
+    const body = health.text;
+    expect(health.json).toMatchObject({ status: "degraded", secrets: { state: "unreadable", unreadable: 1 } });
+    expect(body).not.toContain("MONDIAL_RELAY");
+    // Ressaisie, la clé redevient lisible et tout revient à la normale.
+    await req("PUT", "/api/instance/secrets/MONDIAL_RELAY_PRIVATE_KEY", { value: "mr-private-key-0123456789" });
+    expect(unreadableSecrets()).toEqual([]);
+    expect((await req("GET", "/api/public/health/tasks")).json).toMatchObject({ status: "ok", secrets: { state: "ok", unreadable: 0 } });
   });
 });
