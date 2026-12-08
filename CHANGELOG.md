@@ -1,8 +1,8 @@
 # Journal des versions
 
 Les versions suivent le [versionnage sémantique](https://semver.org/lang/fr/) : `MAJEUR.MINEUR.CORRECTIF`.
-La version de l'application est celle du `package.json` racine. Elle s'affiche en bas de Réglages et part dans les
-statistiques anonymes.
+La version de l'application est celle du `package.json` racine. Elle s'affiche en bas de Réglages, ouvre ce journal dans
+l'application (Réglages › Nouveautés) et part dans les statistiques anonymes.
 
 **Choisir le numéro** (avant la 1.0.0, qui sera le lancement public avec la facturation) :
 - `0.MINEUR.0` dès qu'il y a un ajout, ou un changement qui demande quelque chose à qui installe (variable retirée ou
@@ -21,6 +21,12 @@ Chaque changement livré ajoute une ligne sous « Non publié », dans la bonne 
 Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
+
+### Ajouté
+- Réglages › Nouveautés : le numéro de version en bas de Réglages ouvre le journal des versions dans l'application, et
+  l'administrateur voit si l'instance tourne la dernière version publiée ou si une plus récente existe
+  (`DEXLANE_UPDATE_CHECK=off` coupe la vérification, faite par le serveur auprès de GitHub au plus une fois par heure).
+  Une édition peut y ajouter son propre journal (`config/edition.ts`, `release`) (#293).
 
 ## [0.15.0] — 2026-12-07
 

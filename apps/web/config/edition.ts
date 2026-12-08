@@ -35,6 +35,14 @@ export interface Edition {
    */
   marketingEmails: boolean;
   /**
+   * Version propre à l'édition (#293) : son nom (« dexlane.app ») et son journal des versions, `changelog`, chemin depuis
+   * la racine du dépôt d'un fichier `CHANGELOG.<nom>.md` au format de `CHANGELOG.md` ; sa version est sa dernière section
+   * publiée. Réglages › Nouveautés le montre avant celui du cœur. `coreInstallNotes: false` y masque la rubrique « À faire
+   * en mettant à jour » du cœur, qui ne concerne que qui installe. Absent : aucun (une installation n'a que la version du
+   * cœur).
+   */
+  release?: { name: string; changelog: string; coreInstallNotes: boolean };
+  /**
    * Traduction anglaise des textes de ce fichier (phrase du mur de cartes, chapeau de l'inscription, libellés des
    * lignes de réglages), par texte français ; un texte absent reste en français (#217). Ceux d'une installation sont
    * dans le dictionnaire de l'application (`lib/i18n/en`). Une autre langue de l'interface se traduit de la même

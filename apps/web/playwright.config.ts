@@ -42,6 +42,8 @@ export default defineConfig({
         // Les parcours s'inscrivent : inscriptions ouvertes (sinon, /signup est une liste d'attente).
         DEXLANE_SIGNUP: "open",
         NEXT_TELEMETRY_DISABLED: "1",
+        // Pas d'appel à GitHub pendant les parcours (Réglages › Nouveautés, #293).
+        DEXLANE_UPDATE_CHECK: "off",
         // Le dernier parcours appelle la tâche quotidienne comme le ferait Vercel Cron.
         CRON_SECRET: E2E_CRON_SECRET,
       },

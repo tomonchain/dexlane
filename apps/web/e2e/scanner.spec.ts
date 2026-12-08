@@ -1,7 +1,11 @@
+import { readFileSync } from "node:fs";
 import { deflateSync, crc32 } from "node:zlib";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { EDITION } from "../config/edition";
 import { E2E_API_PORT, E2E_CRON_SECRET, E2E_EMAIL, E2E_PASSWORD, E2E_TOKEN } from "./constants";
+
+/** Version de l'application : celle du package.json racine (#293). */
+const rootPackage = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string };
 
 /** PNG valide de la largeur voulue : la largeur choisit le scénario du lecteur factice (e2e/harness.ts). */
 function png(width: number, height = 14): Buffer {
@@ -2731,6 +2735,23 @@ test("mémoire de l'appareil : des données gardées par une version précédent
   await expect(page.getByTestId("supply-Sleeves").or(page.getByText("Aucune fourniture suivie"))).toBeVisible();
   expect(errors).toEqual([]);
   expect(await page.evaluate(() => localStorage.getItem("dexlane-cache-v1"))).toBeNull();
+});
+
+test("version : le numéro en bas de Réglages ouvre le journal des versions", async ({ page }) => {
+  await login(page);
+  await page.goto("/settings");
+  const footer = page.getByTestId("version-footer");
+  await expect(footer).toContainText(`v${rootPackage.version}`);
+  await footer.getByRole("link").click();
+  await expect(page.getByTestId("changelog-title")).toHaveText("Nouveautés");
+  // Une édition qui a son propre journal le montre d'abord ; le cœur, lui, montre sa version courante en tête.
+  if (EDITION.release) await page.getByRole("tab", { name: "Cœur open source" }).click();
+  const latest = page.getByTestId("changelog-release").first();
+  await expect(latest).toContainText(`v${rootPackage.version}`);
+  await expect(latest.getByRole("link", { name: /Voir sur GitHub/ })).toHaveAttribute("href", new RegExp(`/releases/tag/v${rootPackage.version}$`));
+  // La vérification de mise à jour est coupée ici (DEXLANE_UPDATE_CHECK=off) : ni « À jour » ni retard affiché.
+  await expect(page.getByTestId("update-status")).toHaveCount(0);
+  expect(((await (await page.request.get("/version")).json()) as { version: string; latest: unknown }).version).toBe(rootPackage.version);
 });
 
 test("sans forfait, gradation, suggestions et lots : une installation sans limite, une carte gradée, deux cartes vendues en un lot", async ({ page }) => {

@@ -250,6 +250,14 @@ Pour savoir combien d'installations tournent et quoi améliorer en priorité, ch
 - **Où le voir** : Réglages › Statistiques anonymes (administrateur) montre si l'envoi est actif, sa destination, le dernier envoi et le rapport mot pour mot (`GET /api/instance/telemetry`).
 - **Quand** : par la tâche quotidienne (`POST /api/system/telemetry/send`, serveur seulement), au plus une fois toutes les 20 heures. Un échec (collecteur injoignable) est noté et n'arrête pas la tâche. Une installation ne s'envoie jamais le rapport à elle-même (`DEXLANE_TELEMETRY_URL` sur sa propre adresse : c'est le cas de l'édition hébergée).
 
+## Version et mises à jour
+
+La version qui tourne s'affiche en bas de Réglages ; un clic ouvre **Réglages › Nouveautés**, le journal des versions
+(`CHANGELOG.md`) lu dans l'application (#293). Pour l'administrateur, un badge dit si c'est la dernière version publiée
+(« À jour ») ou si une plus récente existe : le serveur le demande à l'API GitHub au plus une fois par heure, sans rien
+envoyer d'autre que la requête elle-même. `DEXLANE_UPDATE_CHECK=off` coupe cette vérification. La même information se lit
+sans session sur `GET /version` (versions, commit, dernière release).
+
 ## Catalogue public (API)
 
 Le catalogue commun et ses cotes, lisibles sans session (`packages/catalog/src/public.ts`, routes `GET /api/public/catalog/*`). Le site de l'édition hébergée s'en sert pour ses pages de séries et de cotes.

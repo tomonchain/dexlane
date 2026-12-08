@@ -449,4 +449,14 @@ export const SETTINGS: Record<string, string> = {
   "Passe le canal en « Réel » pour publier tes cartes sur CardTrader : prix et quantités suivent ton stock, et les commandes payées arrivent dans Ventes. L'import des commandes est en rodage : vérifie ta première vente CardTrader. Les lots et les cartes gradées n'y vont pas encore.": "Passa il canale a «Reale» per pubblicare le tue carte su CardTrader: prezzi e quantità seguono il tuo magazzino, e gli ordini pagati arrivano in Vendite. L'importazione degli ordini è in rodaggio: controlla la tua prima vendita su CardTrader. I lotti e le carte gradate non sono ancora supportati.",
   "Avec l'accès anticipé, colle-le dans « Compte CardTrader », sur cette page : il est vérifié, puis gardé chiffré. Le mode réel s'ouvre alors.": "Con l'accesso anticipato, incollalo in «Account CardTrader», in questa pagina: viene verificato, poi salvato cifrato. A quel punto si apre la modalità reale.",
   "CardTrader en réel : le compte du vendeur connecté par son jeton personnel, ses cartes publiées sur CardTrader avec un prix et une quantité qui suivent le stock, ses commandes importées dans Ventes. Les lots et les cartes gradées n'y vont pas encore.": "CardTrader in reale: l'account del venditore collegato con il suo token personale, le sue carte pubblicate su CardTrader con un prezzo e una quantità che seguono il magazzino, i suoi ordini importati in Vendite. I lotti e le carte gradate non sono ancora supportati.",
+  // Réglages › Nouveautés (#293)
+  "Nouveautés": "Novità",
+  "Ce qui change d'une version à l'autre.": "Cosa cambia da una versione all'altra.",
+  "À jour": "Aggiornato",
+  "v{version} publiée, pas encore en ligne ici": "v{version} pubblicata, non ancora online qui",
+  "cœur v{version}": "core v{version}",
+  "Cœur open source": "Core open source",
+  "Journaux des versions": "Registri delle modifiche",
+  "Aucune version publiée.": "Nessuna versione pubblicata.",
+  "Voir sur GitHub": "Vedi su GitHub",
 };
