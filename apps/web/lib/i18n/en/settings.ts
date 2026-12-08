@@ -402,6 +402,9 @@ export const SETTINGS: Record<string, string> = {
   "Réglage enregistré": "Setting saved",
   "Bandeau d'annonce pour tous, accès anticipé aux fonctionnalités en test": "Notice banner for everyone, early access to features in testing",
   "Fermer l'annonce": "Close the notice",
+  "Une clé d'API ne se lit plus ({names}) : le service qui en dépend est arrêté.": "An API key can no longer be read ({names}): the service that depends on it has stopped.",
+  "{n} clés d'API ne se lisent plus ({names}) : les services qui en dépendent sont arrêtés.": "{n} API keys can no longer be read ({names}): the services that depend on them have stopped.",
+  "Les ressaisir": "Enter them again",
   // Réglages › Clés d'API (#137)
   "{label} enregistrée": "{label} saved",
   "Illisible, à ressaisir": "Unreadable, enter it again",

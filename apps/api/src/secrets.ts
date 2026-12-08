@@ -82,7 +82,14 @@ const REFRESH_MS = 30_000;
 let loadedAt = 0;
 let version = 0;
 let applied = new Map<string, string>();
+let unreadable: string[] = [];
 let pending: Promise<void> | null = null;
+
+/**
+ * Les clés saisies dans l'application qui ne se déchiffrent plus (clé de chiffrement changée, #275) : le service qui en
+ * dépend s'arrête comme s'il n'était pas configuré. Noms seulement, jamais de valeur. À jour après `refreshSecrets`.
+ */
+export const unreadableSecrets = (): string[] => unreadable;
 
 /** Change chaque fois qu'une clé saisie dans l'application change : ce qui en dépend se reconstruit. */
 export const secretsVersion = (): number => version;
@@ -97,10 +104,18 @@ async function load(root: Db): Promise<void> {
     key = null;
   }
   const next = new Map<string, string>();
+  const lost: string[] = [];
   for (const row of rows) {
     const value = key ? decryptSecret(row.ciphertext, key) : null;
     if (value !== null) next.set(row.name, value);
+    else lost.push(row.name);
   }
+  lost.sort();
+  // Dit dans les journaux, à chaque instance qui démarre et quand la liste change, quelles clés ressaisir (#275).
+  if (lost.join() !== unreadable.join() && lost.length > 0) {
+    console.error(`[secrets] clés d'API illisibles, à ressaisir dans Réglages › Clés d'API (clé de chiffrement changée ?) : ${lost.join(", ")}`);
+  }
+  unreadable = lost;
   // Seules les clés saisies dans l'application sont posées ; une clé retirée rend la valeur du démarrage. Les autres
   // variables ne sont pas touchées.
   const known = new Set(secretDefinitions().map((d) => d.name));

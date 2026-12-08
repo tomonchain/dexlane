@@ -31,6 +31,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
   site, sans lien ; Réglages › Annonces permet de la retirer (#297).
 
 ### Corrigé
+- Une clé d'API saisie dans l'application qui ne se lit plus (clé de chiffrement changée) ne s'arrête plus en silence :
+  les journaux la nomment, l'administrateur voit un bandeau qui mène à Réglages › Clés d'API, et `/health/tasks` répond
+  503 pour la surveillance (#275).
 - Se déconnecter mène toujours à la page de connexion : une requête encore en route ne renvoie plus vers
   `/login?next=/account`, qui ramenait sur Compte à la connexion suivante (#295).
 

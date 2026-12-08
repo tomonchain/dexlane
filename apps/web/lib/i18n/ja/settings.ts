@@ -402,6 +402,9 @@ export const SETTINGS: Record<string, string> = {
   "Réglage enregistré": "設定を保存しました",
   "Bandeau d'annonce pour tous, accès anticipé aux fonctionnalités en test": "全ユーザー向けのお知らせバナー、テスト中の機能への先行アクセス",
   "Fermer l'annonce": "お知らせを閉じる",
+  "Une clé d'API ne se lit plus ({names}) : le service qui en dépend est arrêté.": "API キーが読み取れなくなりました（{names}）。このキーを使うサービスは停止しています。",
+  "{n} clés d'API ne se lisent plus ({names}) : les services qui en dépendent sont arrêtés.": "{n} 個の API キーが読み取れなくなりました（{names}）。これらを使うサービスは停止しています。",
+  "Les ressaisir": "再入力する",
   // Réglages › Clés d'API (#137)
   "{label} enregistrée": "{label}を保存しました",
   "Illisible, à ressaisir": "読み取れません。再入力してください",

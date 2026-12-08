@@ -203,7 +203,8 @@ export const api = {
   instanceSecrets: () => request<InstanceSecrets>("GET", "/instance/secrets"),
   saveInstanceSecret: (name: string, value: string) => request<InstanceSecrets>("PUT", `/instance/secrets/${encodeURIComponent(name)}`, { json: { value } }),
   removeInstanceSecret: (name: string) => request<InstanceSecrets>("DELETE", `/instance/secrets/${encodeURIComponent(name)}`),
-  instanceNotice: () => request<{ notice: InstanceNotice | null }>("GET", "/instance/notice"),
+  /** Le bandeau de l'installation ; pour l'administrateur, les clés d'API saisies qui ne se lisent plus (#275). */
+  instanceNotice: () => request<{ notice: InstanceNotice | null; unreadableSecrets?: string[] }>("GET", "/instance/notice"),
   instanceSettings: () => request<InstanceSettings>("GET", "/instance/settings"),
   saveInstanceSettings: (change: { notice?: InstanceSettings["notice"]; earlyAccess?: InstanceSettings["earlyAccess"] }) =>
     request<InstanceSettings>("PUT", "/instance/settings", { json: change }),

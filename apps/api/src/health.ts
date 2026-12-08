@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Db } from "@dexlane/db";
 import type { Env } from "./env";
 import { HttpError, parseJsonBody } from "./http";
+import { refreshSecrets, unreadableSecrets } from "./secrets";
 
 /*
  * Surveillance (#54) : les tâches planifiées notent leur passage, et deux adresses publiques disent à un service de
@@ -145,7 +146,10 @@ export function registerHealthRoutes(app: Hono<Env>, deps: { root: Db; activeAcc
   /** Les tâches planifiées passent : 503 si l'une est en échec ou en retard (une tâche jamais passée ne compte pas). */
   app.get("/api/public/health/tasks", async (c) => {
     const tasks = await taskHealth(root);
-    const degraded = Object.values(tasks).some((t) => t.state === "failing" || t.state === "late");
-    return c.json({ status: degraded ? "degraded" : "ok", tasks }, degraded ? 503 : 200);
+    // Des clés saisies dans l'application qui ne se lisent plus (#275) : leur nombre, jamais leurs noms (route publique).
+    await refreshSecrets(root);
+    const unreadable = unreadableSecrets().length;
+    const degraded = Object.values(tasks).some((t) => t.state === "failing" || t.state === "late") || unreadable > 0;
+    return c.json({ status: degraded ? "degraded" : "ok", tasks, secrets: { state: unreadable > 0 ? "unreadable" : "ok", unreadable } }, degraded ? 503 : 200);
   });
 }
