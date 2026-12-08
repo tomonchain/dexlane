@@ -29,6 +29,9 @@ interface RequestOptions {
   query?: Record<string, string | number | undefined>;
 }
 
+/** Déconnexion en cours : les 401 qui suivent sont attendus (#295). */
+let signingOut = false;
+
 async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, opts: RequestOptions = {}): Promise<T> {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined && v !== "") params.set(k, String(v));
@@ -51,7 +54,9 @@ async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", p
   }
   if (res.status === 401) {
     clearCache();
-    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+    // Pendant une déconnexion, la page part d'elle-même vers /login : une requête encore en route ne la renvoie pas
+    // vers la connexion avec `next` (#295).
+    if (!signingOut) window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     throw new ApiError(401, "UNAUTHORIZED", t("Session expirée."));
   }
   const data = (await res.json().catch(() => null)) as { error?: { code: string; message: string; details?: unknown } } | null;
@@ -393,7 +398,9 @@ export const api = {
   /** Variante confirmée carte en main : lève le blocage d'une variante « à confirmer » au catalogue (#164). */
   confirmVariant: (offerId: string) => request<StockDetail>("POST", `/stock/${offerId}/variant/confirm`),
   suggestions: (offerId: string) => request<StockSuggestions>("GET", `/stock/${offerId}/suggestions`),
+  /** Ferme la session ; l'appelant envoie ensuite sur /login (la page n'est plus utilisable). */
   logout: () => {
+    signingOut = true;
     clearCache(); // les données de ce compte ne restent pas sur l'appareil
     return betterAuth("sign-out").catch(() => undefined);
   },

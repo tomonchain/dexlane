@@ -28,6 +28,10 @@ Retiré), avec le numéro de l'issue qu'il traite.
   (`DEXLANE_UPDATE_CHECK=off` coupe la vérification, faite par le serveur auprès de GitHub au plus une fois par heure).
   Une édition peut y ajouter son propre journal (`config/edition.ts`, `release`) (#293).
 
+### Corrigé
+- Se déconnecter mène toujours à la page de connexion : une requête encore en route ne renvoie plus vers
+  `/login?next=/account`, qui ramenait sur Compte à la connexion suivante (#295).
+
 ## [0.15.0] — 2026-12-07
 
 Les commandes d'eBay entrent dans Dexlane dans l'heure, et non plus le lendemain matin : une carte vendue y est
