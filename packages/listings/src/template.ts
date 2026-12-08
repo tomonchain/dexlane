@@ -40,6 +40,8 @@ export interface ListingSettings {
   promoPhotoId: string | null;
   /** Le visuel d'annonce (carte sur le fond choisi) est composé d'office dès qu'une photo arrive. */
   autoCompose: boolean;
+  /** Ligne « Annonce créée avec Dexlane » en bas de la description envoyée au canal (#297). */
+  credit: boolean;
   /**
    * Langue des textes, celle du site de vente du compte (#223). En lecture seule : elle se déduit du site, ne s'enregistre
    * pas, et un modèle resté celui proposé la suit.
@@ -154,7 +156,21 @@ export const DEFAULT_LISTING_SETTINGS: ListingSettings = {
   },
   promoPhotoId: null,
   autoCompose: true,
+  credit: true,
 };
+
+/**
+ * Mention de l'outil en bas de la description (#297). Le règlement eBay sur les liens admet le crédit d'un prestataire
+ * tiers : moins de 10 mots, sans lien, sans adresse ni coordonnées, sans ton promotionnel. Elle reste donc ainsi.
+ */
+const CREDIT: Record<ListingLanguage, string> = {
+  fr: "Annonce créée avec Dexlane",
+  en: "Listing created with Dexlane",
+  de: "Angebot erstellt mit Dexlane",
+  it: "Inserzione creata con Dexlane",
+  es: "Anuncio creado con Dexlane",
+};
+export const creditLine = (language: ListingLanguage): string => CREDIT[language];
 
 export const VARIABLES = [
   { key: "nom", label: "Nom de la carte", example: "Dracaufeu" },

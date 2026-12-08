@@ -27,6 +27,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
   l'administrateur voit si l'instance tourne la dernière version publiée ou si une plus récente existe
   (`DEXLANE_UPDATE_CHECK=off` coupe la vérification, faite par le serveur auprès de GitHub au plus une fois par heure).
   Une édition peut y ajouter son propre journal (`config/edition.ts`, `release`) (#293).
+- Annonces eBay : la description se termine par une ligne discrète « Annonce créée avec Dexlane », dans la langue du
+  site, sans lien ; Réglages › Annonces permet de la retirer (#297).
 
 ### Corrigé
 - Se déconnecter mène toujours à la page de connexion : une requête encore en route ne renvoie plus vers
