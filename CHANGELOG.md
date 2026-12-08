@@ -31,6 +31,12 @@ Retiré), avec le numéro de l'issue qu'il traite.
   site, sans lien ; Réglages › Annonces permet de la retirer (#297).
 
 ### Corrigé
+- Cotes des séries récentes : une carte importée à la sortie de sa série, quand TCGdex n'avait encore ni ses variantes
+  ni le bon produit Cardmarket, gardait une cote provisoire souvent très fausse (quelques centimes pour une carte à plus
+  de 100 €), ou n'en avait aucune. Le relevé quotidien relit désormais les cartes des séries sorties depuis moins de
+  120 jours et, chaque semaine, celles qui n'ont encore qu'une variante provisoire ; une variante provisoire n'est plus
+  montrée dans les cotes publiques dès que la carte a sa vraie variante. Les cartes numériques de Pokémon TCG Pocket
+  quittent les pages de cotes (#304).
 - Une clé d'API saisie dans l'application qui ne se lit plus (clé de chiffrement changée) ne s'arrête plus en silence :
   les journaux la nomment, l'administrateur voit un bandeau qui mène à Réglages › Clés d'API, et `/health/tasks` répond
   503 pour la surveillance (#275).
