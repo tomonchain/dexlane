@@ -100,6 +100,22 @@ const quotesOf = (sql: Db, q: PublicQuoteSource) => sql`ps.quote_type = ${QUOTE_
 const anyQuote = (sql: Db, market: PublicMarket) =>
   sourcesOf(market).map((q) => sql`(${quotesOf(sql, q)})`).reduce((a, b) => sql`${a} or ${b}`);
 
+/**
+ * Les séries de Pokémon TCG Pocket (bloc `tcgp` de TCGdex) : des cartes numériques, sans cote ni vente possible. Elles
+ * n'ont pas leur place dans les pages de cotes (#304). Alias `s` pour la série.
+ */
+const physicalSet = (sql: Db) => sql`s.serie_id is distinct from 'tcgp'`;
+
+/**
+ * La variante `v` est montrée. À la sortie d'une série, TCGdex ne documente souvent pas encore ses variantes : il n'en
+ * donne qu'une provisoire (identifiant « generated ») ou des drapeaux, d'où une variante sans identifiant TCGdex, marquée
+ * incomplète, avec la cote de la carte en général, parfois celle d'un autre produit. Dès que la carte a une variante
+ * documentée, la provisoire n'est plus montrée ni lue : elle reste en base, du stock pouvant la référencer (#304).
+ */
+const shownVariant = (sql: Db) => sql`
+  not (v.incomplete and v.tcgdex_variant_id is null and exists (
+    select 1 from card_variants d where d.catalog_card_id = v.catalog_card_id and not (d.incomplete and d.tcgdex_variant_id is null)))`;
+
 /** La dernière cote de la variante `v`, dans la devise du marché : celle de sa source, sinon celle du relais. */
 function latestCents(sql: Db, market: PublicMarket) {
   const one = (q: PublicQuoteSource) => sql`
@@ -110,7 +126,7 @@ function latestCents(sql: Db, market: PublicMarket) {
 
 /** La plus basse des dernières cotes des variantes de la carte `c` (« à partir de »). */
 const fromCents = (sql: Db, market: PublicMarket) => sql`
-  (select min(${latestCents(sql, market)})::int from card_variants v where v.catalog_card_id = c.id)`;
+  (select min(${latestCents(sql, market)})::int from card_variants v where v.catalog_card_id = c.id and ${shownVariant(sql)})`;
 
 export interface PublicPrice {
   /** La cote, en unités mineures de la devise du marché : tendance Cardmarket ou prix du marché TCGplayer. */
@@ -195,11 +211,11 @@ function setsQuery(sql: Db, language: string, market: PublicMarket, setId?: stri
            count(c.id)::int as cards,
            count(c.id) filter (where exists (
              select 1 from card_variants v join price_snapshots ps on ps.variant_id = v.id
-              where v.catalog_card_id = c.id and (${anyQuote(sql, market)})))::int as priced_cards,
+              where v.catalog_card_id = c.id and ${shownVariant(sql)} and (${anyQuote(sql, market)})))::int as priced_cards,
            greatest(max(c.synced_at), s.synced_at) as updated_at
       from catalog_sets s
       join catalog_cards c on c.set_id = s.id and c.language = s.language
-     where s.language = ${language} ${setId === undefined ? sql`` : sql`and s.id = ${setId}`}
+     where s.language = ${language} and ${physicalSet(sql)} ${setId === undefined ? sql`` : sql`and s.id = ${setId}`}
      group by s.id, s.language
      order by s.release_date desc nulls last, s.name`;
 }
@@ -212,8 +228,8 @@ export function listPublicSets(sql: Db, language: string, market: PublicMarket =
 /** La série désignée par un segment d'adresse (« sv03.5-151 »), avec ses cartes dans l'ordre de la numérotation. */
 export async function getPublicSet(sql: Db, language: string, segment: string, market: PublicMarket = DEFAULT_PUBLIC_MARKET): Promise<{ set: PublicSet; cards: PublicSetCard[] } | null> {
   const [found] = await sql<{ id: string }[]>`
-    select id from catalog_sets
-     where language = ${language} and lower(id) = any(${slugPrefixes(segment)})
+    select s.id from catalog_sets s
+     where s.language = ${language} and lower(s.id) = any(${slugPrefixes(segment)}) and ${physicalSet(sql)}
      order by length(id) desc limit 1`;
   if (!found) return null;
   const [set] = await setsQuery(sql, language, market, found.id);
@@ -257,7 +273,7 @@ export async function getPublicCard(sql: Db, language: string, setSegment: strin
            ${sourcesOf(market).map(price).reduce((a, b) => sql`coalesce(${a}, ${b})`)} as price,
            coalesce(${sourcesOf(market).map(history).reduce((a, b) => sql`${a}, ${b}`)}, '[]'::jsonb) as history
       from card_variants v
-     where v.catalog_card_id = ${card.id}
+     where v.catalog_card_id = ${card.id} and ${shownVariant(sql)}
      order by v.finish, v.edition, v.subtype, v.stamp`;
 
   const index = found.cards.findIndex((c) => c.localNumber === card.localNumber);
@@ -277,7 +293,7 @@ export async function getPublicCard(sql: Db, language: string, setSegment: strin
     select ${linkColumns(sql, market)}
       from catalog_cards c
       join catalog_sets s on s.id = c.set_id and s.language = c.language
-     where c.language = ${language} and c.id <> ${card.id}
+     where c.language = ${language} and c.id <> ${card.id} and ${physicalSet(sql)}
        and ${relatedBy === "pokedex" ? sql`c.dex_ids && ${card.dexIds}::int[]` : sql`lower(c.name) = lower(${card.name})`}
      order by s.release_date desc nulls last, c.set_id, c.local_number
      limit 12`;
@@ -286,7 +302,7 @@ export async function getPublicCard(sql: Db, language: string, setSegment: strin
         select ${linkColumns(sql, market)}
           from catalog_cards c
           join catalog_sets s on s.id = c.set_id and s.language = c.language
-         where c.language = ${language} and c.id <> ${card.id} and c.illustrator = ${card.illustrator}
+         where c.language = ${language} and c.id <> ${card.id} and ${physicalSet(sql)} and c.illustrator = ${card.illustrator}
          order by s.release_date desc nulls last, c.set_id, c.local_number
          limit 6`
     : [];
@@ -309,11 +325,11 @@ export function listPublicCardsForSitemap(sql: Db, language: string, market: Pub
   return sql`
     select c.set_id, s.name as set_name, c.local_number, c.name,
            greatest(c.synced_at, (select max(ps.observed_at) from card_variants v join price_snapshots ps on ps.variant_id = v.id
-                                   where v.catalog_card_id = c.id and (${anyQuote(sql, market)}))) as updated_at
+                                   where v.catalog_card_id = c.id and ${shownVariant(sql)} and (${anyQuote(sql, market)}))) as updated_at
       from catalog_cards c
       join catalog_sets s on s.id = c.set_id and s.language = c.language
-     where c.language = ${language}
+     where c.language = ${language} and ${physicalSet(sql)}
        and exists (select 1 from card_variants v join price_snapshots ps on ps.variant_id = v.id
-                    where v.catalog_card_id = c.id and (${anyQuote(sql, market)}))
+                    where v.catalog_card_id = c.id and ${shownVariant(sql)} and (${anyQuote(sql, market)}))
      order by s.release_date desc nulls last, c.set_id, ${numberOrder(sql)}`;
 }

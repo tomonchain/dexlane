@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "@dexlane/db/testing";
-import { cardSlug, getPublicCard, getPublicSet, listPublicCardsForSitemap, listPublicSets, setSlug, slugPrefixes, slugify, syncSet, type PublicMarket } from "../src";
+import { cardSlug, getPublicCard, getPublicSet, listPublicCardsForSitemap, listPublicSets, setSlug, slugPrefixes, slugify, syncSet, type PublicMarket, type TcgdexCard } from "../src";
 import { card, fakeClient } from "./fixtures";
 
 const sql = useTestDb("catalog");
@@ -106,5 +106,48 @@ describe("public catalog", () => {
     const entries = await listPublicCardsForSitemap(sql, "fr");
     expect(entries.map((e) => `${e.setId}/${e.localNumber}`)).toEqual(["swsh3/136"]);
     expect(entries[0]!.setName).toBe("Ténèbres Embrasées");
+  });
+
+  it("stops showing a card's provisional variant, and its price, once TCGdex documents the card (#304)", async () => {
+    // À la sortie de la série : une variante provisoire (« generated »), cotée comme la carte en général, à tort.
+    const updated = new Date().toISOString();
+    const early: TcgdexCard = {
+      id: "me06-141", localId: "141", name: "Méga-Rayquaza-ex", rarity: "Méga Hyper Rare",
+      set: { id: "me06", name: "Règne Delta", cardCount: { official: 103, total: 141 } },
+      variants: { normal: true },
+      variants_detailed: [{ type: "normal", size: "Standard", variantId: "generated" }],
+      pricing: { cardmarket: { updated, unit: "EUR", idProduct: 900001, trend: 2.13 } },
+    };
+    await syncSet(sql, fakeClient([early]), "fr", "me06");
+    expect((await getPublicSet(sql, "fr", "me06"))!.cards[0]).toMatchObject({ fromCents: 213 });
+
+    // Quelques jours plus tard : la vraie variante, holo, et le bon produit Cardmarket.
+    const documented: TcgdexCard = {
+      ...early,
+      variants: { holo: true },
+      variants_detailed: [{
+        type: "Holo", size: "Standard", variantId: "8ebbnojbbdlcw08zyl", thirdParty: { cardmarket: 918985 },
+        pricing: { cardmarket: { updated, unit: "EUR", idProduct: 918985, trend: 173.09 } },
+      }],
+      pricing: { cardmarket: { updated, unit: "EUR", idProduct: 918985, trend: 173.09 } },
+    };
+    await syncSet(sql, fakeClient([documented]), "fr", "me06");
+    // L'ancienne variante reste en base (du stock peut la référencer), mais n'est plus montrée ni comptée.
+    expect(await sql`select v.finish from card_variants v join catalog_cards c on c.id = v.catalog_card_id where c.set_id = 'me06' order by 1`)
+      .toEqual([{ finish: "holo" }, { finish: "normal" }]);
+    const shown = await getPublicCard(sql, "fr", "me06", "141");
+    expect(shown!.variants.map((v) => [v.finish, v.price?.trendCents])).toEqual([["holo", 17309]]);
+    expect((await getPublicSet(sql, "fr", "me06"))!.cards[0]).toMatchObject({ fromCents: 17309 });
+    // Une carte qui n'a que des variantes provisoires garde la sienne : c'est sa seule cote.
+    expect((await getPublicSet(sql, "fr", "swsh3"))!.cards[0]).toMatchObject({ fromCents: 9 });
+  });
+
+  it("leaves out the digital cards of Pokémon TCG Pocket (#304)", async () => {
+    const pocket = { ...card("swsh3-136"), id: "a1-1", localId: "1", name: "Bulbizarre", set: { id: "A1", name: "Puissance Génétique" } };
+    await syncSet(sql, fakeClient([pocket as never]), "fr", "A1");
+    await sql`update catalog_sets set serie_id = 'tcgp' where id = 'A1'`;
+    expect((await listPublicSets(sql, "fr")).map((s) => s.id)).not.toContain("A1");
+    expect(await getPublicSet(sql, "fr", "a1-puissance-genetique")).toBeNull();
+    expect((await listPublicCardsForSitemap(sql, "fr")).map((e) => e.setId)).not.toContain("A1");
   });
 });

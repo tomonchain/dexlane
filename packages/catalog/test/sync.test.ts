@@ -173,4 +173,30 @@ describe("refreshTrackedPrices", () => {
     // La lecture en cours va au bout ; la suivante n'est pas lancée, et elle est comptée comme restante.
     expect(result).toMatchObject({ cards: 1, errors: 0, remaining: 1 });
   });
+
+  it("also reads again the cards of recent sets and those TCGdex has not documented yet, whatever their price (#304)", async () => {
+    const client: TcgdexClient = fakeClient([card("swsh3-136"), card("base1-4"), card("me06-104")]);
+    for (const set of ["swsh3", "base1", "me06"]) await syncSet(sql, client, "fr", set);
+    // Règne Delta vient de sortir ; ses cartes, à quelques centimes, sont sous le seuil des grosses cartes.
+    await sql`update catalog_sets set release_date = current_date - 10 where id = 'me06'`;
+    await sql`update catalog_sets set release_date = '2020-08-14' where id = 'swsh3'`;
+    await sql`update catalog_sets set release_date = '1999-01-09' where id = 'base1'`;
+    const read: string[] = [];
+    const watching: TcgdexClient = { ...client, getCard: async (language, id) => (read.push(id), client.getCard(language, id)) };
+
+    await refreshTrackedPrices(sql, watching, { bigFromCents: null });
+    expect(read).toEqual(["me06-104"]);
+
+    // Une carte d'une ancienne série qui n'a que des variantes provisoires : relue, au plus une fois par semaine.
+    await sql`update card_variants v set incomplete = true, tcgdex_variant_id = null from catalog_cards c
+               where c.id = v.catalog_card_id and c.set_id = 'swsh3'`;
+    read.length = 0;
+    await refreshTrackedPrices(sql, watching, { bigFromCents: null });
+    expect(read).toEqual(["me06-104"]);
+    await sql`update catalog_cards set synced_at = now() - interval '8 days' where set_id = 'swsh3'`;
+    read.length = 0;
+    await refreshTrackedPrices(sql, watching, { bigFromCents: null, concurrency: 1 });
+    // La série récente passe d'abord.
+    expect(read).toEqual(["me06-104", "swsh3-136"]);
+  });
 });

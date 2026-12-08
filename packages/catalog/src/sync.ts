@@ -299,14 +299,17 @@ export async function getSetDetail(sql: Db, language: string, setId: string): Pr
 
 /**
  * Rafraîchit les cotations des cartes suivies de près : celles en stock et celles de la liste d'achats d'abord, puis les
- * « grosses » cartes des séries importées (cote d'au moins `bigFromCents`), les plus anciennement relevées d'abord.
+ * « grosses » cartes des séries importées (cote d'au moins `bigFromCents`), les cartes des séries sorties depuis moins de
+ * `recentDays` jours et celles qui n'ont encore que des variantes provisoires, les plus anciennement relevées d'abord.
+ * À la sortie d'une série, TCGdex n'a souvent ni ses variantes détaillées ni le bon produit Cardmarket : sans relecture,
+ * une carte cotée quelques centimes par erreur le restait, faute d'atteindre le seuil des grosses cartes (#304).
  * Bien plus léger qu'une resynchronisation de séries entières : c'est ce que lance la tâche quotidienne. S'arrête de
  * lancer de nouvelles lectures à `deadlineMs` pour tenir dans le temps d'exécution ; le reste passe au relevé suivant.
  */
 export async function refreshTrackedPrices(
   sql: Db,
   client: TcgdexClient,
-  opts: { limit?: number; concurrency?: number; bigFromCents?: number | null; deadlineMs?: number } = {},
+  opts: { limit?: number; concurrency?: number; bigFromCents?: number | null; recentDays?: number; deadlineMs?: number } = {},
 ): Promise<{ cards: number; pricesInserted: number; errors: number; remaining: number }> {
   const limit = opts.limit ?? 600;
   const big = opts.bigFromCents === undefined ? 1000 : opts.bigFromCents;
@@ -319,11 +322,21 @@ export async function refreshTrackedPrices(
     select 1 from card_variants v join price_snapshots ps on ps.variant_id = v.id
      where v.catalog_card_id = c.id and ps.quote_type in ('SOLD_AVG_30D', 'LISTED_TREND') and ps.currency = 'EUR'
        and ps.amount_cents >= ${big} and ps.observed_at >= now() - interval '60 days')`;
+  const recentDays = opts.recentDays ?? 120;
+  // Une série récente : ses cotes bougent vite et TCGdex la complète encore. Une carte aux seules variantes provisoires
+  // (sans identifiant TCGdex) attend que TCGdex la documente : relue au plus une fois par semaine, pour ne pas prendre tout le relevé.
+  const recent = sql`exists (select 1 from catalog_sets st where st.id = c.set_id and st.language = c.language
+                               and st.release_date >= current_date - ${recentDays}::int)`;
+  const settling = sql`(
+    ${recent}
+    or (c.synced_at < now() - interval '7 days'
+        and not exists (select 1 from card_variants v where v.catalog_card_id = c.id
+                         and not (v.incomplete and v.tcgdex_variant_id is null))))`;
   const tracked = await sql<{ language: string; tcgdexId: string; total: number }[]>`
     select c.language, c.external_ids->>'tcgdex' as tcgdex_id, count(*) over ()::int as total
       from catalog_cards c
-     where c.external_ids ? 'tcgdex' and (${owned} or ${watched} or ${valuable})
-     order by case when ${owned} or ${watched} then 0 else 1 end, c.synced_at nulls first, c.id
+     where c.external_ids ? 'tcgdex' and (${owned} or ${watched} or ${valuable} or ${settling})
+     order by case when ${owned} or ${watched} then 0 when ${recent} then 1 else 2 end, c.synced_at nulls first, c.id
      limit ${limit}`;
   const stats = { cards: 0, pricesInserted: 0, errors: 0, remaining: Math.max((tracked[0]?.total ?? 0) - tracked.length, 0) };
   const queue = [...tracked];
