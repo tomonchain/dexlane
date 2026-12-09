@@ -1,6 +1,6 @@
 import type {
   CardTraderConnection, CardTraderCoverage,
-  AcquisitionLot, Activity, CardPage, CatalogHit, Deal, DealList, EbayDeals, TelemetryInfo, InstanceNotice, InstanceSettings, InstanceSecrets, TopCard, WatchedCard, AlertSettings, AppSettings, Candidate, CardCondition, CatalogSet, ChannelId, Dashboard, SalesInsights, PriceMoves, ChannelMode, ChannelState, EbayAccountOptions, EbayConnection, EbayDefaultsInput, EbaySettings, EbayShippingService, ListingState, CatalogSetDetail, InventoryPage, InventorySummary, ListingOffer, ListingSettings,
+  AcquisitionLot, Activity, CardPage, CatalogHit, DealList, EbayDeals, TelemetryInfo, InstanceNotice, InstanceSettings, InstanceSecrets, TopCard, WatchedCard, AlertSettings, AppSettings, Candidate, CardCondition, CatalogSet, ChannelId, Dashboard, SalesInsights, PriceMoves, ChannelMode, ChannelState, EbayAccountOptions, EbayConnection, EbayDefaultsInput, EbaySettings, EbayShippingService, ListingState, CatalogSetDetail, InventoryPage, InventorySummary, ListingOffer, ListingSettings,
   Location, Photo, PositionDetail, Received,
   FeePresets, OfferPricing, OrderDetail, PriceHistory, OrderList, OrderStage, PricingSettings, ShippingCosts, ShippingRun, ReceivedBulkLot, ScanResult, SellableOffer, SetSyncReport,
   AccountMarket, AccountSummary, DataExport, EmailPreferences, Grading, SaleLot, StockSuggestions, SupportRequest, TeamView,

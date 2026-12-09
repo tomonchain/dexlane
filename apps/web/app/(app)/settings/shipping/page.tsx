@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, PackageOpen } from "lucide-react";
+import { PackageOpen } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -10,7 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
-import { BackLink, Code, Page, PageHeader, Spinner } from "@/components/ui/misc";
+import { BackLink, Code, Page, PageHeader } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
 import { formatMoney, inCurrency, parseMoney } from "@/lib/format";

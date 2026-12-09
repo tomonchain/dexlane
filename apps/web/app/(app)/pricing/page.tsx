@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/input";
-import { BackLink, Code, EmptyState, Loading, PageHeader, Spinner } from "@/components/ui/misc";
+import { BackLink, EmptyState, Loading, PageHeader, Spinner } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/modal";
 import { StrategyPicker } from "@/components/strategy-picker";
 import { Pagination, SegmentedTabs } from "@/components/ui/tabs";
