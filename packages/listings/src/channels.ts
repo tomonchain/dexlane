@@ -1,6 +1,6 @@
 import { accountMarket, recordEvent, withTx, type Db } from "@dexlane/db";
 import { allocateOrder, cancelOrder, createShipment, importOrder, refundOrder, setOrderFees, type CardCondition, type ShippingMode } from "@dexlane/inventory";
-import { DomainError } from "@dexlane/shared";
+import { DomainError, type Carrier } from "@dexlane/shared";
 import { getListingSettings, listListingOffers, listingBlockers, listingColumns, promoPhotoUrl, type ListingState } from "./store";
 import { creditLine } from "./template";
 import { CHANNELS, type ChannelId } from "./channel-ids";
@@ -79,6 +79,25 @@ export interface ChannelAdapter {
    * cette méthode ne sait pas écrire à l'acheteur.
    */
   messageBuyer?(input: BuyerMessage): Promise<void>;
+  /**
+   * Marque la commande expédiée sur le canal, avec le suivi (#311) : l'acheteur y voit son numéro, le vendeur n'a rien à
+   * refaire sur le canal. Doit être sans effet sur une commande que le canal sait déjà expédiée. Facultatif : un canal
+   * sans cette méthode n'est pas prévenu.
+   */
+  markShipped?(input: ShipmentNotice): Promise<void>;
+}
+
+/** Envoi déposé, tel qu'un canal le reçoit pour marquer sa commande expédiée. */
+export interface ShipmentNotice {
+  /** Référence de la commande sur le canal. */
+  orderExternalId: string;
+  /** Lignes de la commande sur le canal, et la quantité envoyée de chacune. */
+  lines: { externalLineId: string; qty: number }[];
+  mode: ShippingMode;
+  /** Transporteur et numéro : absents pour une lettre non suivie ou une remise en main propre. */
+  carrier: Carrier | null;
+  tracking: string | null;
+  shippedAt: Date;
 }
 
 /** Message à l'acheteur d'une commande de canal, en texte brut. */
@@ -353,7 +372,7 @@ export function ingestChannelOrder(sql: Db, channel: ChannelId, order: ChannelOr
  */
 export async function syncChannels(
   sql: Db, live: ChannelAdapters, actor: string, onError?: (err: unknown) => void, opts: { prices?: boolean } = {},
-): Promise<{ orders: number; updated: number; revised: number; errors: number }> {
+): Promise<{ orders: number; shipped: number; updated: number; revised: number; errors: number }> {
   let orders = 0;
   let errors = 0;
   for (const channel of await listChannels(sql, live)) {
@@ -386,9 +405,63 @@ export async function syncChannels(
       errors++;
     }
   }
+  // Les envois déposés que le canal ne sait pas encore expédiés : premier essai manqué, ou eBay indisponible (#311).
+  const shipped = await notifyShipments(sql, live, { onError });
   const quantities = await syncQuantities(sql, live);
   const prices = opts.prices === false ? { revised: 0, errors: 0 } : await syncPrices(sql, live, actor);
-  return { orders, updated: quantities.updated, revised: prices.revised, errors: errors + quantities.errors + prices.errors };
+  return {
+    orders, shipped: shipped.notified, updated: quantities.updated, revised: prices.revised,
+    errors: errors + shipped.errors + quantities.errors + prices.errors,
+  };
+}
+
+/** Essais avant d'abandonner un envoi que le canal refuse : un jour de tâches horaires. L'erreur reste sur la vente. */
+export const NOTIFY_MAX_ATTEMPTS = 24;
+
+/**
+ * Marque expédiées sur leur canal les commandes déposées dans Dexlane (#311), avec transporteur et numéro de suivi :
+ * le vendeur gère ses envois dans Dexlane seulement. Appelée au dépôt (pour cette commande) puis à chaque
+ * synchronisation horaire, qui reprend les envois pas encore transmis. Seulement pour un canal en mode réel dont le
+ * connecteur sait le faire ; jamais pour une commande simulée ou remboursée.
+ */
+export async function notifyShipments(
+  sql: Db, live: ChannelAdapters, opts: { orderId?: string; onError?: (err: unknown) => void } = {},
+): Promise<{ notified: number; errors: number }> {
+  const channels = CHANNELS.map((c) => c.id).filter((id) => live[id]?.markShipped);
+  if (channels.length === 0) return { notified: 0, errors: 0 };
+  const due = await sql<{ id: string; channel: ChannelId; externalId: string; mode: ShippingMode; carrier: Carrier | null; tracking: string | null; shippedAt: Date; lines: ShipmentNotice["lines"] }[]>`
+    select sh.id, o.channel, o.external_id, sh.mode, sh.carrier, sh.tracking, sh.handover_confirmed_at as shipped_at,
+           coalesce((select jsonb_agg(jsonb_build_object('externalLineId', l.external_line_id, 'qty', l.qty) order by l.external_line_id)
+                       from order_lines l where l.order_id = o.id), '[]'::jsonb) as lines
+      from shipments sh
+      join orders o on o.id = sh.order_id
+     where sh.handover_confirmed_at is not null and sh.channel_notified_at is null
+       and sh.channel_notify_attempts < ${NOTIFY_MAX_ATTEMPTS}
+       and o.channel in ${sql(channels)} and o.external_id not like 'SIM-%' and o.refunded_at is null
+       and exists (select 1 from channel_settings cs where cs.channel = o.channel and cs.mode = 'LIVE')
+       ${opts.orderId ? sql`and o.id = ${opts.orderId}` : sql``}
+     order by sh.handover_confirmed_at
+     limit 100`;
+  let notified = 0;
+  let errors = 0;
+  for (const s of due) {
+    try {
+      await live[s.channel]!.markShipped!({
+        orderExternalId: s.externalId, lines: s.lines, mode: s.mode, carrier: s.carrier, tracking: s.tracking, shippedAt: s.shippedAt,
+      });
+      await sql`update shipments set channel_notified_at = now(), channel_notify_error = null, updated_at = now() where id = ${s.id}`;
+      notified++;
+    } catch (e) {
+      // Reste à transmettre : la prochaine synchronisation retente ; le message du canal s'affiche sur la vente.
+      await sql`
+        update shipments set channel_notify_attempts = channel_notify_attempts + 1, updated_at = now(),
+               channel_notify_error = ${(e instanceof Error ? e.message : String(e)).slice(0, 500)}
+         where id = ${s.id}`;
+      if (!(e instanceof DomainError)) opts.onError?.(e);
+      errors++;
+    }
+  }
+  return { notified, errors };
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   EBAY_MARKETPLACES, defaultEbayMarketplace, ebayPolicyNames, parseShippingServices, publishListing, saveEbaySettings, setChannelMode, shippingModeOf, syncChannels, syncQuantities, toChannelOrder,
   buyerMessageXml, ingestChannelOrder, sendReviewRequest, getListingSettings, saveListingSettings,
   ebayMemberUrl, getEbayProfile, parseIdentityUser, parseStore, parseTradingUser, refreshEbayProfile,
+  ebayCarrierCode, shippingFulfillmentBody, notifyShipments, NOTIFY_MAX_ATTEMPTS,
   type CategoryAspect, type EbayConfig, type EbayOrder,
 } from "../src";
 
@@ -353,7 +354,7 @@ describe("orders", () => {
 
     const errors: unknown[] = [];
     // Une commande sur une référence inconnue ne bloque pas les autres, mais la synchronisation sera retentée.
-    expect(await syncChannels(sql, live, ACTOR, (e) => errors.push(e))).toEqual({ orders: 1, updated: 1, revised: 0, errors: 1 });
+    expect(await syncChannels(sql, live, ACTOR, (e) => errors.push(e))).toEqual({ orders: 1, shipped: 0, updated: 1, revised: 0, errors: 1 });
     expect(errors[0]).toMatchObject({ code: "UNKNOWN_OFFER_SKU" });
     expect((await listChannels(sql, live))[0]!.lastSyncedAt).toBeNull();
 
@@ -841,5 +842,123 @@ describe("seller profile (#283)", () => {
     const store = parseStore(`<Store><Name>Sam</Name><URL>javascript:alert(1)</URL><Logo><URL>data:image/png;base64,AAAA</URL></Logo><Description>${"a".repeat(400)}</Description></Store>`);
     expect(store).toMatchObject({ name: "Sam", url: null, logoUrl: null });
     expect(store!.description).toHaveLength(300);
+  });
+});
+
+describe("order marked shipped on eBay (#311)", () => {
+  const ORDER_ID = "27-33333-44444";
+  const ORDER_PATH = `/sell/fulfillment/v1/order/${ORDER_ID}`;
+
+  async function handedOver(externalId: string, opts: { mode?: "LETTER_TRACKED" | "LETTER_UNTRACKED" | "PARCEL_TRACKED"; tracking?: string | null; carrier?: string | null; at?: string } = {}) {
+    const o = await offer(2);
+    const { orderId } = await ingestChannelOrder(sql, "ebay", {
+      externalId, orderedAt: new Date(), buyerName: "Camille Martin", shippingChargedCents: 0, shippingMode: opts.mode ?? "LETTER_TRACKED",
+      lines: [{ externalLineId: "L1", offerSku: o.sku, qty: 2, unitPriceCents: 1250 }],
+    }, ACTOR);
+    await sql`
+      update shipments set status = 'HANDED_OVER', tracking = ${opts.tracking === undefined ? "6A12345678901" : opts.tracking},
+             carrier = ${opts.carrier === undefined ? "LA_POSTE" : opts.carrier}, handover_confirmed_at = ${opts.at ?? "2026-12-09T09:30:00Z"}
+       where order_id = ${orderId}`;
+    return orderId;
+  }
+  const notifyState = async (orderId: string) => (await sql<{ notifiedAt: Date | null; attempts: number; error: string | null }[]>`
+    select channel_notified_at as notified_at, channel_notify_attempts as attempts, channel_notify_error as error from shipments where order_id = ${orderId}`)[0]!;
+
+  it("maps Dexlane carriers to eBay carrier codes", () => {
+    expect(ebayCarrierCode("LA_POSTE", "LETTER_TRACKED")).toBe("LAPOSTE");
+    expect(ebayCarrierCode("LA_POSTE", "PARCEL_TRACKED")).toBe("Colissimo");
+    expect(ebayCarrierCode("MONDIAL_RELAY", "PARCEL_TRACKED")).toBe("MondialRelay");
+    expect(ebayCarrierCode("EVRI", "PARCEL_TRACKED")).toBe("Hermes");
+    expect(ebayCarrierCode("DEUTSCHE_POST", "LETTER_TRACKED")).toBe("DeutschePost");
+    expect(ebayCarrierCode("DEUTSCHE_POST", "PARCEL_TRACKED")).toBe("DHL");
+    expect(ebayCarrierCode("CANADA_POST", "PARCEL_TRACKED")).toBe("Other");
+    expect(ebayCarrierCode(null, "LETTER_TRACKED")).toBe("Other");
+    for (const c of ["USPS", "UPS", "FEDEX", "ROYAL_MAIL", "DHL", "AUSTRALIA_POST", "OTHER"] as const) expect(ebayCarrierCode(c, "PARCEL_TRACKED")).toMatch(/^[A-Za-z]+$/);
+  });
+
+  it("sends the tracking with its carrier, and an untracked letter without either", () => {
+    const base = { orderExternalId: ORDER_ID, lines: [{ externalLineId: "L1", qty: 2 }], shippedAt: new Date("2026-12-09T09:30:00Z") };
+    expect(shippingFulfillmentBody({ ...base, mode: "LETTER_TRACKED", carrier: "LA_POSTE", tracking: "6a 1234-5678 901" })).toEqual({
+      lineItems: [{ lineItemId: "L1", quantity: 2 }], shippedDate: "2026-12-09T09:30:00.000Z", shippingCarrierCode: "LAPOSTE", trackingNumber: "6A12345678901",
+    });
+    expect(shippingFulfillmentBody({ ...base, mode: "LETTER_UNTRACKED", carrier: null, tracking: null })).toEqual({
+      lineItems: [{ lineItemId: "L1", quantity: 2 }], shippedDate: "2026-12-09T09:30:00.000Z",
+    });
+  });
+
+  it("marks the order shipped on eBay once handed over, and never twice", async () => {
+    const { client, find } = fakeEbay(({ method, url }) => {
+      if (method === "GET" && url.pathname === ORDER_PATH) return { json: { orderId: ORDER_ID, orderFulfillmentStatus: "NOT_STARTED" } };
+      if (method === "POST" && url.pathname === `${ORDER_PATH}/shipping_fulfillment`) return { status: 201, json: {} };
+      return undefined;
+    });
+    await connect(client);
+    const live = { ebay: ebayAdapter(sql, client) };
+    await sql`insert into channel_settings (channel, mode) values ('ebay', 'LIVE') on conflict (account_id, channel) do update set mode = 'LIVE'`;
+    const orderId = await handedOver(ORDER_ID);
+
+    expect(await notifyShipments(sql, live, { orderId })).toEqual({ notified: 1, errors: 0 });
+    const [post] = find("POST", `${ORDER_PATH}/shipping_fulfillment`);
+    expect(post!.body).toEqual({
+      lineItems: [{ lineItemId: "L1", quantity: 2 }], shippedDate: "2026-12-09T09:30:00.000Z", shippingCarrierCode: "LAPOSTE", trackingNumber: "6A12345678901",
+    });
+    expect((await notifyState(orderId)).notifiedAt).toBeInstanceOf(Date);
+    // La synchronisation suivante n'y revient pas.
+    expect(await notifyShipments(sql, live)).toEqual({ notified: 0, errors: 0 });
+    expect(find("POST", `${ORDER_PATH}/shipping_fulfillment`)).toHaveLength(1);
+  });
+
+  it("leaves an order already shipped on eBay as it is", async () => {
+    const { client, find } = fakeEbay(({ method, url }) => {
+      if (method === "GET" && url.pathname === ORDER_PATH) return { json: { orderId: ORDER_ID, orderFulfillmentStatus: "FULFILLED" } };
+      return undefined;
+    });
+    await connect(client);
+    const live = { ebay: ebayAdapter(sql, client) };
+    await sql`insert into channel_settings (channel, mode) values ('ebay', 'LIVE') on conflict (account_id, channel) do update set mode = 'LIVE'`;
+    const orderId = await handedOver(ORDER_ID);
+    expect(await notifyShipments(sql, live)).toEqual({ notified: 1, errors: 0 });
+    expect(find("POST", /shipping_fulfillment$/)).toHaveLength(0);
+    expect((await notifyState(orderId)).notifiedAt).toBeInstanceOf(Date);
+  });
+
+  it("keeps eBay's refusal on the shipment and retries at the next sync", async () => {
+    let down = true;
+    const { client, find } = fakeEbay(({ method, url }) => {
+      if (method === "GET" && url.pathname === ORDER_PATH) return { json: { orderId: ORDER_ID, orderFulfillmentStatus: "NOT_STARTED" } };
+      if (method === "POST" && url.pathname === `${ORDER_PATH}/shipping_fulfillment`) {
+        return down ? { status: 400, json: { errors: [{ errorId: 32300, message: "Invalid shipment tracking number or carrier" }] } } : { status: 201, json: {} };
+      }
+      return undefined;
+    });
+    await connect(client);
+    const live = { ebay: ebayAdapter(sql, client) };
+    await sql`insert into channel_settings (channel, mode) values ('ebay', 'LIVE') on conflict (account_id, channel) do update set mode = 'LIVE'`;
+    const orderId = await handedOver(ORDER_ID, { mode: "PARCEL_TRACKED", carrier: "MONDIAL_RELAY", tracking: "123456789012" });
+
+    expect(await notifyShipments(sql, live)).toEqual({ notified: 0, errors: 1 });
+    expect(await notifyState(orderId)).toMatchObject({ notifiedAt: null, attempts: 1, error: expect.stringMatching(/32300/) });
+    expect((await getOrderDetail(sql, orderId)).shipment).toMatchObject({ channelNotifiedAt: null, channelNotifyError: expect.stringMatching(/tracking/) });
+
+    down = false;
+    const result = await syncChannels(sql, live, ACTOR);
+    expect(result.shipped).toBe(1);
+    expect(await notifyState(orderId)).toMatchObject({ error: null });
+    expect(find("POST", `${ORDER_PATH}/shipping_fulfillment`).at(-1)!.body).toMatchObject({ shippingCarrierCode: "MondialRelay", trackingNumber: "123456789012" });
+  });
+
+  it("tells eBay nothing for a simulated order, a channel switched off, or after too many refusals", async () => {
+    const { client, find } = fakeEbay();
+    await connect(client);
+    const live = { ebay: ebayAdapter(sql, client) };
+    await sql`insert into channel_settings (channel, mode) values ('ebay', 'LIVE') on conflict (account_id, channel) do update set mode = 'LIVE'`;
+    await handedOver("SIM-000001");
+    const given = await handedOver("27-55555-66666");
+    await sql`update shipments set channel_notify_attempts = ${NOTIFY_MAX_ATTEMPTS} where order_id = ${given}`;
+    expect(await notifyShipments(sql, live)).toEqual({ notified: 0, errors: 0 });
+    await sql`update shipments set channel_notify_attempts = 0 where order_id = ${given}`;
+    await sql`update channel_settings set mode = 'OFF' where channel = 'ebay'`;
+    expect(await notifyShipments(sql, live)).toEqual({ notified: 0, errors: 0 });
+    expect(find("GET", /\/sell\/fulfillment\//)).toHaveLength(0);
   });
 });

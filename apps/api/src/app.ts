@@ -50,7 +50,7 @@ import rootPackage from "../../../package.json";
 import { HttpError, errorBody, idempotent, parse, parseJsonBody, secretEquals, statusOfDomainError } from "./http";
 import {
   cancelPublications, getPublicationCalendar, getPublicationDay, reschedulePublication, endListing, getActivity, getCardDetail, getListingSettings, getSchedule, getStockDetail, listChannels, listStock, stockFacets, planPublications, publishNow, queuePublications, runDuePublications, listListingOffers, publishListing, saveListingSettings, setChannelMode, simulateOrder,
-  syncChannels, syncPrices, syncQuantities, stockSuggestions, hasFeature, requireFeature, useEntitlements, type EntitlementsSource, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
+  syncChannels, notifyShipments, syncPrices, syncQuantities, stockSuggestions, hasFeature, requireFeature, useEntitlements, type EntitlementsSource, takeQuotaAlert, reserveScan, recordScanCost, type ChannelAdapters,
   EBAY_MARKETPLACES, EBAY_MARKETPLACE_IDS, cardTraderAdapter, createEbayDefaults, ebayAccountOptions, ebayAdapter, ebayClientFromEnv, ebayShippingServices, getEbayProfile, getEbaySettings, missingEbaySettings, refreshEbayProfile, sendReviewRequest,
   saveEbaySettings, ebayAppKeysFromEnv, ebayPublicKeys, type EbayClient, EbayBrowse, browseConfigFromEnv, type EbayMarketplaceId,
 } from "@dexlane/listings";
@@ -1591,6 +1591,8 @@ export function createApp(deps: AppDeps) {
     const orderId = parse(s.orderId, c.req.param("id"));
     const body = await parseJsonBody(c, s.handoverBody);
     await shipOrder(sql, { ...body, orderId, actor: c.var.actor });
+    // Marquée expédiée sur son canal tout de suite (#311) ; un échec est noté sur l'envoi et repris chaque heure.
+    await notifyShipments(sql, live, { orderId, onError: deps.onError ?? console.error }).catch(deps.onError ?? console.error);
     return c.json(await getOrderDetail(sql, orderId));
   });
 

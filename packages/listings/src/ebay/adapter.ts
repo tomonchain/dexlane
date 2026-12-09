@@ -1,7 +1,7 @@
 import { accountMarket, type Db } from "@dexlane/db";
 import type { CardCondition, ShippingMode } from "@dexlane/inventory";
-import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, DomainError, amountString, currencyDecimals } from "@dexlane/shared";
-import type { BuyerMessage, ChannelAdapter, ChannelOrder, ChannelOrderUpdate, PublishInput } from "../channels";
+import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, DomainError, amountString, currencyDecimals, type Carrier } from "@dexlane/shared";
+import type { BuyerMessage, ChannelAdapter, ChannelOrder, ChannelOrderUpdate, PublishInput, ShipmentNotice } from "../channels";
 import { describeErrors, type EbayClient, type EbayErrorDetail } from "./api";
 import { buildAspects, categoryAspects, missingAspects } from "./aspects";
 import { EBAY_MARKETPLACES, getEbaySettings, missingEbaySettings, type EbaySettings } from "./setup";
@@ -252,6 +252,62 @@ export function ebayAdapter(sql: Db, client: EbayClient): ChannelAdapter {
       const order = await client.request<EbayOrder>("GET", `/sell/fulfillment/v1/order/${encodeURIComponent(message.orderExternalId)}`, { step: "lecture de la commande" });
       await client.trading("AddMemberMessageAAQToPartner", EBAY_MARKETPLACES[settings.marketplaceId].siteId, buyerMessageXml(order, message));
     },
+
+    async markShipped(notice) {
+      if (!(await client.account())) throw new DomainError("EBAY_NOT_CONNECTED", "aucun compte eBay n'est connecté : connectez-le dans Réglages › Canaux de vente");
+      const path = `/sell/fulfillment/v1/order/${encodeURIComponent(notice.orderExternalId)}`;
+      // Déjà expédiée sur eBay (marquée à la main, ou premier essai arrivé malgré une erreur) : rien à refaire.
+      const order = await client.request<{ orderFulfillmentStatus?: string } | undefined>(
+        "GET", path, { step: "lecture de la commande", allowNotFound: true });
+      if (!order) throw new DomainError("EBAY_REJECTED", "eBay : commande introuvable sur le compte connecté", { reason: "ORDER_NOT_FOUND" });
+      if (order.orderFulfillmentStatus === "FULFILLED") return;
+      try {
+        await client.request("POST", `${path}/shipping_fulfillment`, { body: shippingFulfillmentBody(notice), step: "commande expédiée" });
+      } catch (e) {
+        // 34500 : un envoi existe déjà pour cette commande (deux essais simultanés) ; c'est fait.
+        if (e instanceof DomainError && (e.details as { codes?: string[] } | undefined)?.codes?.includes("34500")) return;
+        throw e;
+      }
+    },
+  };
+}
+
+/**
+ * Codes transporteur d'eBay (`ShippingCarrierCodeType` de l'API Trading, que l'API Fulfillment reprend). La Poste :
+ * « Colissimo » pour un colis, « LAPOSTE » pour une lettre suivie ; Deutsche Post / DHL Paket de même (« DHL » pour un
+ * colis). Evri s'appelle encore « Hermes » chez eBay. Canada Post n'a pas de code : « Other », comme un transporteur
+ * que Dexlane ne connaît pas.
+ */
+export function ebayCarrierCode(carrier: Carrier | null, mode: ShippingMode): string {
+  const parcel = mode === "PARCEL_TRACKED";
+  switch (carrier) {
+    case "LA_POSTE": return parcel ? "Colissimo" : "LAPOSTE";
+    case "MONDIAL_RELAY": return "MondialRelay";
+    case "USPS": return "USPS";
+    case "UPS": return "UPS";
+    case "FEDEX": return "FedEx";
+    case "ROYAL_MAIL": return "RoyalMail";
+    case "EVRI": return "Hermes";
+    case "DEUTSCHE_POST": return parcel ? "DHL" : "DeutschePost";
+    case "DHL": return "DHL";
+    case "AUSTRALIA_POST": return "AustraliaPost";
+    default: return "Other";
+  }
+}
+
+/**
+ * Corps de `createShippingFulfillment` : les lignes envoyées, la date du dépôt et, s'il y a un numéro, le transporteur
+ * (les deux vont ensemble). Une lettre non suivie ou une remise en main propre est marquée expédiée sans suivi. eBay
+ * n'accepte que lettres et chiffres dans un numéro de suivi.
+ */
+export function shippingFulfillmentBody(notice: ShipmentNotice): {
+  lineItems: { lineItemId: string; quantity: number }[]; shippedDate: string; shippingCarrierCode?: string; trackingNumber?: string;
+} {
+  const tracking = notice.tracking?.replace(/[^0-9a-z]/gi, "").toUpperCase() || null;
+  return {
+    lineItems: notice.lines.map((l) => ({ lineItemId: l.externalLineId, quantity: l.qty })),
+    shippedDate: notice.shippedAt.toISOString(),
+    ...(tracking ? { shippingCarrierCode: ebayCarrierCode(notice.carrier, notice.mode), trackingNumber: tracking } : {}),
   };
 }
 

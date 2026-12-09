@@ -276,6 +276,9 @@ export interface OrderDetail extends OrderSummary {
     trackingEventAt: Date | null;
     trackingCheckedAt: Date | null;
     reviewRequestedAt: Date | null;
+    /** Commande marquée expédiée sur son canal (#311) ; sinon le dernier refus du canal, retenté chaque heure. */
+    channelNotifiedAt: Date | null;
+    channelNotifyError: string | null;
   } | null;
   totals: {
     grossCents: number; itemsCents: number; shippingChargedCents: number; costCents: number; postageCents: number; suppliesCents: number; marginCents: number;
@@ -320,7 +323,7 @@ export async function getOrderDetail(sql: Db, orderId: string): Promise<OrderDet
      order by ol.external_line_id`;
   const [shipment] = await sql<NonNullable<OrderDetail["shipment"]>[]>`
     select id, mode, status, tracking, carrier, postage_cost_cents, supplies_cost_cents, handover_confirmed_at,
-           delivered_at, tracking_event, tracking_event_at, tracking_checked_at, review_requested_at
+           delivered_at, tracking_event, tracking_event_at, tracking_checked_at, review_requested_at, channel_notified_at, channel_notify_error
       from shipments where order_id = ${orderId} order by created_at desc limit 1`;
 
   const itemsCents = lines.reduce((sum, l) => sum + l.qty * l.unitPriceCents, 0);
