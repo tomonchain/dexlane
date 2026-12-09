@@ -22,6 +22,13 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+### Corrigé
+- Cotes absentes : une carte à plusieurs variantes sans cote propre chez TCGdex (une normale et une reverse, par
+  exemple) n'avait aucune cote, alors que celle de son produit Cardmarket était connue. Elle s'applique maintenant à la
+  variante seule de sa famille (`trend` pour la normale ou la holo, `trend-holo` pour la reverse), jamais à deux
+  variantes qu'elle ne distingue pas. Le relevé quotidien relit chaque semaine les cartes sans cote, et les séries
+  cotées à moins de 90 % sont réimportées une fois (#316).
+
 ## [0.16.0] — 2026-12-09
 
 Les envois des ventes eBay se gèrent entièrement dans Dexlane : au dépôt confirmé, la commande est marquée expédiée sur

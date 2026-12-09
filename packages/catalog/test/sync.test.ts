@@ -199,4 +199,19 @@ describe("refreshTrackedPrices", () => {
     // La série récente passe d'abord.
     expect(read).toEqual(["me06-104", "swsh3-136"]);
   });
+
+  it("reads again, once a week, a card that has no price at all (#316)", async () => {
+    const client: TcgdexClient = fakeClient([card("swsh3-136")]);
+    await syncSet(sql, client, "fr", "swsh3");
+    await sql`update catalog_sets set release_date = '2020-08-14' where id = 'swsh3'`;
+    await sql`delete from price_snapshots`;
+    const read: string[] = [];
+    const watching: TcgdexClient = { ...client, getCard: async (language, id) => (read.push(id), client.getCard(language, id)) };
+    await refreshTrackedPrices(sql, watching, { bigFromCents: null });
+    expect(read).toEqual([]);
+    await sql`update catalog_cards set synced_at = now() - interval '8 days'`;
+    const result = await refreshTrackedPrices(sql, watching, { bigFromCents: null });
+    expect(read).toEqual(["swsh3-136"]);
+    expect(result.pricesInserted).toBeGreaterThan(0);
+  });
 });
