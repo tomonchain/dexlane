@@ -19,6 +19,8 @@ const SERIES: Record<QuoteType, { label: string; color: string }> = {
   LISTED_LOW: { label: "Annonce la moins chère", color: "var(--chart-3)" },
   LISTED_TREND: { label: "Tendance des annonces", color: "var(--chart-4)" },
 };
+/** Écart minimal, en pixels, entre deux dates de l'axe : la largeur d'une date courte (« 12 déc. »), plus de l'air. */
+const DATE_TICK_GAP = 64;
 const RANGES: { days: number; label: string }[] = [{ days: 30, label: "30 j" }, { days: 90, label: "90 j" }, { days: 365, label: "1 an" }];
 
 const HEIGHT = 176;
@@ -125,10 +127,25 @@ export function PriceHistory({ variantId, className, title = t("Évolution du pr
   const axisLabel = model && model.scale.ticks.every(isWholeMoney) ? formatWholeMoney : formatMoney;
   const since = history?.since ? new Date(history.since) : null;
   const shortHistory = since !== null && Date.now() - since.getTime() < (days - 1) * 86_400_000;
-  // Graduations de dates : les extrémités, plus le milieu quand la place le permet.
-  const dateTicks = model && model.times.length > 1
-    ? [model.times[0]!, ...(plotWidth > 260 && model.times.length > 2 ? [model.times[Math.floor(model.times.length / 2)]!] : []), model.times.at(-1)!]
-    : model ? [model.times[0]!] : [];
+  // Graduations de dates : les extrémités, plus le milieu quand la place le permet. Une date qui tomberait sur sa voisine
+  // (relevés rapprochés, même jour) n'est pas écrite : les étiquettes ne se chevauchent pas (#281).
+  const dateTicks = (() => {
+    if (!model) return [];
+    const first = model.times[0]!;
+    const candidates = model.times.length > 1
+      ? [first, ...(plotWidth > 260 && model.times.length > 2 ? [model.times[Math.floor(model.times.length / 2)]!] : []), model.times.at(-1)!]
+      : [first];
+    const label = (time: number) => shortDay().format(time);
+    const kept: number[] = [];
+    for (const time of candidates) {
+      const previous = kept.at(-1);
+      if (previous === undefined) kept.push(time);
+      else if (x(time) - x(previous) >= DATE_TICK_GAP && label(time) !== label(previous)) kept.push(time);
+      // Le milieu laisse sa place à la fin, qui dit jusqu'où va la courbe.
+      else if (time === candidates.at(-1) && kept.length > 1 && x(time) - x(kept[0]!) >= DATE_TICK_GAP && label(time) !== label(kept[0]!)) kept[kept.length - 1] = time;
+    }
+    return kept;
+  })();
 
   return (
     <section className={cn("grid gap-3", className)} data-testid="price-history" aria-label={t("Évolution du prix")}>
@@ -189,7 +206,7 @@ export function PriceHistory({ variantId, className, title = t("Évolution du pr
                   </g>
                 ))}
                 {dateTicks.map((time, i) => (
-                  <text key={time} x={x(time)} y={HEIGHT - 6} textAnchor={dateTicks.length === 1 ? "middle" : i === 0 ? "start" : i === dateTicks.length - 1 ? "end" : "middle"} className="fill-muted-foreground text-[11px]">
+                  <text key={time} x={x(time)} y={HEIGHT - 6} textAnchor={dateTicks.length === 1 ? "middle" : i === 0 ? "start" : i === dateTicks.length - 1 ? "end" : "middle"} className="fill-muted-foreground text-[11px]" data-testid="price-history-date">
                     {shortDay().format(time)}
                   </text>
                 ))}
