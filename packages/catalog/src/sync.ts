@@ -27,6 +27,9 @@ export async function syncSet(
   opts: { prices?: boolean } = {},
 ): Promise<SyncStats> {
   const set = await client.getSet(language, setId);
+  const english = await englishVisuals(client, language, set);
+  set.logo ??= english.logo;
+  set.symbol ??= english.symbol;
   await upsertSet(sql, set, language);
 
   const stats: SyncStats = {
@@ -39,6 +42,7 @@ export async function syncSet(
         const detail = await client.getCard(language, brief.id);
         if (!detail) throw new Error("card not found in this language");
         const mapped = mapTcgdexCard(detail, language);
+        mapped.card.imageUrl ??= english.cards.get(mapped.card.localNumber) ?? null;
         const r = await upsertCard(sql, mapped, opts.prices ?? true);
         stats.cards++;
         stats.variants += mapped.variants.length;
@@ -55,6 +59,23 @@ export async function syncSet(
 }
 
 /** Synchronise les métadonnées de toutes les séries (sans les cartes). */
+/**
+ * Visuels anglais d'une série, pour combler ceux qui manquent dans la langue (#319) : TCGdex n'a pas le logo de chaque
+ * série ni l'image de chaque carte dans chaque langue, mais souvent ceux de la version anglaise, qui montrent la même
+ * illustration. Lue seulement s'il manque quelque chose ; une erreur ne bloque pas l'import.
+ */
+async function englishVisuals(client: TcgdexClient, language: string, set: TcgdexSet) {
+  const none = { logo: undefined, symbol: undefined, cards: new Map<string, string>() };
+  if (language === "en" || (set.logo && set.symbol && set.cards.every((c) => c.image))) return none;
+  const en = await client.getSet("en", set.id).catch(() => null);
+  if (!en) return none;
+  return {
+    logo: en.logo ?? undefined,
+    symbol: en.symbol ?? undefined,
+    cards: new Map((en.cards ?? []).filter((c) => c.image).map((c) => [c.localId, c.image!])),
+  };
+}
+
 export async function syncSetList(sql: Db, client: TcgdexClient, language: string): Promise<number> {
   const sets = await client.listSets(language);
   for (const [position, s] of sets.entries()) {
