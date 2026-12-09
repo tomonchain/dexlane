@@ -1,36 +1,32 @@
 "use client";
 
-import { Check, Copy, ImagePlus, Megaphone, RefreshCw, Search, ShoppingCart, Upload, Wand2, X } from "lucide-react";
+import { ImagePlus, RefreshCw, Upload, Wand2 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { TITLE_MAX, VARIABLES, buildListingText, creditLine, type ListingSubject } from "@dexlane/listings/template";
-import { CardThumb } from "@/components/card-chooser";
 import { Beta } from "@/components/beta";
 import { CardTraderSetup } from "@/components/cardtrader-setup";
 import { EbaySetup } from "@/components/ebay-setup";
-import { OfferPhotos } from "@/components/offer-photos";
 import { SaveBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, Eyebrow } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
-import { Code, EmptyState, Loading, Spinner } from "@/components/ui/misc";
+import { Spinner } from "@/components/ui/misc";
 import { SwitchRow } from "@/components/ui/switch";
 import { Choice, ChoiceGroup } from "@/components/ui/toggle-group";
-import { Pagination } from "@/components/ui/tabs";
 import { ApiError, api } from "@/lib/api";
-import { BACKGROUND_PRESETS, backgroundCss, composeListingPhoto, drawListingPhoto, loadBitmap, placeholderCard } from "@/lib/compose";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { BACKGROUND_PRESETS, backgroundCss, drawListingPhoto, loadBitmap, placeholderCard } from "@/lib/compose";
+import { formatDateTime } from "@/lib/format";
 import { languageName } from "@/lib/catalog";
 import { country, currency, t, tn } from "@/lib/i18n";
 import { prepareImage, prepareLogo } from "@/lib/image";
-import type { ChannelId, ChannelMode, ChannelState, ListingBlocker, ListingOffer, ListingSettings, ListingState, Photo, PhotoStyle } from "@/lib/types";
+import type { ChannelId, ChannelMode, ChannelState, ListingSettings, PhotoStyle } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { composeMissingVisuals } from "@/lib/visuals";
 
-const PAGE_SIZE = 20;
 const ERRORS: Record<string, string> = {
   PHOTO_STORAGE_UNAVAILABLE: "Le stockage des photos n'est pas configuré.",
   CHANNEL_DISABLED: "Ce canal est désactivé : active-le dans Réglages → Canaux de vente.",
@@ -48,8 +44,6 @@ const message = (e: unknown) => {
   const known = ERRORS[e.code];
   return known ? t(known) : e.message;
 };
-const BLOCKERS: Record<ListingBlocker, string> = { PRICE: "Prix à décider", PHOTO: "Photo manquante", VARIANT: "Variante à confirmer" };
-const isScan = (p: Photo) => p.kind === "SCAN_FRONT" || p.kind === "SCAN_BACK";
 
 /** Carte d'exemple pour l'aperçu du modèle. */
 const SAMPLE: ListingSubject = {

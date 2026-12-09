@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowRight, ArrowUpRight, BellRing, Check, Lightbulb, RefreshCw, TrendingUp } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, BellRing, Lightbulb, RefreshCw, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
@@ -13,14 +13,13 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, Eyebrow } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/input";
 import { EmptyState, Page, PageHeader, Spinner } from "@/components/ui/misc";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { ApiError, api } from "@/lib/api";
-import { dateFormat, formatDateTime, formatMoney, formatNumber, formatWholeMoney, moneyRange, parseMoney, scaledAmount, variantLabel } from "@/lib/format";
+import { dateFormat, formatDateTime, formatMoney, formatNumber, formatWholeMoney, moneyRange, scaledAmount, variantLabel } from "@/lib/format";
 import { intlLocale, t, tn } from "@/lib/i18n";
-import { CATEGORY_LABEL, moneyInput, type Category } from "@/lib/pricing";
-import type { AlertSettings, Dashboard, PriceMove, PriceMoves, SalesInsights } from "@/lib/types";
+import { CATEGORY_LABEL, type Category } from "@/lib/pricing";
+import type { Dashboard, PriceMove, PriceMoves, SalesInsights } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DashboardSkeleton, ListSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";

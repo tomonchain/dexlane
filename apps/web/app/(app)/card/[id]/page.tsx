@@ -18,7 +18,7 @@ import { SegmentedTabs } from "@/components/ui/tabs";
 import { ApiError, api } from "@/lib/api";
 import { useCardImage } from "@/lib/card-image";
 import { formatDateTime, formatIn, formatMoney, formatNumber, variantLabel } from "@/lib/format";
-import { intlLocale, t, tn } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { CONFIDENCE_HINT, CONFIDENCE_LABEL } from "@/lib/pricing";
 import type { CardPage } from "@/lib/types";
 import { cn } from "@/lib/utils";

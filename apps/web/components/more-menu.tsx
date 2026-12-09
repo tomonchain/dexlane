@@ -10,7 +10,6 @@ import { useCachedState } from "@/lib/cache";
 import { formatMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import type { SalesInsights } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { EDITION } from "@/config/edition";
 import { UserAvatar, useMyAvatar } from "./user-avatar";
 import { useBetaFilter } from "@/components/beta";

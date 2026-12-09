@@ -8,7 +8,6 @@ import { emailConfig } from "@dexlane/email";
 import { interfaceLocale } from "@dexlane/shared";
 import type { Emails } from "./mailer";
 import { initializeAccount } from "./new-account";
-import { publicBaseUrl } from "./public-url";
 
 /**
  * Comptes et sessions : BetterAuth (https://better-auth.com). Il tient les utilisateurs, leurs mots de passe, les

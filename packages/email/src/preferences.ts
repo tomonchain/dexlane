@@ -1,6 +1,6 @@
 import type { Db } from "@dexlane/db";
 import { CATEGORIES, OPTIONAL_CATEGORIES, categoryAvailable, type CategoryId } from "./categories";
-import { messages, type Locale } from "./template";
+import { messages } from "./template";
 
 /** Le texte exact de la case de consentement, gardé avec chaque accord : celui de la langue dans laquelle elle a été lue. */
 export const marketingConsentText = (locale?: string | null) => messages(locale).marketingConsent;
