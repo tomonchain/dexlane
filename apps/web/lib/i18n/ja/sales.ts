@@ -314,6 +314,8 @@ export const SALES: Record<string, string> = {
   "Un petit avis sur votre commande ?": "ご注文のレビューをお願いできますか？",
   "Demande d'avis envoyée sur eBay": "eBay でレビュー依頼を送信しました",
   "Demande d'avis notée (simulation : rien n'est envoyé)": "レビュー依頼を記録しました（シミュレーション：実際には何も送信されません）",
+  "marquée expédiée sur {channel}": "{channel}で発送済みに設定",
+  "Pas encore marquée expédiée sur {channel} : {error} Nouvel essai à chaque synchronisation.": "{channel}ではまだ発送済みになっていません：{error} 同期のたびに再試行します。",
   "Envoyé à l'acheteur par la messagerie eBay : texte simple, sans lien ni coordonnées.": "eBayのメッセージでバイヤーに送信されます。テキストのみで、リンクや連絡先は含められません。",
   "{n} caractères : eBay en accepte 2 000 au plus.": "{n} 文字：eBayでは最大2,000文字までです。",
   "La demande d'avis a déjà été faite.": "レビュー依頼はすでに送信済みです。",

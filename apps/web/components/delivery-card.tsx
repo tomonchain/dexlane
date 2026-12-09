@@ -28,6 +28,8 @@ export interface NextStep {
   testId?: string;
 }
 
+const channelLabel = (channel: string) => (channel === "ebay" ? "eBay" : channel === "cardtrader" ? "CardTrader" : channel);
+
 /** Longueur d'un message à l'acheteur sur eBay (texte brut). */
 const REVIEW_MAX_LENGTH = 2000;
 
@@ -169,7 +171,14 @@ export function DeliveryCard({ order, delivery: d }: { order: OrderDetail; deliv
           <p className="text-xs text-muted-foreground">
             {inPerson ? t("Remise le {date}", { date: formatDateTime(shipment.handoverConfirmedAt) }) : t("Déposée le {date}", { date: formatDateTime(shipment.handoverConfirmedAt) })}
             {deliveredAt && !inPerson && ` · ${t("livrée le {date}", { date: formatDateTime(deliveredAt.toISOString()) })}`}
+            {shipment.channelNotifiedAt && ` · ${t("marquée expédiée sur {channel}", { channel: channelLabel(order.channel) })}`}
           </p>
+        )}
+        {/* Le canal n'a pas encore pris l'envoi (#311) : la synchronisation horaire retente. */}
+        {!shipment.channelNotifiedAt && shipment.channelNotifyError && (
+          <Alert variant="warning" data-testid="channel-notify-error">
+            {t("Pas encore marquée expédiée sur {channel} : {error} Nouvel essai à chaque synchronisation.", { channel: channelLabel(order.channel), error: shipment.channelNotifyError })}
+          </Alert>
         )}
 
         {/* Une vente remboursée n'a plus d'avis à demander (#199). */}

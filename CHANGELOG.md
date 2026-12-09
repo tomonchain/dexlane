@@ -23,6 +23,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Ventes eBay : au dépôt confirmé dans Dexlane, la commande est marquée expédiée sur eBay avec le transporteur et le numéro
+  de suivi (sans suivi pour une lettre simple) ; plus rien à refaire sur eBay. Un refus d'eBay s'affiche sur la vente et
+  l'envoi est retenté à chaque synchronisation (#311).
 - Bon de livraison : une édition peut y imprimer un court encart en pied de page, avec un QR, en noir sur papier
   thermique et avec le logo et l'orange de Dexlane sur A4 (`config/edition.ts`,
   `slipFooter`) ; le vendeur le retire dans Réglages › Boutique et documents. Une installation n'en a pas : son bon

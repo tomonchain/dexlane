@@ -314,6 +314,8 @@ export const SALES: Record<string, string> = {
   "Un petit avis sur votre commande ?": "A quick review of your order?",
   "Demande d'avis envoyée sur eBay": "Review request sent on eBay",
   "Demande d'avis notée (simulation : rien n'est envoyé)": "Review request noted (simulation: nothing is sent)",
+  "marquée expédiée sur {channel}": "marked shipped on {channel}",
+  "Pas encore marquée expédiée sur {channel} : {error} Nouvel essai à chaque synchronisation.": "Not marked shipped on {channel} yet: {error} Retried at each sync.",
   "Envoyé à l'acheteur par la messagerie eBay : texte simple, sans lien ni coordonnées.": "Sent to the buyer through eBay messages: plain text, no links or contact details.",
   "{n} caractères : eBay en accepte 2 000 au plus.": "{n} characters: eBay accepts 2,000 at most.",
   "La demande d'avis a déjà été faite.": "The review request was already made.",

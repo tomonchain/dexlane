@@ -153,8 +153,8 @@ describe("orders coming from a channel", () => {
     await sql`update offers set target_price_cents = target_price_cents + 100 where id = ${o.id}`;
 
     ebay.pending.push(order(o.sku, 1));
-    expect(await syncChannels(sql, live, ACTOR, undefined, { prices: false })).toEqual({ orders: 1, updated: 1, revised: 0, errors: 0 });
-    expect(await syncChannels(sql, live, ACTOR)).toEqual({ orders: 0, updated: 0, revised: 1, errors: 0 });
+    expect(await syncChannels(sql, live, ACTOR, undefined, { prices: false })).toEqual({ orders: 1, shipped: 0, updated: 1, revised: 0, errors: 0 });
+    expect(await syncChannels(sql, live, ACTOR)).toEqual({ orders: 0, shipped: 0, updated: 0, revised: 1, errors: 0 });
   });
 
   it("imports an order once, reserves the cards, prepares the shipment and updates the listed quantity", async () => {
@@ -165,7 +165,7 @@ describe("orders coming from a channel", () => {
     await publishListing(sql, live, { offerId: o.id, channel: "ebay", actor: ACTOR });
 
     ebay.pending.push(order(o.sku, 2), order(o.sku, 2)); // le canal renvoie deux fois la même commande
-    expect(await syncChannels(sql, live, ACTOR)).toEqual({ orders: 1, updated: 1, revised: 0, errors: 0 });
+    expect(await syncChannels(sql, live, ACTOR)).toEqual({ orders: 1, shipped: 0, updated: 1, revised: 0, errors: 0 });
     expect(ebay.calls.quantities).toEqual([[o.sku, 1]]);
     const [row] = await sql<{ id: string }[]>`select id from orders where channel = 'ebay'`;
     const detail = await getOrderDetail(sql, row!.id);
