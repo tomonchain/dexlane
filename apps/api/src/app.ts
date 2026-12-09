@@ -7,7 +7,7 @@ import {
 import { OWNER_ACCOUNT_ID, accountMarket, withAccount, withTx, type Db } from "@dexlane/db";
 import {
   activateStock, addOfferPhoto, adjustStock, attachPhotos, cancelOrder, refundOrder, deletePhoto, getPhoto, saveListingPhoto, createAcquisitionLot, createDirectSale, createLocation, createLocations,
-  deleteLocation, extractCardFromBulk, getInventorySummary, getOrderDetail, getShippingCosts, saveShippingCosts, listPreparation, markSlipsPrinted, getStockItemDetail, listAcquisitionLots,
+  deleteLocation, extractCardFromBulk, getInventorySummary, getOrderDetail, getParcel, getShippingCosts, saveShippingCosts, listPreparation, markSlipsPrinted, getStockItemDetail, listAcquisitionLots,
   listLocations, listOrders, moveStock, packOrder, pickAllocation, receiveBulk, receiveCard, recordPhoto, resolveLocation,
   searchInventory, searchSellableOffers, shipOrder, updateLocationDescription,
   createLot, dissolveLot, listLots,
@@ -1337,6 +1337,14 @@ export function createApp(deps: AppDeps) {
     const market = await publicMarket(country);
     const [sets, cards] = await Promise.all([listPublicSets(sql, language, market), listPublicCardsForSitemap(sql, language, market)]);
     return c.json({ sets, cards, market });
+  });
+
+  // Lien du colis (#321) : les cartes d'une commande pour son jeton aléatoire, celui du QR de l'encart du bon. Hors compte :
+  // le jeton seul désigne la commande, et la réponse ne contient que le catalogue (ni acheteur, ni prix, ni vendeur).
+  app.get("/api/public/parcels/:token", async (c) => {
+    const parcel = await getParcel(root, c.req.param("token"));
+    if (!parcel) throw new HttpError(404, "PARCEL_NOT_FOUND", "no parcel for this link");
+    return c.json(parcel);
   });
 
   // ───────────────────────── Synchronisation du catalogue ─────────────────────────

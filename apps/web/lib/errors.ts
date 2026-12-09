@@ -128,6 +128,7 @@ const TEXTS: Record<string, (d: Details) => string> = {
   ORDER_LINE_NOT_FOUND: () => t("Cette ligne de vente n'existe pas."),
   ORDER_NOT_FOUND: () => t("Cette vente n'existe pas."),
   OWNER_ONLY: () => t("Seul le propriétaire du compte peut faire ça."),
+  PARCEL_NOT_FOUND: () => t("Ce lien de colis n'existe pas."),
   PHOTO_NOT_FOUND: () => t("Cette photo n'existe plus."),
   PHOTO_STORAGE_FAILED: () => t("La photo n'a pas pu être enregistrée ou relue. Réessaie."),
   PHOTO_STORAGE_UNAVAILABLE: () => t("Le stockage des photos n'est pas configuré sur cette installation."),

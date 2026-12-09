@@ -1750,6 +1750,18 @@ describe("direct sales", () => {
     expect((await call("GET", "/api/orders/preparation")).json.orders[0].slipPrintedAt).toEqual(expect.any(String));
     expect((await call("POST", "/api/orders/preparation/printed", { body: { orderIds: [] }, key: null })).status).toBe(400);
 
+    // Lien du colis (#321) : un jeton aléatoire par commande ; la route publique ne rend que les cartes.
+    const token = run.orders[0].parcelToken as string;
+    expect(token).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    const parcel = await call("GET", `/api/public/parcels/${token}`, { key: null });
+    expect(parcel.status).toBe(200);
+    expect(parcel.json).toMatchObject({ count: 2, cards: [{ name: "Fouinar" }] });
+    expect(parcel.json.cards).toHaveLength(1);
+    expect(Object.keys(parcel.json.cards[0]).sort()).toEqual(["imageUrl", "language", "localNumber", "name", "setId", "setName"]);
+    expect(JSON.stringify(parcel.json)).not.toMatch(/Camille|150|500/);
+    expect((await call("GET", "/api/public/parcels/AAAAAAAAAAAAAAAAAAAAAA", { key: null })).json.error.code).toBe("PARCEL_NOT_FOUND");
+    expect((await call("GET", "/api/public/parcels/x", { key: null })).status).toBe(404);
+
     const picked = await call("POST", `/api/orders/${id}/pick`, { body: { allocationId: allocation.id, unitSku: number }, key: null });
     expect(picked.json.lines[0].allocations[0].status).toBe("PICKED");
     expect((await call("POST", `/api/orders/${id}/pack`, { key: null })).json.stage).toBe("PACKED");
@@ -2607,6 +2619,11 @@ describe("plans", () => {
     expect(sale.status).toBe(201);
     expect(sale.json).toMatchObject({ cardNames: ["Lot commun"], lines: [{ card: { name: "Lot commun", lot: true }, allocations: [{ qty: 1 }] }] });
     expect((await as(id, "GET", "/api/lots")).json.lots.find((l: { offerId: string }) => l.offerId === again.json.offerId).status).toBe("RESERVED");
+    // Le lien du colis (#321) montre les cartes du lot, pas son titre ; il se lit hors du compte du vendeur.
+    const parcel = (await call("GET", `/api/public/parcels/${sale.json.parcelToken}`, { key: null })).json;
+    expect(parcel.count).toBe(2);
+    expect(parcel.cards.length).toBeGreaterThanOrEqual(1);
+    expect(parcel.cards.map((c: { name: string }) => c.name)).not.toContain("Lot commun");
     expect((await as(id, "DELETE", `/api/lots/${again.json.offerId}`)).json.error).toMatchObject({ code: "INVALID_STATE", details: { reason: "LOT_IN_ORDER" } });
   });
 

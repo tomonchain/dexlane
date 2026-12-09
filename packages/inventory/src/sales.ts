@@ -240,6 +240,8 @@ export interface OrderDetail extends OrderSummary {
   slipPrintedAt: Date | null;
   /** Remboursement complet de la vente (elle ne compte plus). */
   refundedAt: Date | null;
+  /** Jeton aléatoire du colis (#321) : l'encart de l'édition le met dans le QR du bon, qui mène à `getParcel`. */
+  parcelToken: string;
   lines: {
     id: string;
     offerId: string;
@@ -295,8 +297,8 @@ export async function getOrderDetail(sql: Db, orderId: string): Promise<OrderDet
   const summary = items[0];
   if (!summary) throw new DomainError("ORDER_NOT_FOUND", "order not found");
 
-  const [extra] = await sql<{ note: string | null; addressLines: string[]; country: string | null; slipPrintedAt: Date | null; feesSyncedAt: Date | null; refundedAt: Date | null }[]>`
-    select note, slip_printed_at, fees_synced_at, refunded_at, upper(nullif(shipping_address->>'country', '')) as country,
+  const [extra] = await sql<{ note: string | null; addressLines: string[]; country: string | null; slipPrintedAt: Date | null; feesSyncedAt: Date | null; refundedAt: Date | null; parcelToken: string }[]>`
+    select note, slip_printed_at, parcel_token, fees_synced_at, refunded_at, upper(nullif(shipping_address->>'country', '')) as country,
            coalesce((select jsonb_agg(line) from jsonb_array_elements_text(
              case when jsonb_typeof(shipping_address->'lines') = 'array' then shipping_address->'lines' else '[]'::jsonb end) line), '[]'::jsonb) as address_lines
       from orders where id = ${orderId}`;
@@ -342,6 +344,7 @@ export async function getOrderDetail(sql: Db, orderId: string): Promise<OrderDet
     country: extra?.country ?? null,
     slipPrintedAt: extra?.slipPrintedAt ?? null,
     refundedAt: extra?.refundedAt ?? null,
+    parcelToken: extra?.parcelToken ?? "",
     lines,
     shipment: shipment ?? null,
     totals: {
@@ -370,6 +373,58 @@ async function listOrdersById(sql: Db, orderId: string) {
       join catalog_cards c on c.id = v.catalog_card_id
      where ol.order_id = ${orderId}`;
   return { items: all.map(({ fulfillmentStatus, ...o }) => ({ ...o, ...agg!, stage: stageOf(fulfillmentStatus) })) };
+}
+
+// ───────────────────────── Lien du colis ─────────────────────────
+
+/** Une carte du colis, telle que la page publique du colis la montre : rien qui vienne de l'acheteur ni du vendeur. */
+export interface ParcelCard {
+  name: string;
+  setId: string;
+  setName: string | null;
+  localNumber: string;
+  language: string;
+  /** Visuel du catalogue (base TCGdex, sans qualité ni format). */
+  imageUrl: string | null;
+}
+
+/** Cartes montrées au plus par `getParcel` : la page en empile trois, le reste n'est qu'un nombre. */
+export const PARCEL_CARDS = 3;
+
+/**
+ * Ce que contient un colis, pour son jeton (#321) : les premières cartes (celles d'un lot comprises) et leur nombre.
+ * Lu hors de tout compte, par la route publique : le jeton seul désigne la commande. Ne renvoie que le catalogue : ni
+ * acheteur, ni adresse, ni prix, ni vendeur, ni date. `null` pour un jeton inconnu.
+ */
+export async function getParcel(sql: Db, token: string): Promise<{ cards: ParcelCard[]; count: number } | null> {
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
+  const [order] = await sql<{ id: string }[]>`select id from orders where parcel_token = ${token}`;
+  if (!order) return null;
+  // Une ligne par carte vendue : la carte de l'offre, ou chaque carte d'un lot.
+  const units = sql`
+    select v.catalog_card_id, ol.qty, ol.external_line_id as line, '' as unit
+      from order_lines ol
+      join offers f on f.id = ol.offer_id
+      join card_variants v on v.id = f.variant_id
+     where ol.order_id = ${order.id} and f.kind <> 'LOT'
+    union all
+    select v.catalog_card_id, ol.qty * li.qty, ol.external_line_id, s.unit_sku
+      from order_lines ol
+      join offers f on f.id = ol.offer_id and f.kind = 'LOT'
+      join lot_items li on li.lot_offer_id = f.id
+      join stock_items s on s.id = li.stock_item_id
+      join offers so on so.id = s.offer_id
+      join card_variants v on v.id = so.variant_id
+     where ol.order_id = ${order.id}`;
+  const [total] = await sql<{ count: number }[]>`select coalesce(sum(qty), 0)::int as count from (${units}) u`;
+  const cards = await sql<ParcelCard[]>`
+    select c.name, c.set_id, cs.name as set_name, c.local_number, c.language, c.image_url
+      from (select catalog_card_id, min(line) as line, min(unit) as unit from (${units}) u group by catalog_card_id) u
+      join catalog_cards c on c.id = u.catalog_card_id
+      left join catalog_sets cs on cs.id = c.set_id and cs.language = c.language
+     order by u.line, u.unit
+     limit ${PARCEL_CARDS}`;
+  return { cards, count: total?.count ?? 0 };
 }
 
 // ───────────────────────── Préparation des envois ─────────────────────────

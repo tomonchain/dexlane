@@ -36,16 +36,19 @@ const cardLine = (line: OrderDetail["lines"][number]) =>
   [line.card.name, `${line.card.setId.toUpperCase()} ${line.card.localNumber}`, variantLabel({ ...line.card, stamp: "", subtype: "" }), line.card.language.toUpperCase(), conditionCode(line.condition)]
     .filter(Boolean).join(" · ");
 
-/** Encart de l'édition au pied des bons de livraison (#306), et son QR, calculé une fois : l'adresse ne change pas. */
+/**
+ * Encart de l'édition au pied des bons de livraison (#306). Son adresse peut porter `{colis}`, remplacé par le jeton
+ * du colis (#321) : le QR change alors à chaque commande.
+ */
 const FOOTER = EDITION.slipFooter ?? null;
-const FOOTER_QR = FOOTER && encode(FOOTER.url, { ecc: "M", border: 0 });
+const footerUrl = (url: string, parcelToken: string) => url.replaceAll("{colis}", encodeURIComponent(parcelToken));
 
 /** Le QR en SVG : un carré par module noir, net à toutes les tailles d'impression. */
-function QrCode({ className }: { className?: string }) {
-  if (!FOOTER_QR) return null;
-  const path = FOOTER_QR.data.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ""))).join("");
+function QrCode({ url, className }: { url: string; className?: string }) {
+  const qr = encode(url, { ecc: "M", border: 0 });
+  const path = qr.data.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ""))).join("");
   return (
-    <svg viewBox={`0 0 ${FOOTER_QR.size} ${FOOTER_QR.size}`} className={className} shapeRendering="crispEdges" aria-hidden>
+    <svg viewBox={`0 0 ${qr.size} ${qr.size}`} className={className} shapeRendering="crispEdges" aria-hidden data-url={url}>
       <path d={path} fill="#000" />
     </svg>
   );
@@ -65,7 +68,8 @@ function BrandMark({ className }: { className?: string }) {
  * Encart de l'édition au pied d'un bon : discret et en noir sur les papiers thermiques ; sur A4, imprimé sur une
  * imprimante de bureau, avec le logo et l'orange de la marque.
  */
-function SlipFooter({ footer, paper }: { footer: NonNullable<typeof FOOTER>; paper: SlipPaper }) {
+function SlipFooter({ footer, paper, parcelToken }: { footer: NonNullable<typeof FOOTER>; paper: SlipPaper; parcelToken: string }) {
+  const url = footerUrl(footer.url, parcelToken);
   if (paper === "A4") {
     return (
       <div className="mt-[6mm] flex items-center gap-[5mm] rounded-[3mm] border-[0.6mm] px-[5mm] py-[4mm]" style={{ borderColor: ORANGE }} data-testid="slip-footer">
@@ -75,13 +79,14 @@ function SlipFooter({ footer, paper }: { footer: NonNullable<typeof FOOTER>; pap
           <p className="text-[11px] leading-snug">{t(footer.text)}</p>
           <p className="font-mono text-[11px] font-semibold" style={{ color: ORANGE }}>{footer.label}</p>
         </div>
-        <QrCode className="size-[24mm] shrink-0" />
+        <QrCode url={url} className="size-[24mm] shrink-0" />
       </div>
     );
   }
   return (
     <div className="mt-1 flex items-center gap-2 border-t border-dotted border-neutral-500 pt-1.5" data-testid="slip-footer">
-      <QrCode className="size-[14mm] shrink-0" />
+      {/* 18 mm : avec le jeton du colis, le code a 33 modules ; un module garde ainsi ~0,55 mm, lisible sur papier thermique. */}
+      <QrCode url={url} className="size-[18mm] shrink-0" />
       <p className="text-[9px] leading-snug">{t(footer.text)}<br /><span className="font-mono">{footer.label}</span></p>
     </div>
   );
@@ -181,7 +186,7 @@ function buyerSheets(order: OrderDetail, seller: Seller, parts: { slips: boolean
                 {order.lines.map((line) => <li key={line.id}>{line.qty} × {cardLine(line)}</li>)}
               </ul>
               <p className="text-[11px]">{tn(order.cards, "{n} carte", "{n} cartes")}. {t("Merci pour votre commande.")}</p>
-              {footer && FOOTER && SlipFooter({ footer: FOOTER, paper: footer })}
+              {footer && FOOTER && SlipFooter({ footer: FOOTER, paper: footer, parcelToken: order.parcelToken })}
             </Sheet>
           )}
           {parts.receipts && (

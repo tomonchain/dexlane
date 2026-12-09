@@ -94,6 +94,7 @@ export const ERRORS: Record<string, string> = {
   "Cette ligne de vente n'existe pas.": "この販売明細は存在しません。",
   "Cette vente n'existe pas.": "この販売は存在しません。",
   "Seul le propriétaire du compte peut faire ça.": "この操作ができるのはアカウントの所有者だけです。",
+  "Ce lien de colis n'existe pas.": "この荷物のリンクは存在しません。",
   "Cette photo n'existe plus.": "この写真はもう存在しません。",
   "La photo n'a pas pu être enregistrée ou relue. Réessaie.": "写真を保存または再読み込みできませんでした。もう一度お試しください。",
   "Le stockage des photos n'est pas configuré sur cette installation.": "写真の保存先が、この環境では設定されていません。",

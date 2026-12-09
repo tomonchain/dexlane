@@ -22,6 +22,11 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+### Ajouté
+- Lien du colis : chaque commande a un jeton aléatoire. L'encart du bon de livraison d'une édition peut mener à une
+  page propre au colis (`{colis}` dans son adresse), que la route publique `/api/public/parcels/{jeton}` alimente avec
+  les cartes du colis seulement : ni acheteur, ni adresse, ni prix, ni vendeur (#321).
+
 ### Corrigé
 - Cotes absentes : une carte à plusieurs variantes sans cote propre chez TCGdex (une normale et une reverse, par
   exemple) n'avait aucune cote, alors que celle de son produit Cardmarket était connue. Elle s'applique maintenant à la
