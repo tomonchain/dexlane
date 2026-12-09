@@ -18,6 +18,7 @@ import type { OrderDetail, Seller, ShippingRun, SlipPaper } from "@/lib/types";
 import { PreparationSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
 import { conditionCode } from "@/lib/conditions";
+import { ORANGE } from "@/components/brand";
 import { EDITION } from "@/config/edition";
 
 /** Papier : largeur du document à l'écran et à l'impression, et règle de page envoyée à l'imprimante. */
@@ -47,6 +48,42 @@ function QrCode({ className }: { className?: string }) {
     <svg viewBox={`0 0 ${FOOTER_QR.size} ${FOOTER_QR.size}`} className={className} shapeRendering="crispEdges" aria-hidden>
       <path d={path} fill="#000" />
     </svg>
+  );
+}
+
+/** Marque de Dexlane sur le bon A4, en SVG : ses couleurs s'impriment même sans les fonds (ceux du logo de brand.tsx sautent). */
+function BrandMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="112 92 290 330" className={className} aria-hidden>
+      <rect x="146" y="112" width="200" height="280" rx="28" fill="#7d7771" transform="rotate(-12 246 252)" />
+      <rect x="178" y="122" width="200" height="280" rx="28" fill={ORANGE} transform="rotate(6 278 262)" />
+    </svg>
+  );
+}
+
+/**
+ * Encart de l'édition au pied d'un bon : discret et en noir sur les papiers thermiques ; sur A4, imprimé sur une
+ * imprimante de bureau, avec le logo et l'orange de la marque.
+ */
+function SlipFooter({ footer, paper }: { footer: NonNullable<typeof FOOTER>; paper: SlipPaper }) {
+  if (paper === "A4") {
+    return (
+      <div className="mt-[6mm] flex items-center gap-[5mm] rounded-[3mm] border-[0.6mm] px-[5mm] py-[4mm]" style={{ borderColor: ORANGE }} data-testid="slip-footer">
+        <BrandMark className="h-[14mm] w-auto shrink-0" />
+        <div className="grid flex-1 gap-1">
+          <p className="text-[15px] leading-none font-semibold tracking-tight">dexlane</p>
+          <p className="text-[11px] leading-snug">{t(footer.text)}</p>
+          <p className="font-mono text-[11px] font-semibold" style={{ color: ORANGE }}>{footer.label}</p>
+        </div>
+        <QrCode className="size-[24mm] shrink-0" />
+      </div>
+    );
+  }
+  return (
+    <div className="mt-1 flex items-center gap-2 border-t border-dotted border-neutral-500 pt-1.5" data-testid="slip-footer">
+      <QrCode className="size-[14mm] shrink-0" />
+      <p className="text-[9px] leading-snug">{t(footer.text)}<br /><span className="font-mono">{footer.label}</span></p>
+    </div>
   );
 }
 
@@ -89,7 +126,7 @@ function OrderHeader({ order }: { order: OrderDetail }) {
 }
 
 /** Le document imprimé : liste de prélèvement, puis un bon de livraison et un reçu par commande. */
-function Document({ orders, seller, parts, footer }: { orders: OrderDetail[]; seller: Seller; parts: { picking: boolean; slips: boolean; receipts: boolean }; footer: boolean }) {
+function Document({ orders, seller, parts, footer, paper }: { orders: OrderDetail[]; seller: Seller; parts: { picking: boolean; slips: boolean; receipts: boolean }; footer: boolean; paper: SlipPaper }) {
   // Prélèvement : une ligne par exemplaire à aller chercher, rangée par boîte puis par place dans la boîte.
   const picks = useMemo(() => orders
     .flatMap((order) => order.lines.flatMap((line) => line.allocations.map((a) => ({ order, line, a }))))
@@ -123,7 +160,7 @@ function Document({ orders, seller, parts, footer }: { orders: OrderDetail[]; se
         // Ce qui part avec le colis se lit dans la langue de l'acheteur (#227) ; la liste de prélèvement reste celle du vendeur.
         const wanted = buyerLocale(order.country);
         const { locale, intl } = hasDictionary(wanted.locale) ? wanted : { locale: getLocale(), intl: intlLocale() };
-        return <Fragment key={order.id}>{inLocale(locale, intl, () => buyerSheets(order, seller, parts, locale, footer))}</Fragment>;
+        return <Fragment key={order.id}>{inLocale(locale, intl, () => buyerSheets(order, seller, parts, locale, footer && paper))}</Fragment>;
       })}
     </>
   );
@@ -133,7 +170,7 @@ function Document({ orders, seller, parts, footer }: { orders: OrderDetail[]; se
  * Bon de livraison et reçu d'une commande. Une fonction, pas un composant : ses textes sont tous calculés pendant
  * l'appel, dans la langue posée par `inLocale`.
  */
-function buyerSheets(order: OrderDetail, seller: Seller, parts: { slips: boolean; receipts: boolean }, lang: string, footer: boolean) {
+function buyerSheets(order: OrderDetail, seller: Seller, parts: { slips: boolean; receipts: boolean }, lang: string, footer: SlipPaper | false) {
   return (
     <div lang={lang} className="contents">
           {parts.slips && (
@@ -144,12 +181,7 @@ function buyerSheets(order: OrderDetail, seller: Seller, parts: { slips: boolean
                 {order.lines.map((line) => <li key={line.id}>{line.qty} × {cardLine(line)}</li>)}
               </ul>
               <p className="text-[11px]">{tn(order.cards, "{n} carte", "{n} cartes")}. {t("Merci pour votre commande.")}</p>
-              {footer && FOOTER && (
-                <div className="mt-1 flex items-center gap-2 border-t border-dotted border-neutral-500 pt-1.5" data-testid="slip-footer">
-                  <QrCode className="size-[14mm] shrink-0" />
-                  <p className="text-[9px] leading-snug">{t(FOOTER.text)}<br /><span className="font-mono">{FOOTER.label}</span></p>
-                </div>
-              )}
+              {footer && FOOTER && SlipFooter({ footer: FOOTER, paper: footer })}
             </Sheet>
           )}
           {parts.receipts && (
@@ -322,7 +354,7 @@ function Preparation() {
               style={{ width: spec.width }}
               data-testid="run-document"
             >
-              {orders.length > 0 ? <Document orders={orders} seller={seller} parts={parts} footer={run.slipFooter} /> : <p className="p-4 text-[12px]">{t("Rien de nouveau à imprimer.")}</p>}
+              {orders.length > 0 ? <Document orders={orders} seller={seller} parts={parts} footer={run.slipFooter} paper={paper} /> : <p className="p-4 text-[12px]">{t("Rien de nouveau à imprimer.")}</p>}
             </div>
           </div>
         </div>

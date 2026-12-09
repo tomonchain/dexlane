@@ -57,7 +57,8 @@ export interface Edition {
   errors?: Record<string, string>;
   /**
    * Encart au pied du bon de livraison (#306) : une phrase courte, traduite comme les autres textes de ce fichier, et un
-   * QR vers `url`, dont `label` est la forme écrite en clair. Le vendeur le retire dans Réglages › Boutique et documents.
+   * QR vers `url`, dont `label` est la forme écrite en clair ; en noir sur les papiers thermiques, avec le logo et l'orange
+   * de Dexlane sur A4. Le vendeur le retire dans Réglages › Boutique et documents.
    * Texte neutre : il présente l'outil, sans inviter à acheter hors du canal de la vente ni donner les coordonnées du
    * vendeur. Absent : aucun (le bon d'une installation reste tel quel).
    */
