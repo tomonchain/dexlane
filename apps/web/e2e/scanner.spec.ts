@@ -953,6 +953,10 @@ test("stock : une ligne par carte, prix accepté d'un clic ou saisi sur place, f
   await expect(legend).toContainText("Annonce la moins chère0,08 €");
   await expect(legend).not.toContainText("Tendance"); // des ventes existent : la tendance des annonces n'est pas tracée
   await expect(chart).toContainText(/\d relevés Cardmarket/);
+  // Les dates de l'axe ne se répètent pas, même quand les derniers relevés sont du même jour (#281).
+  const axisDates = await chart.getByTestId("price-history-date").allTextContents();
+  expect(axisDates.length).toBeGreaterThan(0);
+  expect(new Set(axisDates).size).toBe(axisDates.length);
   // Au clavier comme au survol : chaque relevé donne toutes les séries. Les flèches s'arrêtent aux extrémités.
   await chart.getByRole("img").focus();
   // Le nombre de relevés dépend des parcours précédents (un relevé des cotes du catalogue de test ajoute ceux de sa date

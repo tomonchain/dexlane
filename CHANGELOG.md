@@ -28,6 +28,7 @@ Retiré), avec le numéro de l'issue qu'il traite.
   les cartes du colis seulement : ni acheteur, ni adresse, ni prix, ni vendeur (#321).
 
 ### Corrigé
+- Évolution du prix : les dates de l'axe ne se chevauchent plus quand les derniers relevés sont proches (#281).
 - Cotes absentes : une carte à plusieurs variantes sans cote propre chez TCGdex (une normale et une reverse, par
   exemple) n'avait aucune cote, alors que celle de son produit Cardmarket était connue. Elle s'applique maintenant à la
   variante seule de sa famille (`trend` pour la normale ou la holo, `trend-holo` pour la reverse), jamais à deux
