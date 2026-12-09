@@ -74,6 +74,8 @@ export const SETTINGS: Record<string, string> = {
   "Imprimante": "プリンター",
   "Le papier des bons et des reçus ; modifiable aussi au moment d'imprimer.": "納品書と領収書の用紙です。印刷時にも変更できます。",
   "Papier": "用紙",
+  "Encart au pied des bons de livraison": "納品書下部の案内",
+  "Une ligne discrète et un QR qui présentent l'outil, sans lien vers ta boutique. Coupé : rien ne s'imprime.": "ツールを紹介する控えめな一行とQRコード。ショップへのリンクは含みません。オフ：何も印刷されません。",
   "Rouleau thermique 80 mm": "感熱ロール 80 mm",
   "Rouleau thermique 58 mm": "感熱ロール 58 mm",
   "Étiquette 100 × 150 mm": "ラベル 100 × 150 mm",

@@ -74,6 +74,8 @@ export const SETTINGS: Record<string, string> = {
   "Imprimante": "Printer",
   "Le papier des bons et des reçus ; modifiable aussi au moment d'imprimer.": "Paper for slips and receipts; can also be changed when printing.",
   "Papier": "Paper",
+  "Encart au pied des bons de livraison": "Footer on packing slips",
+  "Une ligne discrète et un QR qui présentent l'outil, sans lien vers ta boutique. Coupé : rien ne s'imprime.": "One discreet line and a QR code presenting the tool, with no link to your shop. Off: nothing is printed.",
   "Rouleau thermique 80 mm": "80 mm thermal roll",
   "Rouleau thermique 58 mm": "58 mm thermal roll",
   "Étiquette 100 × 150 mm": "100 × 150 mm label",

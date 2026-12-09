@@ -2017,6 +2017,17 @@ test("préparation des envois : liste de prélèvement, bon de livraison et reç
   await expect(slip).toContainText("7 impasse des Tilleuls");
   await expect(slip).toContainText("Lettre non suivie");
   await expect(slip).not.toContainText("€");
+  // Encart de l'édition au pied du bon (#306) : seulement si elle en a un, et le vendeur peut le retirer.
+  await expect(slip.getByTestId("slip-footer")).toHaveCount(EDITION.slipFooter ? 1 : 0);
+  if (EDITION.slipFooter) {
+    await expect(slip.getByTestId("slip-footer")).toContainText(EDITION.slipFooter.label);
+    await page.request.put("/api/app-settings", { data: { slipFooter: false } });
+    await page.reload();
+    await expect(slip).toContainText("Noa Lambert");
+    await expect(slip.getByTestId("slip-footer")).toHaveCount(0);
+    await page.request.put("/api/app-settings", { data: { slipFooter: true } });
+    await page.reload();
+  }
   // Reçu : lignes, frais de port, total et mention légale.
   const receipt = doc.getByTestId("sheet-receipt").filter({ hasText: order.externalId });
   await expect(receipt).toContainText("3,00 €");

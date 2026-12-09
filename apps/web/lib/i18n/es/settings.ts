@@ -74,6 +74,8 @@ export const SETTINGS: Record<string, string> = {
   "Imprimante": "Impresora",
   "Le papier des bons et des reçus ; modifiable aussi au moment d'imprimer.": "El papel de los albaranes y recibos; también se puede cambiar al imprimir.",
   "Papier": "Papel",
+  "Encart au pied des bons de livraison": "Recuadro al pie de los albaranes",
+  "Une ligne discrète et un QR qui présentent l'outil, sans lien vers ta boutique. Coupé : rien ne s'imprime.": "Una línea discreta y un código QR que presentan la herramienta, sin enlace a tu tienda. Desactivado: no se imprime nada.",
   "Rouleau thermique 80 mm": "Rollo térmico de 80 mm",
   "Rouleau thermique 58 mm": "Rollo térmico de 58 mm",
   "Étiquette 100 × 150 mm": "Etiqueta de 100 × 150 mm",

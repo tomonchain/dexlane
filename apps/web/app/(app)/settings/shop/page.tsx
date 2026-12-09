@@ -12,13 +12,15 @@ import { Beta, BetaBadge } from "@/components/beta";
 import { syncDevice } from "@/components/i18n-provider";
 import { useAccount } from "@/components/plan";
 import { Button } from "@/components/ui/button";
+import { SwitchRow } from "@/components/ui/switch";
+import { EDITION } from "@/config/edition";
 import { ApiError, api } from "@/lib/api";
 import { formatDay, formatNumber } from "@/lib/format";
 import { intlLocale, t } from "@/lib/i18n";
 import { receiptMentionHelp, reviewMessage } from "@/lib/sales";
 import type { AccountMarket, AppSettings, PriceSourceId } from "@/lib/types";
 
-type Form = Pick<AppSettings, "seller" | "slipPaper" | "reviewMessage">;
+type Form = Pick<AppSettings, "seller" | "slipPaper" | "reviewMessage" | "slipFooter">;
 const PAPERS: { value: AppSettings["slipPaper"]; label: string }[] = [
   { value: "ROLL_80", label: "Rouleau thermique 80 mm" },
   { value: "ROLL_58", label: "Rouleau thermique 58 mm" },
@@ -35,7 +37,7 @@ export default function ShopSettingsPage() {
   useEffect(() => {
     api.appSettings()
       .then((s) => {
-        const f = { seller: s.seller, slipPaper: s.slipPaper, reviewMessage: s.reviewMessage ?? "" };
+        const f = { seller: s.seller, slipPaper: s.slipPaper, reviewMessage: s.reviewMessage ?? "", slipFooter: s.slipFooter };
         setSaved(f);
         setForm(f);
       })
@@ -48,8 +50,8 @@ export default function ShopSettingsPage() {
     setSaving(true);
     setError(null);
     try {
-      const s = await api.saveAppSettings({ seller: form.seller, slipPaper: form.slipPaper, reviewMessage: form.reviewMessage });
-      const f = { seller: s.seller, slipPaper: s.slipPaper, reviewMessage: s.reviewMessage ?? "" };
+      const s = await api.saveAppSettings({ seller: form.seller, slipPaper: form.slipPaper, reviewMessage: form.reviewMessage, slipFooter: form.slipFooter });
+      const f = { seller: s.seller, slipPaper: s.slipPaper, reviewMessage: s.reviewMessage ?? "", slipFooter: s.slipFooter };
       setSaved(f);
       setForm(f);
       toast.success(t("Boutique enregistrée"));
@@ -99,6 +101,11 @@ export default function ShopSettingsPage() {
                   {PAPERS.map((p) => <option key={p.value} value={p.value}>{t(p.label)}</option>)}
                 </Select>
               </Field>
+              {EDITION.slipFooter && (
+                <SwitchRow label={t("Encart au pied des bons de livraison")}
+                  description={t("Une ligne discrète et un QR qui présentent l'outil, sans lien vers ta boutique. Coupé : rien ne s'imprime.")}
+                  checked={form.slipFooter} onCheckedChange={(slipFooter) => setForm({ ...form, slipFooter })} />
+              )}
             </CardContent>
           </Card>
           <Card>

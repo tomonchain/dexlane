@@ -220,9 +220,11 @@ export interface AppSettings {
   notifications: { sales: boolean; watched: boolean; publications: boolean; supplies: boolean; reviews: boolean };
   /** Message de demande d'avis, avec {acheteur} et {boutique} ; vide : le message par défaut. */
   reviewMessage: string;
+  /** Encart de l'édition au pied des bons de livraison (#306), s'il y en a un. */
+  slipFooter: boolean;
 }
 /** Préparation des envois : les commandes à préparer et ce qu'il faut pour imprimer leurs bons. */
-export interface ShippingRun { orders: OrderDetail[]; seller: Seller; slipPaper: SlipPaper }
+export interface ShippingRun { orders: OrderDetail[]; seller: Seller; slipPaper: SlipPaper; slipFooter: boolean }
 
 export type { ShippingCosts, SupplyUsage };
 /** Frais d'envoi, avec le coût des fournitures d'après le stock quand leurs prix d'achat sont renseignés (il prime). */
