@@ -22,6 +22,12 @@ Retiré), avec le numéro de l'issue qu'il traite.
 
 ## [Non publié]
 
+## [0.16.0] — 2026-12-09
+
+Les envois des ventes eBay se gèrent entièrement dans Dexlane : au dépôt confirmé, la commande est marquée expédiée sur
+eBay avec son numéro de suivi. Le bon de livraison peut porter un encart, les annonces eBay une mention discrète de
+Dexlane, et Réglages › Nouveautés montre le journal des versions. Les cotes des séries récentes sont corrigées.
+
 ### Ajouté
 - Ventes eBay : au dépôt confirmé dans Dexlane, la commande est marquée expédiée sur eBay avec le transporteur et le numéro
   de suivi (sans suivi pour une lettre simple) ; plus rien à refaire sur eBay. Un refus d'eBay s'affiche sur la vente et
@@ -504,7 +510,8 @@ sans facturation (Stripe à venir avec la 1.0).
 - Statistiques des ventes et des mises en vente, notifications push.
 - Serveur MCP pour les agents.
 
-[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.15.0...HEAD
+[Non publié]: https://github.com/tomonchain/dexlane/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/tomonchain/dexlane/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/tomonchain/dexlane/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/tomonchain/dexlane/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/tomonchain/dexlane/compare/v0.12.0...v0.13.0
