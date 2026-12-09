@@ -4,6 +4,7 @@ import { Check, Printer } from "lucide-react";
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { encode } from "uqr";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
@@ -17,6 +18,7 @@ import type { OrderDetail, Seller, ShippingRun, SlipPaper } from "@/lib/types";
 import { PreparationSkeleton } from "@/components/skeletons";
 import { useCachedState } from "@/lib/cache";
 import { conditionCode } from "@/lib/conditions";
+import { EDITION } from "@/config/edition";
 
 /** Papier : largeur du document à l'écran et à l'impression, et règle de page envoyée à l'imprimante. */
 const PAPERS: Record<SlipPaper, { label: string; width: string; page: string }> = {
@@ -32,6 +34,21 @@ const day = () => dateFormat({ dateStyle: "long", timeZone: timeZone() });
 const cardLine = (line: OrderDetail["lines"][number]) =>
   [line.card.name, `${line.card.setId.toUpperCase()} ${line.card.localNumber}`, variantLabel({ ...line.card, stamp: "", subtype: "" }), line.card.language.toUpperCase(), conditionCode(line.condition)]
     .filter(Boolean).join(" · ");
+
+/** Encart de l'édition au pied des bons de livraison (#306), et son QR, calculé une fois : l'adresse ne change pas. */
+const FOOTER = EDITION.slipFooter ?? null;
+const FOOTER_QR = FOOTER && encode(FOOTER.url, { ecc: "M", border: 0 });
+
+/** Le QR en SVG : un carré par module noir, net à toutes les tailles d'impression. */
+function QrCode({ className }: { className?: string }) {
+  if (!FOOTER_QR) return null;
+  const path = FOOTER_QR.data.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ""))).join("");
+  return (
+    <svg viewBox={`0 0 ${FOOTER_QR.size} ${FOOTER_QR.size}`} className={className} shapeRendering="crispEdges" aria-hidden>
+      <path d={path} fill="#000" />
+    </svg>
+  );
+}
 
 /** Une feuille du document : une page à l'impression (le rouleau est coupé après chacune). */
 function Sheet({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
@@ -72,7 +89,7 @@ function OrderHeader({ order }: { order: OrderDetail }) {
 }
 
 /** Le document imprimé : liste de prélèvement, puis un bon de livraison et un reçu par commande. */
-function Document({ orders, seller, parts }: { orders: OrderDetail[]; seller: Seller; parts: { picking: boolean; slips: boolean; receipts: boolean } }) {
+function Document({ orders, seller, parts, footer }: { orders: OrderDetail[]; seller: Seller; parts: { picking: boolean; slips: boolean; receipts: boolean }; footer: boolean }) {
   // Prélèvement : une ligne par exemplaire à aller chercher, rangée par boîte puis par place dans la boîte.
   const picks = useMemo(() => orders
     .flatMap((order) => order.lines.flatMap((line) => line.allocations.map((a) => ({ order, line, a }))))
@@ -106,7 +123,7 @@ function Document({ orders, seller, parts }: { orders: OrderDetail[]; seller: Se
         // Ce qui part avec le colis se lit dans la langue de l'acheteur (#227) ; la liste de prélèvement reste celle du vendeur.
         const wanted = buyerLocale(order.country);
         const { locale, intl } = hasDictionary(wanted.locale) ? wanted : { locale: getLocale(), intl: intlLocale() };
-        return <Fragment key={order.id}>{inLocale(locale, intl, () => buyerSheets(order, seller, parts, locale))}</Fragment>;
+        return <Fragment key={order.id}>{inLocale(locale, intl, () => buyerSheets(order, seller, parts, locale, footer))}</Fragment>;
       })}
     </>
   );
@@ -116,7 +133,7 @@ function Document({ orders, seller, parts }: { orders: OrderDetail[]; seller: Se
  * Bon de livraison et reçu d'une commande. Une fonction, pas un composant : ses textes sont tous calculés pendant
  * l'appel, dans la langue posée par `inLocale`.
  */
-function buyerSheets(order: OrderDetail, seller: Seller, parts: { slips: boolean; receipts: boolean }, lang: string) {
+function buyerSheets(order: OrderDetail, seller: Seller, parts: { slips: boolean; receipts: boolean }, lang: string, footer: boolean) {
   return (
     <div lang={lang} className="contents">
           {parts.slips && (
@@ -127,6 +144,12 @@ function buyerSheets(order: OrderDetail, seller: Seller, parts: { slips: boolean
                 {order.lines.map((line) => <li key={line.id}>{line.qty} × {cardLine(line)}</li>)}
               </ul>
               <p className="text-[11px]">{tn(order.cards, "{n} carte", "{n} cartes")}. {t("Merci pour votre commande.")}</p>
+              {footer && FOOTER && (
+                <div className="mt-1 flex items-center gap-2 border-t border-dotted border-neutral-500 pt-1.5" data-testid="slip-footer">
+                  <QrCode className="size-[14mm] shrink-0" />
+                  <p className="text-[9px] leading-snug">{t(FOOTER.text)}<br /><span className="font-mono">{FOOTER.label}</span></p>
+                </div>
+              )}
             </Sheet>
           )}
           {parts.receipts && (
@@ -299,7 +322,7 @@ function Preparation() {
               style={{ width: spec.width }}
               data-testid="run-document"
             >
-              {orders.length > 0 ? <Document orders={orders} seller={seller} parts={parts} /> : <p className="p-4 text-[12px]">{t("Rien de nouveau à imprimer.")}</p>}
+              {orders.length > 0 ? <Document orders={orders} seller={seller} parts={parts} footer={run.slipFooter} /> : <p className="p-4 text-[12px]">{t("Rien de nouveau à imprimer.")}</p>}
             </div>
           </div>
         </div>

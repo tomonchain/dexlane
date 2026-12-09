@@ -23,6 +23,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Bon de livraison : une édition peut y imprimer un court encart en pied de page, avec un QR (`config/edition.ts`,
+  `slipFooter`) ; le vendeur le retire dans Réglages › Boutique et documents. Une installation n'en a pas : son bon
+  reste inchangé (#306).
 - Réglages › Nouveautés : le numéro de version en bas de Réglages ouvre le journal des versions dans l'application, et
   l'administrateur voit si l'instance tourne la dernière version publiée ou si une plus récente existe
   (`DEXLANE_UPDATE_CHECK=off` coupe la vérification, faite par le serveur auprès de GitHub au plus une fois par heure).

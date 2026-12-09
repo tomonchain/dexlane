@@ -1490,8 +1490,8 @@ export function createApp(deps: AppDeps) {
    * bons de livraison et reçus (coordonnées du vendeur, papier de l'imprimante).
    */
   app.get("/api/orders/preparation", async (c) => {
-    const { seller, slipPaper } = await getAppSettings(sql);
-    return c.json({ orders: await listPreparation(sql), seller, slipPaper });
+    const { seller, slipPaper, slipFooter } = await getAppSettings(sql);
+    return c.json({ orders: await listPreparation(sql), seller, slipPaper, slipFooter });
   });
 
   /** Frais d'envoi : affranchissement habituel par mode, sleeve, top-loader et enveloppe. */

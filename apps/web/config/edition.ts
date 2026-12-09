@@ -55,6 +55,13 @@ export interface Edition {
    * Absent : aucun (une installation n'émet que les codes du cœur, dans `lib/errors.ts`).
    */
   errors?: Record<string, string>;
+  /**
+   * Encart au pied du bon de livraison (#306) : une phrase courte, traduite comme les autres textes de ce fichier, et un
+   * QR vers `url`, dont `label` est la forme écrite en clair. Le vendeur le retire dans Réglages › Boutique et documents.
+   * Texte neutre : il présente l'outil, sans inviter à acheter hors du canal de la vente ni donner les coordonnées du
+   * vendeur. Absent : aucun (le bon d'une installation reste tel quel).
+   */
+  slipFooter?: { text: string; url: string; label: string };
 }
 
 export const EDITION: Edition = {

@@ -28,12 +28,15 @@ export interface AppSettings {
   reviewMessage: string;
   /** Scanner de bonnes affaires eBay (#128, en test) : écart minimal sous le seuil de l'état, sauf réglage de la carte. */
   ebayDeals: { discountPercent: number };
+  /** Encart de l'édition au pied des bons de livraison (#306), s'il y en a un ; le vendeur peut le retirer. */
+  slipFooter: boolean;
 }
 
 const DEFAULTS: AppSettings = {
   onboardingDone: false, intakeMode: null, slipPaper: "ROLL_80", seller: { name: "", address: "", legal: "" }, notifications: DEFAULT_NOTIFICATION_PREFERENCES,
   reviewMessage: "",
   ebayDeals: { discountPercent: 20 },
+  slipFooter: true,
 };
 
 export async function getAppSettings(sql: Db): Promise<AppSettings> {

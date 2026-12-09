@@ -334,6 +334,7 @@ export const appSettingsBody = z.strictObject({
   seller: z.strictObject({ name: z.string().trim().max(80), address: z.string().trim().max(300), legal: z.string().trim().max(300) }).optional(),
   notifications: z.strictObject({ sales: z.boolean(), watched: z.boolean(), publications: z.boolean(), supplies: z.boolean().default(true), reviews: z.boolean().default(true) }).optional(),
   reviewMessage: z.string().trim().max(1000).optional(),
+  slipFooter: z.boolean().optional(),
 });
 export const pushSubscriptionBody = z.strictObject({
   endpoint: z.url().max(1000),

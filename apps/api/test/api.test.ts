@@ -1322,7 +1322,7 @@ describe("purchases", () => {
 
 describe("application settings", () => {
   it("remembers the onboarding progress and the way cards come in", async () => {
-    const blank = { slipPaper: "ROLL_80", seller: { name: "", address: "", legal: "" }, notifications: { sales: true, watched: true, publications: true, supplies: true, reviews: true }, reviewMessage: "", ebayDeals: { discountPercent: 20 } };
+    const blank = { slipPaper: "ROLL_80", seller: { name: "", address: "", legal: "" }, notifications: { sales: true, watched: true, publications: true, supplies: true, reviews: true }, reviewMessage: "", ebayDeals: { discountPercent: 20 }, slipFooter: true };
     expect((await call("GET", "/api/app-settings")).json).toEqual({ onboardingDone: false, intakeMode: null, ...blank });
     expect((await call("PUT", "/api/app-settings", { body: { intakeMode: "CAMERA" } })).json).toEqual({ onboardingDone: false, intakeMode: "CAMERA", ...blank });
     expect((await call("PUT", "/api/app-settings", { body: { onboardingDone: true } })).json).toEqual({ onboardingDone: true, intakeMode: "CAMERA", ...blank });
@@ -1331,6 +1331,9 @@ describe("application settings", () => {
     const seller = { name: "Cartes du Rhône", address: "3 quai Victor Augagneur\n69003 Lyon", legal: "SIRET 000 000 000 00000" };
     expect((await call("PUT", "/api/app-settings", { body: { slipPaper: "LABEL_100X150", seller } })).json).toMatchObject({ intakeMode: "CAMERA", slipPaper: "LABEL_100X150", seller });
     expect((await call("PUT", "/api/app-settings", { body: { slipPaper: "A5" } })).status).toBe(400);
+    // Encart de l'édition au pied des bons (#306) : le vendeur le retire, la préparation des envois le suit.
+    expect((await call("PUT", "/api/app-settings", { body: { slipFooter: false } })).json).toMatchObject({ slipFooter: false, seller });
+    expect((await call("GET", "/api/orders/preparation")).json).toMatchObject({ slipFooter: false });
   });
 });
 
@@ -1742,7 +1745,7 @@ describe("direct sales", () => {
 
     // Préparation du jour : la commande, son prélèvement, puis la marque d'impression.
     const run = (await call("GET", "/api/orders/preparation")).json;
-    expect(run).toMatchObject({ slipPaper: "ROLL_80", seller: { name: "" }, orders: [{ id, slipPrintedAt: null, addressLines: [], lines: [{ allocations: [{ locationCode: "BOX-01/ROW-03" }] }] }] });
+    expect(run).toMatchObject({ slipPaper: "ROLL_80", slipFooter: true, seller: { name: "" }, orders: [{ id, slipPrintedAt: null, addressLines: [], lines: [{ allocations: [{ locationCode: "BOX-01/ROW-03" }] }] }] });
     expect((await call("POST", "/api/orders/preparation/printed", { body: { orderIds: [id] }, key: null })).json).toEqual({ marked: 1 });
     expect((await call("GET", "/api/orders/preparation")).json.orders[0].slipPrintedAt).toEqual(expect.any(String));
     expect((await call("POST", "/api/orders/preparation/printed", { body: { orderIds: [] }, key: null })).status).toBe(400);
