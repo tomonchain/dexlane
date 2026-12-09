@@ -181,26 +181,38 @@ function disambiguateNaturalKeys(variants: MappedVariant[]): MappedVariant[] {
  * - Variante « reverse » : Cardmarket publie le reverse dans les champs suffixés `-holo` du même produit.
  * - Deux variantes de même famille (reverse ou non) partageant un produit Cardmarket ont des prix
  *   indiscernables : cotations marquées `variantAmbiguous`.
+ * - Sans cote propre, une variante prend celle du produit Cardmarket de la carte, si elle est seule de sa famille
+ *   (la normale ou la holo lisent `trend`, la reverse `trend-holo`) et n'a pas d'autre produit Cardmarket. Deux
+ *   variantes de la même famille (holo et normale, illimitée et 1re édition) ne se distinguent pas : pas de cote
+ *   plutôt qu'une fausse (#316). Il en va de même pour le prix TCGplayer de la carte, rangé par impression.
  */
 function attachPrices(variants: MappedVariant[], src: TcgdexCard): void {
   const familyOf = (v: MappedVariant) => (v.finish === "reverse" ? "reverse" : "main");
   const sharing = new Map<string, number>();
+  const families = new Map<string, number>();
   for (const v of variants) {
+    families.set(familyOf(v), (families.get(familyOf(v)) ?? 0) + 1);
     if (v.cardmarketProductId == null) continue;
     const k = `${v.cardmarketProductId}|${familyOf(v)}`;
     sharing.set(k, (sharing.get(k) ?? 0) + 1);
   }
 
   const detailed = src.variants_detailed ?? [];
+  const cardGuide = src.pricing?.cardmarket ?? null;
+  const cardProduct = numberOrNull(cardGuide?.idProduct);
   variants.forEach((v, i) => {
     let guide = detailed[i]?.pricing?.cardmarket ?? null;
     let ambiguous = v.cardmarketProductId != null && (sharing.get(`${v.cardmarketProductId}|${familyOf(v)}`) ?? 0) > 1;
-    if (!guide && variants.length === 1 && src.pricing?.cardmarket) {
-      guide = src.pricing.cardmarket; // cotation niveau carte, utilisable seulement s'il n'y a qu'une variante
-      ambiguous ||= v.incomplete;
+    const aloneInFamily = families.get(familyOf(v)) === 1;
+    if (!guide && cardGuide && (variants.length === 1 || aloneInFamily)
+        && (v.cardmarketProductId == null || cardProduct == null || v.cardmarketProductId === cardProduct)) {
+      guide = cardGuide; // cotation niveau carte
+      // Une seule variante : comme avant, ambiguë si elle est provisoire. Plusieurs : la 1re édition ou une impression
+      // tamponnée peuvent valoir autre chose que le produit en général.
+      ambiguous ||= v.incomplete || (variants.length > 1 && (v.edition === "1st" || v.stamp !== ""));
     }
     if (guide) v.prices = cardmarketPrices(guide, familyOf(v) === "reverse" ? "-holo" : "", ambiguous || v.incomplete);
-    const tcgplayer = detailed[i]?.pricing?.tcgplayer ?? (variants.length === 1 ? src.pricing?.tcgplayer : null);
+    const tcgplayer = detailed[i]?.pricing?.tcgplayer ?? (variants.length === 1 || aloneInFamily ? src.pricing?.tcgplayer : null);
     const market = tcgplayer ? tcgplayerMarket(tcgplayer, v) : null;
     if (market) v.prices.push(market);
   });

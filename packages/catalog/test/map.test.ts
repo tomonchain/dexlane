@@ -69,7 +69,34 @@ describe("mapTcgdexCard", () => {
     delete src.variants_detailed;
     const { variants } = mapTcgdexCard(src, "fr");
     expect(variants.map((v) => v.finish)).toEqual(["normal", "reverse"]);
-    expect(variants.every((v) => v.incomplete && v.prices.length === 0)).toBe(true);
+    expect(variants.every((v) => v.incomplete)).toBe(true);
+    // La cote du produit de la carte, rangée par famille, mais marquée ambiguë : les variantes ne sont que déduites (#316).
+    const trend = (v: (typeof variants)[number]) => v.prices.find((p) => p.quoteType === "LISTED_TREND");
+    expect(trend(variants[0]!)).toMatchObject({ amountCents: 9, variantAmbiguous: true });
+    expect(trend(variants[1]!)).toMatchObject({ amountCents: 28, variantAmbiguous: true });
+  });
+
+  it("gives variants without their own quotes the card's Cardmarket product, by family, never to two of a kind (#316)", () => {
+    const updated = new Date().toISOString();
+    const guide = { updated, unit: "EUR", idProduct: 702298, trend: 0.05, "trend-holo": 0.13 };
+    const src = {
+      ...card("swsh3-136"),
+      // Comme Pomdepik sv01-001 : des variantes documentées, sans cote propre ; la cote est celle de la carte.
+      variants_detailed: [{ type: "Normal", variantId: "endfynwn4n10gzq" }, { type: "Reverse", variantId: "cm4kqul3x1bwlz1f" }],
+      pricing: { cardmarket: guide },
+    };
+    const trend = (variants: ReturnType<typeof mapTcgdexCard>["variants"]) =>
+      variants.map((v) => [v.finish, v.prices.find((p) => p.quoteType === "LISTED_TREND")?.amountCents, v.prices[0]?.variantAmbiguous]);
+    expect(trend(mapTcgdexCard(src, "fr").variants)).toEqual([["normal", 5, false], ["reverse", 13, false]]);
+
+    // Holo, normale et reverse (Pharamp dp3-1) : la reverse est seule de sa famille ; la holo et la normale ne se
+    // distinguent pas dans le produit, elles restent sans cote.
+    const three = { ...src, variants_detailed: [{ type: "Holo", variantId: "a" }, { type: "Reverse", variantId: "b" }, { type: "Normal", variantId: "c" }] };
+    expect(trend(mapTcgdexCard(three, "fr").variants)).toEqual([["holo", undefined, undefined], ["reverse", 13, false], ["normal", undefined, undefined]]);
+
+    // Une variante qui a son propre produit Cardmarket ne prend pas celui de la carte.
+    const own = { ...src, variants_detailed: [{ type: "Normal", variantId: "a", thirdParty: { cardmarket: 1 } }, { type: "Reverse", variantId: "b" }] };
+    expect(trend(mapTcgdexCard(own, "fr").variants)).toEqual([["normal", undefined, undefined], ["reverse", 13, false]]);
   });
 
   it("creates a single 'unknown' variant when the source says nothing", () => {

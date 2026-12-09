@@ -300,7 +300,7 @@ export async function getSetDetail(sql: Db, language: string, setId: string): Pr
 /**
  * Rafraîchit les cotations des cartes suivies de près : celles en stock et celles de la liste d'achats d'abord, puis les
  * « grosses » cartes des séries importées (cote d'au moins `bigFromCents`), les cartes des séries sorties depuis moins de
- * `recentDays` jours et celles qui n'ont encore que des variantes provisoires, les plus anciennement relevées d'abord.
+ * `recentDays` jours, celles qui n'ont encore que des variantes provisoires et celles qui n'ont aucune cote (#316), les plus anciennement relevées d'abord.
  * À la sortie d'une série, TCGdex n'a souvent ni ses variantes détaillées ni le bon produit Cardmarket : sans relecture,
  * une carte cotée quelques centimes par erreur le restait, faute d'atteindre le seuil des grosses cartes (#304).
  * Bien plus léger qu'une resynchronisation de séries entières : c'est ce que lance la tâche quotidienne. S'arrête de
@@ -324,14 +324,17 @@ export async function refreshTrackedPrices(
        and ps.amount_cents >= ${big} and ps.observed_at >= now() - interval '60 days')`;
   const recentDays = opts.recentDays ?? 120;
   // Une série récente : ses cotes bougent vite et TCGdex la complète encore. Une carte aux seules variantes provisoires
-  // (sans identifiant TCGdex) attend que TCGdex la documente : relue au plus une fois par semaine, pour ne pas prendre tout le relevé.
+  // (sans identifiant TCGdex) attend que TCGdex la documente, une carte sans cote qu'il en ait une : relues au plus une
+  // fois par semaine, pour ne pas prendre tout le relevé.
   const recent = sql`exists (select 1 from catalog_sets st where st.id = c.set_id and st.language = c.language
                                and st.release_date >= current_date - ${recentDays}::int)`;
   const settling = sql`(
     ${recent}
     or (c.synced_at < now() - interval '7 days'
-        and not exists (select 1 from card_variants v where v.catalog_card_id = c.id
-                         and not (v.incomplete and v.tcgdex_variant_id is null))))`;
+        and (not exists (select 1 from card_variants v where v.catalog_card_id = c.id
+                          and not (v.incomplete and v.tcgdex_variant_id is null))
+             or not exists (select 1 from card_variants v join price_snapshots ps on ps.variant_id = v.id
+                             where v.catalog_card_id = c.id))))`;
   const tracked = await sql<{ language: string; tcgdexId: string; total: number }[]>`
     select c.language, c.external_ids->>'tcgdex' as tcgdex_id, count(*) over ()::int as total
       from catalog_cards c
