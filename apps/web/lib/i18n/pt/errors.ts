@@ -94,6 +94,7 @@ export const ERRORS: Record<string, string> = {
   "Cette ligne de vente n'existe pas.": "Esta linha de venda não existe.",
   "Cette vente n'existe pas.": "Esta venda não existe.",
   "Seul le propriétaire du compte peut faire ça.": "Somente o proprietário da conta pode fazer isso.",
+  "Ce lien de colis n'existe pas.": "Este link de encomenda não existe.",
   "Cette photo n'existe plus.": "Esta foto não existe mais.",
   "La photo n'a pas pu être enregistrée ou relue. Réessaie.": "Não foi possível salvar ou reler a foto. Tente novamente.",
   "Le stockage des photos n'est pas configuré sur cette installation.": "O armazenamento de fotos não está configurado nesta instalação.",

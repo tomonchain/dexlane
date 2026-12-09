@@ -58,7 +58,9 @@ export interface Edition {
   /**
    * Encart au pied du bon de livraison (#306) : une phrase courte, traduite comme les autres textes de ce fichier, et un
    * QR vers `url`, dont `label` est la forme écrite en clair ; en noir sur les papiers thermiques, avec le logo et l'orange
-   * de Dexlane sur A4. Le vendeur le retire dans Réglages › Boutique et documents.
+   * de Dexlane sur A4. Le vendeur le retire dans Réglages › Boutique et documents. `{colis}` dans `url` est remplacé par
+   * le jeton aléatoire de la commande (#321), que la route publique `/api/public/parcels/{jeton}` lit : les cartes du
+   * colis, sans rien de l'acheteur ni du vendeur.
    * Texte neutre : il présente l'outil, sans inviter à acheter hors du canal de la vente ni donner les coordonnées du
    * vendeur. Absent : aucun (le bon d'une installation reste tel quel).
    */
