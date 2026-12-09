@@ -23,7 +23,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
-- Bon de livraison : une édition peut y imprimer un court encart en pied de page, avec un QR (`config/edition.ts`,
+- Bon de livraison : une édition peut y imprimer un court encart en pied de page, avec un QR, en noir sur papier
+  thermique et avec le logo et l'orange de Dexlane sur A4 (`config/edition.ts`,
   `slipFooter`) ; le vendeur le retire dans Réglages › Boutique et documents. Une installation n'en a pas : son bon
   reste inchangé (#306).
 - Réglages › Nouveautés : le numéro de version en bas de Réglages ouvre le journal des versions dans l'application, et
