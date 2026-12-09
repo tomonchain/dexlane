@@ -121,6 +121,30 @@ describe("syncSet", () => {
     expect(rows).toEqual([{ id: before!.id, incomplete: false, tcgdexVariantId: "real-id-123" }]);
   });
 
+  it("fills missing visuals from the English set (#319)", async () => {
+    const fr = card("swsh3-136");
+    delete (fr as { image?: string }).image;
+    const base = fakeClient([fr]);
+    const client = fakeClient([fr], {
+      getSet: async (lang, id) => {
+        const set = await base.getSet(lang, id);
+        delete set.logo;
+        return lang === "en"
+          ? { ...set, logo: "https://assets.tcgdex.net/en/swsh/swsh3/logo", cards: set.cards.map((c) => ({ ...c, image: `https://assets.tcgdex.net/en/swsh/swsh3/${c.localId}` })) }
+          : set;
+      },
+    });
+    await syncSet(sql, client, "fr", "swsh3");
+    const [row] = await sql<{ imageUrl: string; logoUrl: string }[]>`
+      select c.image_url, s.logo_url from catalog_cards c join catalog_sets s on s.id = c.set_id and s.language = c.language`;
+    expect(row).toEqual({ imageUrl: "https://assets.tcgdex.net/en/swsh/swsh3/136", logoUrl: "https://assets.tcgdex.net/en/swsh/swsh3/logo" });
+
+    // Une image française arrivée depuis remplace la version anglaise à la reprise suivante.
+    await syncSet(sql, fakeClient([card("swsh3-136")]), "fr", "swsh3");
+    const [after] = await sql<{ imageUrl: string }[]>`select image_url from catalog_cards`;
+    expect(after!.imageUrl).toBe(card("swsh3-136").image);
+  });
+
   it("isolates per-card failures", async () => {
     const client = fakeClient([card("swsh3-136")], {
       getSet: async () => ({

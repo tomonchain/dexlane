@@ -28,6 +28,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
   variante seule de sa famille (`trend` pour la normale ou la holo, `trend-holo` pour la reverse), jamais à deux
   variantes qu'elle ne distingue pas. Le relevé quotidien relit chaque semaine les cartes sans cote, et les séries
   cotées à moins de 90 % sont réimportées une fois (#316).
+- Visuels manquants : une série ou une carte sans logo ni image dans la langue du catalogue prend celui de sa version
+  anglaise quand TCGdex l'a (environ 1 400 cartes françaises, dont le Set de base et les promos). Les séries concernées
+  sont réimportées une fois (#319).
 
 ## [0.16.0] — 2026-12-09
 
