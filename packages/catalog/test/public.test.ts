@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "@dexlane/db/testing";
-import { cardSlug, getPublicCard, getPublicSet, listPublicCardsForSitemap, listPublicSets, setSlug, slugPrefixes, slugify, syncSet, type PublicMarket, type TcgdexCard } from "../src";
+import { cardSlug, getPublicCard, getPublicPokemon, getPublicSet, listPublicCardsForSitemap, listPublicPokedex, listPublicSets, setSlug, slugPrefixes, slugify, syncSet, type PublicMarket, type TcgdexCard } from "../src";
 import { card, fakeClient } from "./fixtures";
 
 const sql = useTestDb("catalog");
@@ -143,6 +143,28 @@ describe("public catalog", () => {
     expect((await getPublicSet(sql, "fr", "swsh3"))!.cards[0]).toMatchObject({ fromCents: 9 });
   });
 
+  it("lists every card of a Pokémon by its Pokédex number, a card with two Pokémon under both (#328)", async () => {
+    // Un Dracaufeu plus récent, sous un autre nom, et une carte à deux Pokémon (Dracaufeu et Reshiram), sans image.
+    const charizardEx = { ...card("base1-4"), id: "sv03.5-6", localId: "6", name: "Dracaufeu ex", image: "https://assets.tcgdex.net/fr/sv/sv03.5/6", set: { id: "sv03.5", name: "151" } };
+    const tagTeam = { ...card("base1-4"), id: "sm10-20", localId: "20", name: "Reshiram et Dracaufeu GX", dexId: [643, 6], image: undefined, set: { id: "sm10", name: "Duo de Choc" } };
+    await syncSet(sql, fakeClient([charizardEx as never]), "fr", "sv03.5");
+    await syncSet(sql, fakeClient([tagTeam as never]), "fr", "sm10");
+    await sql`update catalog_sets set release_date = case id when 'sv03.5' then '2023-06-30'::date when 'sm10' then '2019-05-03'::date else '1999-01-09'::date end`;
+
+    const charizard = await getPublicPokemon(sql, "fr", 6);
+    expect(charizard!.cards.map((c) => [c.setId, c.name])).toEqual([["sv03.5", "Dracaufeu ex"], ["sm10", "Reshiram et Dracaufeu GX"], ["base1", "Dracaufeu"]]);
+    expect(charizard!.cards[2]).toMatchObject({ localNumber: "4", setName: "Set de Base", rarity: expect.any(String) });
+    expect((await getPublicPokemon(sql, "fr", 643))!.cards.map((c) => c.setId)).toEqual(["sm10"]);
+    expect(await getPublicPokemon(sql, "fr", 151)).toBeNull();
+    expect(await getPublicPokemon(sql, "en", 6)).toBeNull();
+
+    const pokedex = await listPublicPokedex(sql, "fr");
+    expect(pokedex.map((p) => [p.dexId, p.cards])).toEqual([[6, 3], [162, 1], [643, 1]]);
+    // L'image de la carte la plus récente qui en a une.
+    expect(pokedex[0]!.imageUrl).toBe("https://assets.tcgdex.net/fr/sv/sv03.5/6");
+    expect(pokedex.find((p) => p.dexId === 162)).toMatchObject({ pricedCards: 1 });
+  });
+
   it("leaves out the digital cards of Pokémon TCG Pocket (#304)", async () => {
     const pocket = { ...card("swsh3-136"), id: "a1-1", localId: "1", name: "Bulbizarre", set: { id: "A1", name: "Puissance Génétique" } };
     await syncSet(sql, fakeClient([pocket as never]), "fr", "A1");
@@ -150,5 +172,7 @@ describe("public catalog", () => {
     expect((await listPublicSets(sql, "fr")).map((s) => s.id)).not.toContain("A1");
     expect(await getPublicSet(sql, "fr", "a1-puissance-genetique")).toBeNull();
     expect((await listPublicCardsForSitemap(sql, "fr")).map((e) => e.setId)).not.toContain("A1");
+    expect((await getPublicPokemon(sql, "fr", 1))).toBeNull();
+    expect((await listPublicPokedex(sql, "fr")).map((p) => p.dexId)).not.toContain(1);
   });
 });

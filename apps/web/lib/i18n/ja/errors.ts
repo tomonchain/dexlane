@@ -18,6 +18,7 @@ export const ERRORS: Record<string, string> = {
   "Le propriétaire ne peut pas se retirer de son compte.": "所有者は自分のアカウントから退出できません。",
   "Cette carte n'existe pas dans le catalogue.": "このカードはカタログにありません。",
   "Cette carte n'existe pas dans cette langue.": "このカードはこの言語には存在しません。",
+  "Aucune carte de ce Pokémon dans cette langue.": "この言語ではこのポケモンのカードはありません。",
   "Ce canal de vente est désactivé.": "この販売チャネルは無効になっています。",
   "Ce canal de vente n'est pas configuré sur cette installation.": "この販売チャネルは、この環境では設定されていません。",
   "Ce canal de vente n'est pas encore prêt.": "この販売チャネルはまだ準備できていません。",

@@ -44,6 +44,7 @@ const TEXTS: Record<string, (d: Details) => string> = {
   CARDTRADER_TOKEN_REFUSED: () => t("CardTrader refuse ce jeton : copie-le de nouveau depuis ton compte CardTrader."),
   CARDTRADER_UNAVAILABLE: () => t("CardTrader ne répond pas pour l'instant. Réessaie dans quelques minutes."),
   CATALOG_CARD_NOT_FOUND: () => t("Cette carte n'existe pas dans cette langue."),
+  CATALOG_POKEMON_NOT_FOUND: () => t("Aucune carte de ce Pokémon dans cette langue."),
   CATALOG_SET_NOT_FOUND: () => t("Cette série n'existe pas dans cette langue."),
   CATALOG_SOURCE_UNAVAILABLE: () => t("La source du catalogue (TCGdex) ne répond pas. Réessaie dans un moment."),
   CHANNEL_DISABLED: () => t("Ce canal de vente est désactivé."),

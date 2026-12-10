@@ -28,6 +28,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
   les cartes du colis seulement : ni acheteur, ni adresse, ni prix, ni vendeur (#321).
 - Plan du catalogue public : la route `/api/public/catalog/sitemap` donne aussi l'image de chaque carte, pour un plan
   du site avec images (#326).
+- Catalogue public : les cartes de chaque Pokémon, par numéro du Pokédex national (`/api/public/catalog/pokedex` et
+  `/api/public/catalog/pokedex/{numéro}`) ; une carte à deux Pokémon compte pour les deux (#328).
 
 ### Corrigé
 - Évolution du prix : les dates de l'axe ne se chevauchent plus quand les derniers relevés sont proches (#281).

@@ -18,6 +18,7 @@ export const ERRORS: Record<string, string> = {
   "Le propriétaire ne peut pas se retirer de son compte.": "El propietario no puede salir de su propia cuenta.",
   "Cette carte n'existe pas dans le catalogue.": "Esta carta no existe en el catálogo.",
   "Cette carte n'existe pas dans cette langue.": "Esta carta no existe en este idioma.",
+  "Aucune carte de ce Pokémon dans cette langue.": "No hay ninguna carta de este Pokémon en este idioma.",
   "Ce canal de vente est désactivé.": "Este canal de venta está desactivado.",
   "Ce canal de vente n'est pas configuré sur cette installation.": "Este canal de venta no está configurado en esta instalación.",
   "Ce canal de vente n'est pas encore prêt.": "Este canal de venta aún no está listo.",

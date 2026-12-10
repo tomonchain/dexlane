@@ -320,6 +320,47 @@ export async function getPublicCard(sql: Db, language: string, setSegment: strin
   };
 }
 
+/** Un Pokémon du catalogue public, par son numéro de Pokédex national (#328). */
+export interface PublicPokedexEntry {
+  dexId: number;
+  /** Ses cartes, toutes séries physiques confondues ; une carte à deux Pokémon compte pour les deux. */
+  cards: number;
+  /** Celles qui ont une cote. */
+  pricedCards: number;
+  /** Image de sa carte la plus récente qui en a une. */
+  imageUrl: string | null;
+}
+
+/** Une carte de la page d'un Pokémon : un lien vers sa fiche, avec sa rareté. */
+export type PublicPokemonCard = PublicCardLink & { rarity: string | null };
+
+/** Les Pokémon qui ont au moins une carte dans le catalogue, par numéro de Pokédex croissant (#328). */
+export function listPublicPokedex(sql: Db, language: string, market: PublicMarket = DEFAULT_PUBLIC_MARKET): Promise<PublicPokedexEntry[]> {
+  return sql<PublicPokedexEntry[]>`
+    select d.dex_id, count(*)::int as cards,
+           count(*) filter (where exists (
+             select 1 from card_variants v join price_snapshots ps on ps.variant_id = v.id
+              where v.catalog_card_id = c.id and ${shownVariant(sql)} and (${anyQuote(sql, market)})))::int as priced_cards,
+           (array_agg(c.image_url order by s.release_date desc nulls last, c.set_id desc, c.local_number) filter (where c.image_url is not null))[1] as image_url
+      from catalog_cards c
+      join catalog_sets s on s.id = c.set_id and s.language = c.language
+     cross join lateral unnest(c.dex_ids) as d(dex_id)
+     where c.language = ${language} and ${physicalSet(sql)}
+     group by d.dex_id
+     order by d.dex_id`;
+}
+
+/** Toutes les cartes d'un Pokémon, par son numéro de Pokédex, les plus récentes d'abord ; null s'il n'en a aucune (#328). */
+export async function getPublicPokemon(sql: Db, language: string, dexId: number, market: PublicMarket = DEFAULT_PUBLIC_MARKET): Promise<{ dexId: number; cards: PublicPokemonCard[] } | null> {
+  const cards = await sql<PublicPokemonCard[]>`
+    select ${linkColumns(sql, market)}, c.rarity
+      from catalog_cards c
+      join catalog_sets s on s.id = c.set_id and s.language = c.language
+     where c.language = ${language} and ${physicalSet(sql)} and c.dex_ids @> array[${dexId}]::int[]
+     order by s.release_date desc nulls last, c.set_id, ${numberOrder(sql)}`;
+  return cards.length ? { dexId, cards } : null;
+}
+
 /**
  * Pages de cartes à proposer aux moteurs : celles qui ont une cote (les autres n'apportent rien de plus que la série), avec
  * l'image de la carte pour un plan du site avec images (#326).

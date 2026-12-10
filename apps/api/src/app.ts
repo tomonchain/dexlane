@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import {
-  createTcgdexClient, findCandidates, getSetDetail, getPublicCard, getPublicSet, listPublicCardsForSitemap, listPublicSets, DEFAULT_PUBLIC_MARKET, type PublicMarket, setSetCode, catalogImportStatus, importNextSets, listSets, syncSet, syncSetList, type TcgdexClient, refreshTrackedPrices, searchCatalog,
+  createTcgdexClient, findCandidates, getSetDetail, getPublicCard, getPublicPokemon, getPublicSet, listPublicCardsForSitemap, listPublicPokedex, listPublicSets, DEFAULT_PUBLIC_MARKET, type PublicMarket, setSetCode, catalogImportStatus, importNextSets, listSets, syncSet, syncSetList, type TcgdexClient, refreshTrackedPrices, searchCatalog,
 } from "@dexlane/catalog";
 import { OWNER_ACCOUNT_ID, accountMarket, withAccount, withTx, type Db } from "@dexlane/db";
 import {
@@ -1331,6 +1331,19 @@ export function createApp(deps: AppDeps) {
     const card = await getPublicCard(sql, language, parse(s.publicSegment, c.req.param("set")), parse(s.publicSegment, c.req.param("card")), market);
     if (!card) throw new HttpError(404, "CATALOG_CARD_NOT_FOUND", "this card is not known for this language");
     return c.json({ ...card, market });
+  });
+  // Les cartes de chaque Pokémon, par numéro de Pokédex national (#328).
+  app.get("/api/public/catalog/pokedex", async (c) => {
+    const { language, country } = parse(s.publicCatalogQuery, c.req.query());
+    const market = await publicMarket(country);
+    return c.json({ pokemon: await listPublicPokedex(sql, language, market), market });
+  });
+  app.get("/api/public/catalog/pokedex/:dexId", async (c) => {
+    const { language, country } = parse(s.publicCatalogQuery, c.req.query());
+    const market = await publicMarket(country);
+    const found = await getPublicPokemon(sql, language, parse(s.dexNumber, c.req.param("dexId")), market);
+    if (!found) throw new HttpError(404, "CATALOG_POKEMON_NOT_FOUND", "no card of this Pokémon for this language");
+    return c.json({ ...found, market });
   });
   app.get("/api/public/catalog/sitemap", async (c) => {
     const { language, country } = parse(s.publicCatalogQuery, c.req.query());
