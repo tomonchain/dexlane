@@ -26,6 +26,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 - Lien du colis : chaque commande a un jeton aléatoire. L'encart du bon de livraison d'une édition peut mener à une
   page propre au colis (`{colis}` dans son adresse), que la route publique `/api/public/parcels/{jeton}` alimente avec
   les cartes du colis seulement : ni acheteur, ni adresse, ni prix, ni vendeur (#321).
+- Plan du catalogue public : la route `/api/public/catalog/sitemap` donne aussi l'image de chaque carte, pour un plan
+  du site avec images (#326).
 
 ### Corrigé
 - Évolution du prix : les dates de l'axe ne se chevauchent plus quand les derniers relevés sont proches (#281).

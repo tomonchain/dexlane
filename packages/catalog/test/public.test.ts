@@ -106,6 +106,7 @@ describe("public catalog", () => {
     const entries = await listPublicCardsForSitemap(sql, "fr");
     expect(entries.map((e) => `${e.setId}/${e.localNumber}`)).toEqual(["swsh3/136"]);
     expect(entries[0]!.setName).toBe("Ténèbres Embrasées");
+    expect(entries[0]!.imageUrl).toBe("https://assets.tcgdex.net/fr/swsh/swsh3/136");
   });
 
   it("stops showing a card's provisional variant, and its price, once TCGdex documents the card (#304)", async () => {

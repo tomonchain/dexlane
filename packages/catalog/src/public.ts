@@ -320,10 +320,13 @@ export async function getPublicCard(sql: Db, language: string, setSegment: strin
   };
 }
 
-/** Pages de cartes à proposer aux moteurs : celles qui ont une cote (les autres n'apportent rien de plus que la série). */
-export function listPublicCardsForSitemap(sql: Db, language: string, market: PublicMarket = DEFAULT_PUBLIC_MARKET): Promise<{ setId: string; setName: string; localNumber: string; name: string; updatedAt: Date }[]> {
+/**
+ * Pages de cartes à proposer aux moteurs : celles qui ont une cote (les autres n'apportent rien de plus que la série), avec
+ * l'image de la carte pour un plan du site avec images (#326).
+ */
+export function listPublicCardsForSitemap(sql: Db, language: string, market: PublicMarket = DEFAULT_PUBLIC_MARKET): Promise<{ setId: string; setName: string; localNumber: string; name: string; imageUrl: string | null; updatedAt: Date }[]> {
   return sql`
-    select c.set_id, s.name as set_name, c.local_number, c.name,
+    select c.set_id, s.name as set_name, c.local_number, c.name, c.image_url,
            greatest(c.synced_at, (select max(ps.observed_at) from card_variants v join price_snapshots ps on ps.variant_id = v.id
                                    where v.catalog_card_id = c.id and ${shownVariant(sql)} and (${anyQuote(sql, market)}))) as updated_at
       from catalog_cards c
