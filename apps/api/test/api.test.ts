@@ -276,6 +276,16 @@ describe("price reference of the account (#220)", () => {
     expect((await card("?country=Mars")).status).toBe(400);
   });
 
+  it("serves the cards of each Pokémon by its Pokédex number (#328)", async () => {
+    const pokedex = (await call("GET", "/api/public/catalog/pokedex")).json;
+    expect(pokedex.pokemon).toContainEqual(expect.objectContaining({ dexId: 162, cards: 1, pricedCards: 1 }));
+    expect(pokedex.market.currency).toBe("EUR");
+    const fouinar = (await call("GET", "/api/public/catalog/pokedex/162")).json;
+    expect(fouinar.cards).toEqual([expect.objectContaining({ setId: "swsh3", localNumber: "136", name: "Fouinar", fromCents: 9 })]);
+    expect((await call("GET", "/api/public/catalog/pokedex/151")).status).toBe(404);
+    expect((await call("GET", "/api/public/catalog/pokedex/dracaufeu")).status).toBe(400);
+  });
+
   it("sorts the sales into price bands at the scale of the currency", async () => {
     await setBeta(true);
     expect((await market({ country: "SE", currency: "SEK" })).json).toMatchObject({ currency: "SEK" });

@@ -128,6 +128,8 @@ export const languageQuery = z.object({ language: language.optional() });
 export const publicCatalogQuery = z.object({ language: language.default("fr"), country: z.string().trim().toUpperCase().refine(isCountry, "unknown country").optional() });
 /** Segment d'adresse d'une page publique (« sv03.5-151 », « 4-dracaufeu »). */
 export const publicSegment = z.string().min(1).max(200);
+/** Numéro du Pokédex national (#328). */
+export const dexNumber = z.coerce.number().int().min(1).max(9999);
 export const setId = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9.-]{0,39}$/);
 
 export const createLocationsBody = z.strictObject({ codes: z.array(z.string().trim().min(1).max(80)).min(1).max(200) });
