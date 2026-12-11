@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import {
-  createTcgdexClient, findCandidates, getSetDetail, getPublicCard, getPublicPokemon, getPublicSet, listPublicCardsForSitemap, listPublicPokedex, listPublicSets, DEFAULT_PUBLIC_MARKET, type PublicMarket, setSetCode, catalogImportStatus, importNextSets, listSets, syncSet, syncSetList, type TcgdexClient, refreshTrackedPrices, searchCatalog,
+  createTcgdexClient, findCandidates, getSetDetail, getPublicCard, getPublicPokemon, getPublicRankings, getPublicSet, listPublicCardsForSitemap, listPublicPokedex, listPublicSets, DEFAULT_PUBLIC_MARKET, type PublicMarket, setSetCode, catalogImportStatus, importNextSets, listSets, syncSet, syncSetList, type TcgdexClient, refreshTrackedPrices, searchCatalog,
 } from "@dexlane/catalog";
 import { OWNER_ACCOUNT_ID, accountMarket, withAccount, withTx, type Db } from "@dexlane/db";
 import {
@@ -1344,6 +1344,14 @@ export function createApp(deps: AppDeps) {
     const found = await getPublicPokemon(sql, language, parse(s.dexNumber, c.req.param("dexId")), market);
     if (!found) throw new HttpError(404, "CATALOG_POKEMON_NOT_FOUND", "no card of this Pokémon for this language");
     return c.json({ ...found, market });
+  });
+  // Les cartes classées par cote à une date : les plus chères, les plus fortes hausses et baisses (#336). Une date passée
+  // donne le classement de ce jour-là (minuit UTC) ; sans date, celui de maintenant.
+  app.get("/api/public/catalog/rankings", async (c) => {
+    const { language, country, asOf, window, movers, valuable } = parse(s.publicRankingsQuery, c.req.query());
+    const market = await publicMarket(country);
+    const at = asOf ? new Date(Math.min(Date.parse(`${asOf}T00:00:00Z`), Date.now())) : new Date();
+    return c.json({ ...(await getPublicRankings(sql, language, market, { asOf: at, windowDays: window, movers, valuable })), market });
   });
   app.get("/api/public/catalog/sitemap", async (c) => {
     const { language, country } = parse(s.publicCatalogQuery, c.req.query());

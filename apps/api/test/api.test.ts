@@ -286,6 +286,15 @@ describe("price reference of the account (#220)", () => {
     expect((await call("GET", "/api/public/catalog/pokedex/dracaufeu")).status).toBe(400);
   });
 
+  it("ranks the cards by quote at a date (#336)", async () => {
+    const now = (await call("GET", "/api/public/catalog/rankings?valuable=3")).json;
+    expect(now).toMatchObject({ windowDays: 30, market: { currency: "EUR" }, risers: [], fallers: [] });
+    expect(now.mostValuable).toContainEqual(expect.objectContaining({ setId: "swsh3", name: "Fouinar", cents: 28 }));
+    expect((await call("GET", "/api/public/catalog/rankings?asOf=2020-01-01")).json.mostValuable).toEqual([]);
+    expect((await call("GET", "/api/public/catalog/rankings?asOf=hier")).status).toBe(400);
+    expect((await call("GET", "/api/public/catalog/rankings?window=0")).status).toBe(400);
+  });
+
   it("sorts the sales into price bands at the scale of the currency", async () => {
     await setBeta(true);
     expect((await market({ country: "SE", currency: "SEK" })).json).toMatchObject({ currency: "SEK" });
