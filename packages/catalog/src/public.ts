@@ -143,6 +143,11 @@ export interface PublicSetCard {
   name: string;
   rarity: string | null;
   imageUrl: string | null;
+  /** « Pokémon », « Dresseur » ou « Énergie » (dans la langue du catalogue), null si TCGdex ne la donne pas. */
+  category: string | null;
+  types: string[] | null;
+  /** Numéro(s) du Pokédex national ; null pour un Dresseur, une Énergie, ou une série pas encore reprise. */
+  dexIds: number[] | null;
   /** La plus basse des cotes des variantes (« à partir de »), null sans cote. */
   fromCents: number | null;
 }
@@ -235,7 +240,7 @@ export async function getPublicSet(sql: Db, language: string, segment: string, m
   const [set] = await setsQuery(sql, language, market, found.id);
   if (!set) return null;
   const cards = await sql<PublicSetCard[]>`
-    select c.local_number, c.name, c.rarity, c.image_url, ${fromCents(sql, market)} as from_cents
+    select c.local_number, c.name, c.rarity, c.image_url, c.category, c.types, c.dex_ids, ${fromCents(sql, market)} as from_cents
       from catalog_cards c
      where c.set_id = ${set.id} and c.language = ${language}
      order by ${numberOrder(sql)}`;
