@@ -23,6 +23,8 @@ Retiré), avec le numéro de l'issue qu'il traite.
 ## [Non publié]
 
 ### Ajouté
+- Suivi des erreurs facultatif : avec `SENTRY_DSN`, les erreurs du serveur et du navigateur partent vers Sentry, sans
+  cookies, en-têtes, adresse IP ni compte. Sans la variable, rien ne change (#330).
 - Lien du colis : chaque commande a un jeton aléatoire. L'encart du bon de livraison d'une édition peut mener à une
   page propre au colis (`{colis}` dans son adresse), que la route publique `/api/public/parcels/{jeton}` alimente avec
   les cartes du colis seulement : ni acheteur, ni adresse, ni prix, ni vendeur (#321).
