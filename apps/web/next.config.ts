@@ -18,6 +18,9 @@ const config: NextConfig = {
     NEXT_PUBLIC_APP_COMMIT: (process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7),
     // Inscriptions ouvertes (DEXLANE_SIGNUP=open), ou sur invitation : les écrans de compte en tiennent compte, au build.
     NEXT_PUBLIC_SIGNUP_OPEN: process.env.DEXLANE_SIGNUP === "open" ? "1" : "",
+    // Erreurs envoyées à Sentry (#330) : le DSN est public par nature, le navigateur en a besoin pour ses propres erreurs.
+    NEXT_PUBLIC_SENTRY_DSN: process.env.SENTRY_DSN ?? "",
+    NEXT_PUBLIC_VERCEL_ENV: process.env.VERCEL_ENV ?? "",
   },
   // Les tests e2e construisent dans leur propre dossier pour ne pas écraser un build ou un `next dev` en cours.
   distDir: process.env.NEXT_DIST_DIR ?? ".next",

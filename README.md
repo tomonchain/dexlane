@@ -250,6 +250,17 @@ Pour savoir combien d'installations tournent et quoi améliorer en priorité, ch
 - **Où le voir** : Réglages › Statistiques anonymes (administrateur) montre si l'envoi est actif, sa destination, le dernier envoi et le rapport mot pour mot (`GET /api/instance/telemetry`).
 - **Quand** : par la tâche quotidienne (`POST /api/system/telemetry/send`, serveur seulement), au plus une fois toutes les 20 heures. Un échec (collecteur injoignable) est noté et n'arrête pas la tâche. Une installation ne s'envoie jamais le rapport à elle-même (`DEXLANE_TELEMETRY_URL` sur sa propre adresse : c'est le cas de l'édition hébergée).
 
+## Suivi des erreurs (Sentry, facultatif)
+
+Avec `SENTRY_DSN` (le DSN d'un projet Sentry, offre gratuite suffisante), les erreurs partent vers ce projet (#330) :
+erreurs non rattrapées des requêtes et `console.error` côté serveur (l'API et les tâches planifiées y écrivent leurs
+erreurs), erreurs non rattrapées côté navigateur. **Sans la variable, Sentry n'est pas chargé**, ni sur le serveur ni dans
+les pages. La variable est lue au démarrage du serveur et au build (le navigateur reçoit le DSN, public par nature).
+
+- **Ce qui part** : le message et la trace de l'erreur, la page ou la route (sans paramètres), la version, l'environnement.
+- **Ce qui ne part jamais** : cookies, en-têtes, corps de requête, adresse IP, compte ou utilisateur. Ni traces de
+  performance, ni replay de session.
+
 ## Version et mises à jour
 
 La version qui tourne s'affiche en bas de Réglages ; un clic ouvre **Réglages › Nouveautés**, le journal des versions
