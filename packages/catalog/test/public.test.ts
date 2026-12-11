@@ -37,6 +37,7 @@ describe("public catalog", () => {
     const found = await getPublicSet(sql, "fr", "swsh3-tenebres-embrasees");
     expect(found?.set.id).toBe("swsh3");
     expect(found?.cards).toEqual([expect.objectContaining({ localNumber: "136", name: "Fouinar", fromCents: 9 })]);
+    expect((await getPublicSet(sql, "fr", "base1"))?.cards).toEqual([expect.objectContaining({ category: "Pokémon", types: ["Feu"], dexIds: [6] })]);
     expect((await getPublicSet(sql, "fr", "swsh3-ancien-nom"))?.set.id).toBe("swsh3");
     expect(await getPublicSet(sql, "fr", "xy1-inconnue")).toBeNull();
 
