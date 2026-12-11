@@ -32,6 +32,9 @@ Retiré), avec le numéro de l'issue qu'il traite.
   du site avec images (#326).
 - Catalogue public : les cartes de chaque Pokémon, par numéro du Pokédex national (`/api/public/catalog/pokedex` et
   `/api/public/catalog/pokedex/{numéro}`) ; une carte à deux Pokémon compte pour les deux (#328).
+- Catalogue public : classement des cartes par cote à une date (`/api/public/catalog/rankings`) : les plus chères, et
+  les plus fortes hausses et baisses de cote sur une fenêtre, sans les séries sorties depuis moins de 120 jours ni les
+  cotes trop anciennes (#336).
 
 ### Corrigé
 - Évolution du prix : les dates de l'axe ne se chevauchent plus quand les derniers relevés sont proches (#281).

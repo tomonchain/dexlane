@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "@dexlane/db/testing";
-import { cardSlug, getPublicCard, getPublicPokemon, getPublicSet, listPublicCardsForSitemap, listPublicPokedex, listPublicSets, setSlug, slugPrefixes, slugify, syncSet, type PublicMarket, type TcgdexCard } from "../src";
+import { cardSlug, getPublicCard, getPublicPokemon, getPublicRankings, getPublicSet, listPublicCardsForSitemap, listPublicPokedex, listPublicSets, setSlug, slugPrefixes, slugify, syncSet, type PublicMarket, type TcgdexCard } from "../src";
 import { card, fakeClient } from "./fixtures";
 
 const sql = useTestDb("catalog");
@@ -175,5 +175,53 @@ describe("public catalog", () => {
     expect((await listPublicCardsForSitemap(sql, "fr")).map((e) => e.setId)).not.toContain("A1");
     expect((await getPublicPokemon(sql, "fr", 1))).toBeNull();
     expect((await listPublicPokedex(sql, "fr")).map((p) => p.dexId)).not.toContain(1);
+  });
+});
+
+describe("public rankings (#336)", () => {
+  beforeEach(async () => {
+    const client = fakeClient([card("base1-4"), card("swsh3-136")]);
+    await syncSet(sql, client, "fr", "base1");
+    await syncSet(sql, client, "fr", "swsh3");
+  });
+
+  /** Ajoute une cote tendance Cardmarket à la variante `finish` de Fouinar, `days` jours avant maintenant. */
+  async function quote(finish: string, cents: number, days: number) {
+    await sql`
+      insert into price_snapshots (variant_id, condition, source, quote_type, currency, amount_cents, source_scope, observed_at)
+      select v.id, null, 'cardmarket', 'LISTED_TREND', 'EUR', ${cents}, 'GLOBAL', now() - make_interval(days => ${days})
+        from card_variants v join catalog_cards c on c.id = v.catalog_card_id
+       where c.set_id = 'swsh3' and c.local_number = '136' and v.finish = ${finish}`;
+  }
+
+  it("ranks the most valuable variants, once per card and price", async () => {
+    const { mostValuable } = await getPublicRankings(sql, "fr");
+    expect(mostValuable.length).toBeGreaterThan(0);
+    const cents = mostValuable.map((c) => c.cents);
+    expect(cents).toEqual([...cents].sort((a, b) => b - a));
+    expect(mostValuable[0]).toMatchObject({ setId: "base1", name: "Dracaufeu", source: "cardmarket" });
+    const keys = mostValuable.map((c) => `${c.setId}/${c.localNumber}/${c.cents}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(mostValuable.find((c) => c.name === "Fouinar" && c.finish === "reverse")).toMatchObject({ cents: 28, setName: "Ténèbres Embrasées", dexIds: [162] });
+  });
+
+  it("ranks the rises and falls of the window, above a quote and for old enough sets only", async () => {
+    await quote("normal", 6, 31);
+    await quote("reverse", 56, 31);
+    const rankings = await getPublicRankings(sql, "fr", undefined, { minCents: 5 });
+    expect(rankings.risers.map((c) => [c.name, c.finish, c.previousCents, c.cents])).toEqual([["Fouinar", "normal", 6, 9]]);
+    expect(rankings.fallers.map((c) => [c.name, c.finish, c.previousCents, c.cents])).toEqual([["Fouinar", "reverse", 56, 28]]);
+    // Sous le seuil de cote, ou pour une série trop récente : ni hausse ni baisse.
+    expect((await getPublicRankings(sql, "fr", undefined, { minCents: 10 })).risers).toEqual([]);
+    const young = await getPublicRankings(sql, "fr", undefined, { minCents: 5, minSetAgeDays: 100_000 });
+    expect([young.risers, young.fallers]).toEqual([[], []]);
+    expect(young.mostValuable.length).toBeGreaterThan(0);
+  });
+
+  it("does not read a quote too old for the date of the ranking", async () => {
+    await quote("normal", 6, 80);
+    expect((await getPublicRankings(sql, "fr", undefined, { minCents: 5 })).risers).toEqual([]);
+    const past = await getPublicRankings(sql, "fr", undefined, { asOf: new Date(Date.now() - 400 * 86_400_000) });
+    expect([past.mostValuable, past.risers, past.fallers]).toEqual([[], [], []]);
   });
 });

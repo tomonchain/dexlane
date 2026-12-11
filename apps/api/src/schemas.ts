@@ -128,6 +128,13 @@ export const languageQuery = z.object({ language: language.optional() });
 export const publicCatalogQuery = z.object({ language: language.default("fr"), country: z.string().trim().toUpperCase().refine(isCountry, "unknown country").optional() });
 /** Segment d'adresse d'une page publique (« sv03.5-151 », « 4-dracaufeu »). */
 export const publicSegment = z.string().min(1).max(200);
+/** Classement des cotes (#336) : date (AAAA-MM-JJ), fenêtre en jours, nombre de cartes par liste. */
+export const publicRankingsQuery = publicCatalogQuery.extend({
+  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), "invalid date").optional(),
+  window: z.coerce.number().int().min(1).max(366).default(30),
+  movers: z.coerce.number().int().min(0).max(100).default(20),
+  valuable: z.coerce.number().int().min(0).max(100).default(10),
+});
 /** Numéro du Pokédex national (#328). */
 export const dexNumber = z.coerce.number().int().min(1).max(9999);
 export const setId = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9.-]{0,39}$/);

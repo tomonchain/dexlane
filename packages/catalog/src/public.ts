@@ -382,3 +382,118 @@ export function listPublicCardsForSitemap(sql: Db, language: string, market: Pub
                     where v.catalog_card_id = c.id and ${shownVariant(sql)} and (${anyQuote(sql, market)}))
      order by s.release_date desc nulls last, c.set_id, ${numberOrder(sql)}`;
 }
+
+/** Une variante classée (#336) : la carte, sa variante, sa cote à la date du classement et au début de la fenêtre. */
+export interface PublicRankedCard {
+  setId: string;
+  setName: string;
+  setReleaseDate: string | null;
+  setCardCountOfficial: number | null;
+  localNumber: string;
+  name: string;
+  rarity: string | null;
+  imageUrl: string | null;
+  dexIds: number[] | null;
+  finish: string;
+  edition: string;
+  subtype: string;
+  stamp: string;
+  /** La cote à la date du classement, dans la devise du marché. */
+  cents: number;
+  /** Le jour de ce relevé. */
+  observedAt: Date;
+  /** La cote au début de la fenêtre ; null sans relevé assez proche de cette date. */
+  previousCents: number | null;
+  source: PriceSourceId;
+}
+
+export interface PublicRankings {
+  asOf: Date;
+  windowDays: number;
+  /** Les variantes les plus chères à la date du classement. */
+  mostValuable: PublicRankedCard[];
+  /** Les plus fortes hausses de cote sur la fenêtre, puis les plus fortes baisses. */
+  risers: PublicRankedCard[];
+  fallers: PublicRankedCard[];
+}
+
+export interface PublicRankingsOptions {
+  /** Date du classement ; maintenant par défaut. */
+  asOf?: Date;
+  /** Fenêtre des hausses et des baisses, en jours. */
+  windowDays?: number;
+  /** Nombre de cartes de chaque liste de hausses et de baisses, et de la liste des plus chères. */
+  movers?: number;
+  valuable?: number;
+  /** Hausses et baisses : cote minimale aux deux dates, en unités mineures de la devise du marché. */
+  minCents?: number;
+  /** Hausses et baisses : âge minimal de la série à la date du classement (cotes instables à la sortie, #304). */
+  minSetAgeDays?: number;
+  /** Une cote relevée plus tôt que ce nombre de jours avant la date voulue n'est pas lue. */
+  staleDays?: number;
+}
+
+/**
+ * Les cartes classées par cote à une date (#336) : les plus chères, et les plus fortes hausses et baisses de cote sur une
+ * fenêtre. Ce sont des cotes (prix du marché), pas des volumes de ventes. Une variante dont la source ne distingue pas
+ * l'impression porte la cote de la carte : une carte n'apparaît qu'une fois par cote.
+ */
+export async function getPublicRankings(sql: Db, language: string, market: PublicMarket = DEFAULT_PUBLIC_MARKET, opts: PublicRankingsOptions = {}): Promise<PublicRankings> {
+  const asOf = opts.asOf ?? new Date();
+  const windowDays = opts.windowDays ?? 30;
+  const movers = opts.movers ?? 20;
+  const valuable = opts.valuable ?? 10;
+  const minCents = opts.minCents ?? 2000;
+  const minSetAgeDays = opts.minSetAgeDays ?? 120;
+  const staleDays = opts.staleDays ?? 21;
+  const since = new Date(asOf.getTime() - windowDays * 86_400_000);
+
+  // Pour chaque source du marché, dans l'ordre : la dernière cote avant la date, puis celle d'avant le début de la fenêtre.
+  const branch = (q: PublicQuoteSource, priority: number) => {
+    const at = (date: Date) => sql`
+      (select round(ps.amount_cents * ${factorOf(q, market)}::numeric)::int from price_snapshots ps
+        where ps.variant_id = v.id and ${quotesOf(sql, q)}
+          and ps.observed_at <= ${date} and ps.observed_at > ${date}::timestamptz - make_interval(days => ${staleDays})
+        order by ps.observed_at desc limit 1)`;
+    return sql`
+      select ${priority} as priority, ${q.source}::text as source, p.cents, p.observed_at, ${at(since)} as previous_cents
+        from (select round(ps.amount_cents * ${factorOf(q, market)}::numeric)::int as cents, ps.observed_at from price_snapshots ps
+               where ps.variant_id = v.id and ${quotesOf(sql, q)}
+                 and ps.observed_at <= ${asOf} and ps.observed_at > ${asOf}::timestamptz - make_interval(days => ${staleDays})
+               order by ps.observed_at desc limit 1) p`;
+  };
+  const branches = sourcesOf(market).map((q, i) => branch(q, i)).reduce((a, b) => sql`${a} union all ${b}`);
+
+  const rows = await sql<(PublicRankedCard & { ratio: number | null; young: boolean })[]>`
+    with priced as (
+      select distinct on (c.id, p.cents)
+             c.set_id, s.name as set_name, s.release_date::text as set_release_date, s.card_count_official as set_card_count_official,
+             c.local_number, c.name, c.rarity, c.image_url, c.dex_ids,
+             v.finish, v.edition, v.subtype, v.stamp, p.cents, p.observed_at, p.previous_cents, p.source,
+             s.release_date is null or s.release_date > ${asOf}::date - ${minSetAgeDays}::int as young
+        from catalog_cards c
+        join catalog_sets s on s.id = c.set_id and s.language = c.language
+        join card_variants v on v.catalog_card_id = c.id
+       cross join lateral (select * from (${branches}) x order by x.priority limit 1) p
+       where c.language = ${language} and ${physicalSet(sql)} and ${shownVariant(sql)} and p.cents > 0
+       order by c.id, p.cents, v.finish, v.edition, v.subtype, v.stamp
+    ),
+    ranked as (
+      select *, case when previous_cents > 0 then cents::numeric / previous_cents end as ratio from priced
+    )
+    (select *, 'valuable' as list from ranked order by cents desc, set_id, local_number limit ${valuable})
+    union all
+    (select *, 'riser' as list from ranked
+      where not young and cents >= ${minCents} and previous_cents >= ${minCents} and ratio > 1
+      order by ratio desc, cents desc limit ${movers})
+    union all
+    (select *, 'faller' as list from ranked
+      where not young and cents >= ${minCents} and previous_cents >= ${minCents} and ratio < 1
+      order by ratio asc, cents desc limit ${movers})`;
+
+  const pick = (list: string) =>
+    rows.filter((r) => (r as unknown as { list: string }).list === list).map(({ ratio: _r, young: _y, list: _l, ...card }: typeof rows[number] & { list?: string }) => ({
+      ...card, observedAt: new Date(card.observedAt),
+    }));
+  return { asOf, windowDays, mostValuable: pick("valuable"), risers: pick("riser"), fallers: pick("faller") };
+}
