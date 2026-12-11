@@ -29,6 +29,8 @@ export function sentryOptions(dsn: string) {
     release: process.env.NEXT_PUBLIC_APP_VERSION ? `dexlane@${process.env.NEXT_PUBLIC_APP_VERSION}` : undefined,
     sendDefaultPii: false,
     tracesSampleRate: 0,
+    // Avertissements que Node écrit sur la sortie d'erreur au démarrage d'une instance : pas des erreurs de Dexlane.
+    ignoreErrors: ["ExperimentalWarning"],
     beforeSend: scrubEvent,
   };
 }
