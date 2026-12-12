@@ -436,7 +436,8 @@ export interface PublicRankingsOptions {
 /**
  * Les cartes classées par cote à une date (#336) : les plus chères, et les plus fortes hausses et baisses de cote sur une
  * fenêtre. Ce sont des cotes (prix du marché), pas des volumes de ventes. Une variante dont la source ne distingue pas
- * l'impression porte la cote de la carte : une carte n'apparaît qu'une fois par cote.
+ * l'impression porte la cote de la carte : une carte n'apparaît qu'une fois par cote. Les variantes à tampon (Staff,
+ * championnats…), à la cote rare et peu fiable, ne sont pas classées (#338).
  */
 export async function getPublicRankings(sql: Db, language: string, market: PublicMarket = DEFAULT_PUBLIC_MARKET, opts: PublicRankingsOptions = {}): Promise<PublicRankings> {
   const asOf = opts.asOf ?? new Date();
@@ -475,11 +476,15 @@ export async function getPublicRankings(sql: Db, language: string, market: Publi
         join catalog_sets s on s.id = c.set_id and s.language = c.language
         join card_variants v on v.catalog_card_id = c.id
        cross join lateral (select * from (${branches}) x order by x.priority limit 1) p
-       where c.language = ${language} and ${physicalSet(sql)} and ${shownVariant(sql)} and p.cents > 0
+       where c.language = ${language} and ${physicalSet(sql)} and ${shownVariant(sql)} and p.cents > 0 and v.stamp = ''
        order by c.id, p.cents, v.finish, v.edition, v.subtype, v.stamp
     ),
+    -- Une cote que la source donne au centime près à plusieurs cartes d'une série est celle d'un produit commun, pas la
+    -- leur (#338) : aucune de ces cartes n'est classée sur cette cote.
+    shared as (select set_id, cents from priced group by set_id, cents having count(distinct local_number) > 1),
     ranked as (
-      select *, case when previous_cents > 0 then cents::numeric / previous_cents end as ratio from priced
+      select p.*, case when p.previous_cents > 0 then p.cents::numeric / p.previous_cents end as ratio from priced p
+       where not exists (select 1 from shared x where x.set_id = p.set_id and x.cents = p.cents)
     )
     (select *, 'valuable' as list from ranked order by cents desc, set_id, local_number limit ${valuable})
     union all

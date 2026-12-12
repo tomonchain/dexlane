@@ -218,6 +218,19 @@ describe("public rankings (#336)", () => {
     expect(young.mostValuable.length).toBeGreaterThan(0);
   });
 
+  it("leaves out a quote the source gives to several cards of a set, and stamped variants (#338)", async () => {
+    // Une autre carte du Set de Base, reliée par la source au même produit que le Dracaufeu : même cote au centime près.
+    const blastoise = { ...card("base1-4"), id: "base1-2", localId: "2", name: "Tortank" };
+    await syncSet(sql, fakeClient([card("base1-4"), blastoise as never]), "fr", "base1");
+    const names = async () => (await getPublicRankings(sql, "fr", undefined, { valuable: 50 })).mostValuable.map((c) => `${c.setId}/${c.name}`);
+    expect(await names()).not.toContain("base1/Dracaufeu");
+    expect(await names()).not.toContain("base1/Tortank");
+    expect(await names()).toContain("swsh3/Fouinar");
+    // Une variante à tampon n'est pas classée.
+    await sql`update card_variants v set stamp = 'staff' from catalog_cards c where c.id = v.catalog_card_id and c.set_id = 'swsh3'`;
+    expect(await names()).not.toContain("swsh3/Fouinar");
+  });
+
   it("does not read a quote too old for the date of the ranking", async () => {
     await quote("normal", 6, 80);
     expect((await getPublicRankings(sql, "fr", undefined, { minCents: 5 })).risers).toEqual([]);
