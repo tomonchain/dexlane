@@ -13,6 +13,6 @@
     "migrate": "tsx src/cli.ts migrate"
   },
   "dependencies": {
-    "postgres": "^4.1.1"
+    "postgres": "^4.4.0"
   }
 }
